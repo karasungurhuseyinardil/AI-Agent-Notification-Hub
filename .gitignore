@@ -1,0 +1,44 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+artifacts/
+
+# Uygulama verisi ve günlükleri — asla depoya girmez
+**/data/*.db
+**/data/*.db-shm
+**/data/*.db-wal
+**/logs/
+
+# Node / React (Sprint 3)
+node_modules/
+dist/
+.vite/
+*.local
+
+# Taşınabilir yayım (Sprint 4) — panel derlemesi yayım sırasında buraya kopyalanır
+backend/src/AiTaskNotifier.Api/wwwroot/
+
+# Flutter (Sprint 5)
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+
+# IDE
+.vs/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# İşletim sistemi
+Thumbs.db
+.DS_Store
+
+# Sırlar
+*.env
+.env
+.env.*
+!.env.example
+appsettings.Local.json

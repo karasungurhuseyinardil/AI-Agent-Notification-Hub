@@ -1,0 +1,16 @@
+meta {
+  name: List channels
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/notifications/channels
+  body: none
+  auth: none
+}
+
+docs {
+  Ayarlar içinde `token`, `secret`, `password`, `key` geçen alanlar maskelenir.
+  `isProviderRegistered: false` ise kanal yapılandırılmış ama onu gönderecek sağlayıcı yok.
+}

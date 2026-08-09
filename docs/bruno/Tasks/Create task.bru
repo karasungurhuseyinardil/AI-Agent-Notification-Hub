@@ -1,0 +1,48 @@
+meta {
+  name: Create task
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/tasks
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "title": "Refactor",
+    "kind": "Refactor",
+    "project": "Cosmalyze",
+    "branch": "main",
+    "commitSha": "abc1234567890",
+    "machineName": "ARDIL-PC",
+    "agentName": "claude-code",
+    "aiModel": "claude-opus-5",
+    "externalId": "bruno-{{$randomInt}}",
+    "timeoutMinutes": 60
+  }
+}
+
+script:post-response {
+  // Sonraki isteklerin kullanacağı görev kimliğini yakala.
+  bru.setVar("taskId", res.body.id);
+}
+
+tests {
+  test("201 döner", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("Running durumunda başlar", function () {
+    expect(res.body.status).to.equal("Running");
+  });
+}
+
+docs {
+  Zorunlu tek alan `title`. `externalId` verilirse çağrı idempotenttir: aynı değerle
+  ikinci istek yeni kayıt açmaz, mevcut görevi döner.
+
+  `timeoutMinutes: 0` zaman aşımı gözcüsünü bu görev için kapatır.
+}

@@ -1,0 +1,34 @@
+meta {
+  name: Create channel
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/notifications/channels
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "channel": "Ntfy",
+    "name": "Yalnızca hatalar",
+    "isEnabled": true,
+    "settings": {
+      "server": "https://ntfy.sh",
+      "topic": "gizli-konunuz"
+    },
+    "triggerStatuses": ["Failed", "TimedOut"],
+    "minimumPriority": "Default"
+  }
+}
+
+docs {
+  İkinci bir kanal tanımlamanın tipik kullanımı: her şey ana konuya, yalnızca hatalar
+  ayrı bir "acil" konusuna.
+
+  `triggerStatuses` boş bırakılırsa varsayılan kural geçerlidir: yalnızca terminal durumlar.
+
+  **ntfy konu adı bir paroladır** — tahmin edilebilir bir ad seçmeyin.
+}

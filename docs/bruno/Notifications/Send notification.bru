@@ -1,0 +1,26 @@
+meta {
+  name: Send notification
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/notifications
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "title": "Dikkat",
+    "body": "Migration onayı bekliyor",
+    "channel": "Ntfy",
+    "priority": "High",
+    "tags": ["warning"]
+  }
+}
+
+docs {
+  `channel` boş bırakılırsa etkin tüm kanallara gider. Yanıt `202 Accepted`:
+  kayıt outbox'a yazıldı, gönderimi arka plan dağıtıcısı yapacak.
+}

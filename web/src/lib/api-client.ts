@@ -1,0 +1,261 @@
+import type {
+  DashboardStats,
+  PagedResponse,
+  TaskRunSummary,
+  TaskRunDetail,
+  TaskLog,
+  ApiKeyItem,
+  ApiKeyCreatedResponse,
+  NotificationChannelConfig,
+  NotificationRecord,
+  TestNotificationResponse,
+  CreateTaskRunRequest
+} from './types';
+
+const STORAGE_KEY = 'atn_api_key';
+
+/**
+ * Geliştirme kolaylığı için otomatik kullanılacak anahtar. Değer `.env.local` dosyasından
+ * gelir ve yalnızca `vite dev` derlemesine girer.
+ *
+ * Anahtar buraya sabit yazılmaz: istemci paketi herkese açıktır, gömülen anahtarı paneli
+ * görebilen herkes okur. Üretim derlemesinde `import.meta.env.DEV` false olduğundan bu
+ * dal tamamen elenir — panel anahtarsız açılır ve kullanıcıdan anahtar ister.
+ */
+export const DEV_API_KEY: string = import.meta.env.DEV
+  ? (import.meta.env.VITE_ATN_DEV_API_KEY ?? '')
+  : '';
+
+export function getStoredApiKey(): string {
+  return localStorage.getItem(STORAGE_KEY) || DEV_API_KEY;
+}
+
+/** Panelin istek atabilmesi için bir anahtar var mı. */
+export function hasApiKey(): boolean {
+  return getStoredApiKey().length > 0;
+}
+
+export function setStoredApiKey(key: string): void {
+  if (!key) {
+    localStorage.removeItem(STORAGE_KEY);
+  } else {
+    localStorage.setItem(STORAGE_KEY, key.trim());
+  }
+}
+
+export class ApiError extends Error {
+  status: number;
+  detail?: string;
+
+  constructor(status: number, message: string, detail?: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+// Yeniden denenmesi güvenli olan metotlar: aynı isteği tekrar atmak yan etki üretmez.
+const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'PUT', 'DELETE']);
+
+// Ağ/geçit katmanı hataları: istek sunucuya hiç ulaşmamış ya da bağlantı kopmuş olabilir.
+// Dev ortamında Vite proxy, kopan keep-alive soketini 502 olarak raporluyor.
+const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+
+const MAX_RETRIES = 2;
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function request<T>(
+  endpoint: string,
+  options: RequestInit = {},
+  attempt: number = 0,
+): Promise<T> {
+  const apiKey = getStoredApiKey();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(options.headers as Record<string, string>),
+  };
+
+  if (apiKey) {
+    headers['X-Api-Key'] = apiKey;
+  }
+
+  const method = (options.method ?? 'GET').toUpperCase();
+  const canRetry = IDEMPOTENT_METHODS.has(method) && attempt < MAX_RETRIES;
+
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      ...options,
+      headers,
+    });
+  } catch (networkError) {
+    if (canRetry) {
+      await delay(250 * (attempt + 1));
+      return request<T>(endpoint, options, attempt + 1);
+    }
+    throw new ApiError(
+      0,
+      'Sunucuya ulaşılamadı',
+      `API (${method} ${endpoint}) yanıt vermedi. Backend çalışıyor mu kontrol edin. ` +
+        `${(networkError as Error).message}`,
+    );
+  }
+
+  if (RETRYABLE_STATUSES.has(response.status) && canRetry) {
+    await delay(250 * (attempt + 1));
+    return request<T>(endpoint, options, attempt + 1);
+  }
+
+  if (!response.ok) {
+    let errorMessage = `HTTP Hata: ${response.status} ${response.statusText}`;
+    let detailMessage: string | undefined;
+
+    try {
+      const errorData = await response.json();
+      if (errorData.title || errorData.detail) {
+        errorMessage = errorData.title || errorMessage;
+        detailMessage = errorData.detail;
+      }
+    } catch {
+      // ignore json parse error
+    }
+
+    if (RETRYABLE_STATUSES.has(response.status)) {
+      errorMessage = 'Backend bağlantısı koptu';
+      detailMessage =
+        detailMessage ??
+        `Dev proxy backend'e ulaşamadı (${response.status}). API'nin http://localhost:5130 üzerinde ` +
+          'çalıştığını doğrulayın.';
+    }
+
+    throw new ApiError(response.status, errorMessage, detailMessage);
+  }
+
+  if (response.status === 204) {
+    return {} as T;
+  }
+
+  // /health gibi uç noktalar text/plain döner; JSON ayrıştırması patlamasın
+  const contentType = response.headers.get('content-type') ?? '';
+  if (!contentType.includes('application/json')) {
+    return (await response.text()) as T;
+  }
+
+  return response.json();
+}
+
+export const api = {
+  // Health
+  checkHealth: () => request<string>('/health'),
+
+  // Dashboard
+  getDashboardStats: (recent: number = 10) =>
+    request<DashboardStats>(`/api/dashboard/stats?recent=${recent}`),
+
+  // Tasks
+  getTasks: (params: {
+    status?: string;
+    kind?: string;
+    project?: string;
+    branch?: string;
+    agentName?: string;
+    onlyActive?: boolean;
+    search?: string;
+    page?: number;
+    pageSize?: number;
+  }) => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, val]) => {
+      if (val !== undefined && val !== null && val !== '') {
+        query.append(key, String(val));
+      }
+    });
+    return request<PagedResponse<TaskRunSummary>>(`/api/tasks?${query.toString()}`);
+  },
+
+  getTaskDetail: (id: string) => request<TaskRunDetail>(`/api/tasks/${id}`),
+
+  getTaskLogs: (id: string, limit: number = 500) =>
+    request<TaskLog[]>(`/api/tasks/${id}/logs?limit=${limit}`),
+
+  createTask: (data: CreateTaskRunRequest) =>
+    request<TaskRunSummary>('/api/tasks', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  completeTask: (id: string, data: { success: boolean; summary?: string; errorMessage?: string }) =>
+    request<TaskRunDetail>(`/api/tasks/${id}/complete`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  cancelTask: (id: string, reason?: string) =>
+    request<TaskRunDetail>(`/api/tasks/${id}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+
+  deleteTask: (id: string) =>
+    request<void>(`/api/tasks/${id}`, {
+      method: 'DELETE',
+    }),
+
+  // Api Keys
+  getApiKeys: () => request<ApiKeyItem[]>('/api/api-keys'),
+
+  createApiKey: (name: string, scopes: string = 'Agent') =>
+    request<ApiKeyCreatedResponse>('/api/api-keys', {
+      method: 'POST',
+      body: JSON.stringify({ name, scopes }),
+    }),
+
+  revokeApiKey: (id: string) =>
+    request<void>(`/api/api-keys/${id}`, {
+      method: 'DELETE',
+    }),
+
+  // Notifications
+  getNotificationHistory: (page: number = 1, pageSize: number = 25) =>
+    request<PagedResponse<NotificationRecord>>(`/api/notifications?page=${page}&pageSize=${pageSize}`),
+
+  deleteNotification: (id: string) =>
+    request<void>(`/api/notifications/${id}`, {
+      method: 'DELETE',
+    }),
+
+  clearNotificationHistory: () =>
+    request<{ deletedCount: number }>('/api/notifications', {
+      method: 'DELETE',
+    }),
+
+  getNotificationChannels: () => request<NotificationChannelConfig[]>('/api/notifications/channels'),
+
+  // Settings gönderilmez: backend yalnızca dolu gelirse birleştirir, boşken mevcut
+  // ayarları (ntfy topic dâhil) olduğu gibi korur.
+  setNotificationChannelEnabled: (channel: NotificationChannelConfig, isEnabled: boolean) =>
+    request<NotificationChannelConfig>(`/api/notifications/channels/${channel.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        channel: channel.channel,
+        name: channel.name,
+        isEnabled,
+        triggerStatuses: channel.triggerStatuses,
+        minimumPriority: channel.minimumPriority,
+      }),
+    }),
+
+  testNotificationChannel: (channel: string, message?: string) =>
+    request<TestNotificationResponse>('/api/notifications/test', {
+      method: 'POST',
+      body: JSON.stringify({ channel, message }),
+    }),
+
+  sendNotification: (data: { title: string; body: string; channel?: string; priority?: string }) =>
+    request<void>('/api/notifications', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+};

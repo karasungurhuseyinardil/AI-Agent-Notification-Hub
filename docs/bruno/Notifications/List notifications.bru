@@ -1,0 +1,24 @@
+meta {
+  name: List notifications
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/notifications?page=1&pageSize=25
+  body: none
+  auth: none
+}
+
+params:query {
+  page: 1
+  pageSize: 25
+  ~channel: Ntfy
+  ~status: Failed
+  ~taskRunId: {{taskId}}
+}
+
+docs {
+  Teslim durumları: `Pending`, `Sending`, `Sent`, `Failed`, `Cancelled`.
+  `Failed` filtresi "hangi bildirimler telefona ulaşmadı" sorusunu cevaplar.
+}

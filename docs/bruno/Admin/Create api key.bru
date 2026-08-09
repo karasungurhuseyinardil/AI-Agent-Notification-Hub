@@ -1,0 +1,26 @@
+meta {
+  name: Create api key
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/api-keys
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "claude-code",
+    "scopes": "Agent"
+  }
+}
+
+docs {
+  Yetkiler: `TaskRead`, `TaskWrite`, `NotificationSend`, `Admin` ve bunların bileşimi
+  olan `Agent`.
+
+  **Ham anahtar yalnızca bu yanıtta döner.** Sunucuda sadece SHA-256 hash'i saklanır;
+  kaybederseniz yenisini üretmekten başka yol yoktur.
+}

@@ -1,0 +1,196 @@
+using System.Net;
+using AiTaskNotifier.Application.Contracts.Common;
+using AiTaskNotifier.Application.Contracts.Notifications;
+using AiTaskNotifier.Application.Contracts.Tasks;
+using AiTaskNotifier.Domain.Enums;
+using AiTaskNotifier.IntegrationTests.Infrastructure;
+using Shouldly;
+
+namespace AiTaskNotifier.IntegrationTests;
+
+/// <summary>
+/// Bildirim outbox'ının ve sağlayıcı testinin uçtan uca davranışı.
+/// Dağıtıcı kapalı olduğu için kayıtlar <c>Pending</c> kalır; bu, "istek yolunda gönderim
+/// yapılmıyor" davranışının kanıtıdır.
+/// </summary>
+public sealed class NotificationFlowTests : IClassFixture<ApiFactory>
+{
+    private readonly ApiFactory _factory;
+    private readonly HttpClient _client;
+
+    public NotificationFlowTests(ApiFactory factory)
+    {
+        _factory = factory;
+        _client = factory.CreateAuthenticatedClient();
+    }
+
+    private async Task<TaskRunDetailResponse> CreateTaskAsync(object payload) =>
+        await (await _client.PostJsonAsync("/api/tasks", payload)).ReadAsync<TaskRunDetailResponse>();
+
+    private async Task<IReadOnlyList<NotificationResponse>> NotificationsForAsync(Guid taskId) =>
+        (await (await _client.GetAsync($"/api/notifications?taskRunId={taskId}"))
+            .ReadAsync<PagedResult<NotificationResponse>>()).Items;
+
+    [Fact]
+    public async Task Ara_durum_bildirim_uretmez()
+    {
+        var task = await CreateTaskAsync(new { title = "Build" });
+
+        await _client.PostJsonAsync($"/api/tasks/{task.Id}/status", new { status = "tests_running" });
+
+        (await NotificationsForAsync(task.Id)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Terminal_durum_bildirimi_kuyruga_alir()
+    {
+        var task = await CreateTaskAsync(new { title = "Build", project = "Cosmalyze", branch = "main" });
+
+        await _client.PostJsonAsync(
+            $"/api/tasks/{task.Id}/complete",
+            new { success = true, changedFileCount = 12, testsPassed = 38, testsTotal = 38 });
+
+        var notifications = await NotificationsForAsync(task.Id);
+
+        notifications.Count.ShouldBe(1);
+        notifications[0].Channel.ShouldBe(NotificationChannel.Ntfy);
+        notifications[0].Status.ShouldBe(NotificationDeliveryStatus.Pending);
+        notifications[0].Title.ShouldBe("🟢 Cosmalyze · Build");
+        notifications[0].Body.ShouldContain("Test: 38/38");
+    }
+
+    [Fact]
+    public async Task Hatali_gorev_yuksek_oncelikli_bildirim_uretir()
+    {
+        var task = await CreateTaskAsync(new { title = "Build", project = "Cosmalyze", priority = "Low" });
+
+        await _client.PostJsonAsync($"/api/tasks/{task.Id}/complete", new
+        {
+            success = false,
+            errorMessage = "NullReferenceException",
+            errorFile = "CustomerService.cs",
+            errorLine = 284,
+        });
+
+        var notification = (await NotificationsForAsync(task.Id)).ShouldHaveSingleItem();
+
+        notification.Priority.ShouldBe(NotificationPriority.High);
+        notification.Title.ShouldStartWith("🔴");
+        notification.Body.ShouldContain("CustomerService.cs:284");
+        notification.Body.ShouldContain("NullReferenceException");
+    }
+
+    [Fact]
+    public async Task Notify_false_bildirimi_engeller()
+    {
+        var task = await CreateTaskAsync(new { title = "Build" });
+
+        await _client.PostJsonAsync($"/api/tasks/{task.Id}/complete", new { success = true, notify = false });
+
+        (await NotificationsForAsync(task.Id)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Notify_true_ara_durumda_da_bildirim_gonderir()
+    {
+        var task = await CreateTaskAsync(new { title = "Build" });
+
+        await _client.PostJsonAsync(
+            $"/api/tasks/{task.Id}/status",
+            new { status = "Waiting", message = "onay bekleniyor", notify = true });
+
+        (await NotificationsForAsync(task.Id)).ShouldHaveSingleItem();
+    }
+
+    /// <summary>
+    /// Kayıt outbox'ta kalırsa dağıtıcı onu yine gönderir ve telefona artık var olmayan
+    /// bir görevin bildirimi düşer. Bu yüzden filtreli sorgu yetmez: kaydın gerçekten
+    /// gittiği, kimliği üzerinden tüm liste taranarak doğrulanır.
+    /// </summary>
+    [Fact]
+    public async Task Gorev_silinince_bildirim_kayitlari_da_silinir()
+    {
+        var task = await CreateTaskAsync(new { title = "Silinecek", project = "Cosmalyze" });
+
+        await _client.PostJsonAsync($"/api/tasks/{task.Id}/complete", new { success = true });
+
+        var queued = (await NotificationsForAsync(task.Id)).ShouldHaveSingleItem();
+        queued.Status.ShouldBe(NotificationDeliveryStatus.Pending);
+
+        var response = await _client.DeleteAsync($"/api/tasks/{task.Id}");
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var all = (await (await _client.GetAsync("/api/notifications?pageSize=200"))
+            .ReadAsync<PagedResult<NotificationResponse>>()).Items;
+
+        all.ShouldNotContain(record => record.Id == queued.Id);
+    }
+
+    [Fact]
+    public async Task Saglayici_testi_kuyrugu_atlar_ve_dogrudan_gonderir()
+    {
+        _factory.Notifications.Clear();
+
+        var response = await _client.PostJsonAsync(
+            "/api/notifications/test",
+            new { channel = "Ntfy", message = "kanal testi" });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var result = await response.ReadAsync<TestProviderResponse>();
+        result.IsSuccess.ShouldBeTrue();
+        result.Error.ShouldBeNull();
+
+        _factory.Notifications.Sent.ShouldContain(message => message.Body == "kanal testi");
+    }
+
+    [Fact]
+    public async Task Serbest_bildirim_202_doner()
+    {
+        var response = await _client.PostJsonAsync("/api/notifications", new
+        {
+            title = "Dikkat",
+            body = "Migration onayı bekliyor",
+            channel = "Ntfy",
+            priority = "High",
+        });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        (await response.ReadAsync<IReadOnlyList<NotificationResponse>>()).ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task Gecersiz_clickUrl_422_doner()
+    {
+        var response = await _client.PostJsonAsync("/api/notifications", new
+        {
+            title = "Dikkat",
+            body = "gövde",
+            clickUrl = "bu-bir-adres-degil",
+        });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+    }
+
+    [Fact]
+    public async Task Kayitli_saglayicilar_listelenir()
+    {
+        var channels = await (await _client.GetAsync("/api/notifications/providers"))
+            .ReadAsync<IReadOnlyList<NotificationChannel>>();
+
+        channels.ShouldContain(NotificationChannel.Ntfy);
+    }
+
+    [Fact]
+    public async Task Varsayilan_ntfy_kanali_acilista_olusturulur()
+    {
+        var channels = await (await _client.GetAsync("/api/notifications/channels"))
+            .ReadAsync<IReadOnlyList<NotificationChannelResponse>>();
+
+        var ntfy = channels.ShouldHaveSingleItem();
+        ntfy.Channel.ShouldBe(NotificationChannel.Ntfy);
+        ntfy.IsEnabled.ShouldBeTrue();
+        ntfy.IsProviderRegistered.ShouldBeTrue();
+        ntfy.Settings["topic"].ShouldBe("integration-test");
+    }
+}

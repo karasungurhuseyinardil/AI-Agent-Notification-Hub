@@ -1,0 +1,88 @@
+using AiTaskNotifier.Application.Contracts.Notifications;
+using AiTaskNotifier.Application.Contracts.Tasks;
+using AiTaskNotifier.Domain.Enums;
+
+namespace AiTaskNotifier.Application.Contracts.Dashboard;
+
+/// <summary>
+/// Depo katmanının tek turda hesapladığı ham sayaçlar.
+/// </summary>
+/// <param name="CountsByStatus">Duruma göre görev sayıları.</param>
+/// <param name="TotalCount">Toplam görev sayısı.</param>
+/// <param name="TodayCount">Bugün başlayan görev sayısı.</param>
+/// <param name="TotalDurationMs">Tamamlanmış görevlerin toplam süresi.</param>
+/// <param name="CompletedCount">Süresi hesaplanmış görev sayısı.</param>
+public sealed record TaskRunStatistics(
+    IReadOnlyDictionary<TaskRunStatus, int> CountsByStatus,
+    int TotalCount,
+    int TodayCount,
+    long TotalDurationMs,
+    int CompletedCount);
+
+/// <summary>
+/// Bir zaman penceresindeki token tüketimi.
+/// </summary>
+/// <param name="InputTokens">Girdi token toplamı.</param>
+/// <param name="OutputTokens">Çıktı token toplamı.</param>
+/// <param name="CacheCreationTokens">Önbelleğe yazılan girdi token toplamı.</param>
+/// <param name="CacheReadTokens">Önbellekten okunan girdi token toplamı.</param>
+/// <param name="TaskCount">Toplama katkı veren görev sayısı.</param>
+public sealed record TokenUsageTotals(
+    long InputTokens,
+    long OutputTokens,
+    long CacheCreationTokens,
+    long CacheReadTokens,
+    int TaskCount)
+{
+    /// <summary>Boş pencere.</summary>
+    public static TokenUsageTotals Empty { get; } = new(0, 0, 0, 0, 0);
+
+    /// <summary>Dört kalemin toplamı.</summary>
+    public long TotalTokens => InputTokens + OutputTokens + CacheCreationTokens + CacheReadTokens;
+}
+
+/// <summary>
+/// Token tüketiminin gün ve hafta özeti. Bildirim metnine ve panele aynı kaynaktan gider.
+/// </summary>
+/// <param name="Today">Yerel takvim gününün başından beri.</param>
+/// <param name="LastSevenDays">Son 7 günün kayan penceresi.</param>
+public sealed record TokenUsageSummary(TokenUsageTotals Today, TokenUsageTotals LastSevenDays);
+
+/// <summary>
+/// Dashboard ekranının tek istekte ihtiyaç duyduğu her şey.
+/// </summary>
+/// <param name="ActiveCount">Çalışan görev sayısı.</param>
+/// <param name="PendingCount">Henüz başlamamış görev sayısı.</param>
+/// <param name="WaitingCount">Bekleyen görev sayısı.</param>
+/// <param name="SucceededCount">Başarılı görev sayısı.</param>
+/// <param name="FailedCount">Hatalı görev sayısı (zaman aşımı dâhil).</param>
+/// <param name="CancelledCount">İptal edilmiş görev sayısı.</param>
+/// <param name="TotalCount">Toplam görev sayısı.</param>
+/// <param name="TodayCount">Bugünkü görev sayısı.</param>
+/// <param name="TotalDurationMs">Toplam çalışma süresi.</param>
+/// <param name="AverageDurationMs">Ortalama görev süresi.</param>
+/// <param name="SuccessRate">Başarı oranı (0-1).</param>
+/// <param name="LongestTask">En uzun süren görev.</param>
+/// <param name="LatestFailure">En son hata alan görev.</param>
+/// <param name="RecentTasks">Son görevler.</param>
+/// <param name="Notifications">Bildirim kuyruğu sağlığı.</param>
+/// <param name="TokenUsage">Gün ve hafta token tüketimi.</param>
+/// <param name="GeneratedAt">İstatistiğin üretildiği an.</param>
+public sealed record DashboardStatsResponse(
+    int ActiveCount,
+    int PendingCount,
+    int WaitingCount,
+    int SucceededCount,
+    int FailedCount,
+    int CancelledCount,
+    int TotalCount,
+    int TodayCount,
+    long TotalDurationMs,
+    long AverageDurationMs,
+    double SuccessRate,
+    TaskRunSummaryResponse? LongestTask,
+    TaskRunSummaryResponse? LatestFailure,
+    IReadOnlyList<TaskRunSummaryResponse> RecentTasks,
+    NotificationHealth Notifications,
+    TokenUsageSummary TokenUsage,
+    DateTimeOffset GeneratedAt);

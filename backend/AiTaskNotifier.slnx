@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AiTaskNotifier.Api/AiTaskNotifier.Api.csproj" />
+    <Project Path="src/AiTaskNotifier.Application/AiTaskNotifier.Application.csproj" />
+    <Project Path="src/AiTaskNotifier.Domain/AiTaskNotifier.Domain.csproj" />
+    <Project Path="src/AiTaskNotifier.Infrastructure/AiTaskNotifier.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AiTaskNotifier.Application.Tests/AiTaskNotifier.Application.Tests.csproj" />
+    <Project Path="tests/AiTaskNotifier.Domain.Tests/AiTaskNotifier.Domain.Tests.csproj" />
+    <Project Path="tests/AiTaskNotifier.IntegrationTests/AiTaskNotifier.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

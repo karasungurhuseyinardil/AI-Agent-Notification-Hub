@@ -1,0 +1,30 @@
+meta {
+  name: List tasks
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/tasks?page=1&pageSize=25
+  body: none
+  auth: none
+}
+
+params:query {
+  page: 1
+  pageSize: 25
+  ~status: Succeeded
+  ~kind: Build
+  ~project: Cosmalyze
+  ~branch: main
+  ~agentName: claude-code
+  ~onlyActive: true
+  ~search: refactor
+  ~from: 2026-08-01T00:00:00Z
+  ~to: 2026-08-31T23:59:59Z
+}
+
+docs {
+  `~` ile başlayan parametreler Bruno'da kapalıdır; kullanmak için işaretleyin.
+  `search` başlık, açıklama ve hata mesajında arar.
+}

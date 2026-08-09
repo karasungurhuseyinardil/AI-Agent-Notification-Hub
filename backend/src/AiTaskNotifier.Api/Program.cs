@@ -1,0 +1,194 @@
+using AiTaskNotifier.Api.Endpoints;
+using AiTaskNotifier.Api.Extensions;
+using AiTaskNotifier.Application;
+using AiTaskNotifier.Infrastructure;
+using AiTaskNotifier.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Configuration.Json;
+using Microsoft.Extensions.FileProviders;
+using Serilog;
+using Serilog.Settings.Configuration;
+
+// Yapılandırma okunmadan önce oluşan hatalar da görünsün diye önyükleme günlükçüsü.
+Log.Logger = new LoggerConfiguration()
+    .WriteTo.Console()
+    .CreateBootstrapLogger();
+
+try
+{
+    // Taşınabilir dağıtımda veritabanı, günlük ve yapılandırma yolları exe'ye göre
+    // çözülmeli: kullanıcı exe'yi başka bir klasörden çalıştırdığında (kısayol, terminal,
+    // Görev Zamanlayıcı) çalışma dizini exe'nin klasörü olmayabilir ve boş bir veritabanı
+    // ile yepyeni bir API anahtarı oluşur. İşaret dosyasını yayım script'i koyar; geliştirme
+    // derlemesinde bulunmaz, orada çalışma dizini proje klasörü olarak kalır.
+    if (File.Exists(Path.Combine(AppContext.BaseDirectory, "atn.portable")))
+    {
+        Directory.SetCurrentDirectory(AppContext.BaseDirectory);
+    }
+
+    var builder = WebApplication.CreateBuilder(args);
+
+    // Gömülü varsayılanları en düşük önceliğe (0. kaynak) yerleştiriyoruz: exe'nin yanındaki
+    // appsettings.json, ortam değişkenleri ve komut satırı bunları ezmeye devam etsin.
+    // Tek dosya yayımında exe'nin yanında hiçbir yapılandırma dosyası olmadığı için bu
+    // kaynak devreye girer.
+    var defaults = typeof(Program).Assembly.GetManifestResourceStream("appsettings.defaults.json");
+
+    if (defaults is not null)
+    {
+        builder.Configuration.Sources.Insert(0, new JsonStreamConfigurationSource { Stream = defaults });
+    }
+
+    // preserveStaticLogger: statik Log.Logger dondurulmaz. Tümleşik testler aynı süreçte
+    // birden fazla uygulama örneği kurar; dondurulmuş günlükçü ikinci örnekte
+    // "The logger is already frozen" ile patlar. Statik günlükçü yalnızca önyükleme ve
+    // ölümcül hata satırları için kullanılıyor, uygulama günlüğü DI üzerinden akıyor.
+    // Serilog, yapılandırmadaki sink adlarını çözmek için normalde yüklü derlemeleri tarar.
+    // Tek dosya yayımında tarayacak dosya yoktur ve uygulama "No Serilog:Using configuration
+    // section is defined and no Serilog assemblies were found." ile açılışta ölür. Sink'leri
+    // taşıyan derlemeleri açıkça bildiriyoruz.
+    var serilogAssemblies = new ConfigurationReaderOptions(
+        typeof(ConsoleLoggerConfigurationExtensions).Assembly,
+        typeof(FileLoggerConfigurationExtensions).Assembly,
+        typeof(SerilogApplicationBuilderExtensions).Assembly);
+
+    builder.Host.UseSerilog(
+        (context, services, configuration) => configuration
+            .ReadFrom.Configuration(context.Configuration, serilogAssemblies)
+            .ReadFrom.Services(services)
+            .Enrich.FromLogContext(),
+        preserveStaticLogger: true);
+
+    builder.Services.AddApplication();
+    builder.Services.AddInfrastructure(builder.Configuration);
+    builder.Services.AddApi(builder.Configuration);
+
+    var app = builder.Build();
+
+    // `dotnet swagger tofile` uygulamayı yalnızca kurar, dinletmez. Migration ve seed o
+    // sırada çalışırsa komutun çalıştığı dizinde boş bir veritabanı ve gereksiz bir
+    // bootstrap API anahtarı oluşur; belge üretirken bu adım atlanır.
+    if (!string.Equals(Environment.GetEnvironmentVariable("ATN_SKIP_DB_INIT"), "1", StringComparison.Ordinal))
+    {
+        await InitializeDatabaseAsync(app);
+    }
+
+    app.UseExceptionHandler();
+    app.UseSerilogRequestLogging();
+
+    // Yönetim paneli uygulamanın içinden servis edilir: panel ile API aynı kökene düşer,
+    // ayrı bir web sunucusuna gerek kalmaz. Taşınabilir tek dosya dağıtımı buna dayanır.
+    // Kaynak depoda panel derlemesi yoktur (scripts/build-portable.ps1 yayım sırasında
+    // gömer), bu yüzden koşula bağlı: yoksa uygulama yalnızca API olarak çalışır.
+    var panelProvider = ResolvePanelFileProvider(app.Environment);
+    var panelServed = panelProvider is not null;
+
+    if (panelProvider is not null)
+    {
+        // Fallback ve statik dosya katmanı aynı kaynağı görsün: MapFallbackToFile ortamın
+        // WebRootFileProvider'ını okur, UseStaticFiles ise kendi seçeneklerini.
+        app.Environment.WebRootFileProvider = panelProvider;
+        app.UseStaticFiles(new StaticFileOptions { FileProvider = panelProvider });
+    }
+
+    app.UseCors(ApiServiceCollectionExtensions.CorsPolicyName);
+    app.UseRateLimiter();
+    app.UseAuthentication();
+    app.UseAuthorization();
+
+    if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Swagger:AlwaysOn", defaultValue: true))
+    {
+        app.UseSwagger();
+        app.UseSwaggerUI(options =>
+        {
+            options.SwaggerEndpoint("/swagger/v1/swagger.json", "AI Task Notifier API v1");
+            options.DocumentTitle = "AI Task Notifier API";
+        });
+    }
+
+    // Panel servis ediliyorsa kök adres panele aittir; Swagger yönlendirmesi kurulmaz.
+    app.MapMetaEndpoints(redirectRootToSwagger: !panelServed);
+    app.MapTaskEndpoints();
+    app.MapDashboardEndpoints();
+    app.MapNotificationEndpoints();
+    app.MapApiKeyEndpoints();
+
+    // Liveness: süreç ayakta mı. Hiçbir kontrol çalıştırmaz, bağımlılığa takılmaz.
+    app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false })
+        .AllowAnonymous()
+        .WithTags("Health");
+
+    // Readiness: veritabanı erişilebilir mi.
+    app.MapHealthChecks("/health/ready", new HealthCheckOptions
+    {
+        Predicate = check => check.Tags.Contains("ready"),
+    }).AllowAnonymous().WithTags("Health");
+
+    // Panelin istemci tarafı yönlendiricisi gerçek yol kullanıyor: /tasks/<id> adresi
+    // yenilendiğinde sunucuya düşer. Eşleşmeyen GET istekleri index.html'e döner ki
+    // React router yolu kendisi çözsün. Fallback en düşük öncelikli eşleşmedir;
+    // /api, /swagger ve /health bu satırdan etkilenmez.
+    if (panelServed)
+    {
+        app.MapFallbackToFile("index.html").AllowAnonymous();
+    }
+
+    Log.Information("AI Task Notifier başlatılıyor. Ortam: {Environment}", app.Environment.EnvironmentName);
+
+    if (panelServed)
+    {
+        Log.Information("Yönetim paneli: {Url}", app.Configuration["Urls"] ?? "http://localhost:5130");
+    }
+
+    await app.RunAsync();
+    return 0;
+}
+catch (Exception exception) when (exception is not HostAbortedException)
+{
+    Log.Fatal(exception, "Uygulama başlatılamadı.");
+    return 1;
+}
+finally
+{
+    await Log.CloseAndFlushAsync();
+}
+
+// Panel dosyalarını nereden okuyacağımıza karar verir. Önce derlemeye gömülü wwwroot
+// denenir (tek dosya yayımı); yoksa exe'nin yanındaki fiziksel klasöre bakılır (klasörlü
+// yayım ve geliştirme). Hiçbiri yoksa null döner ve panel servis edilmez.
+static IFileProvider? ResolvePanelFileProvider(IWebHostEnvironment environment)
+{
+    try
+    {
+        var embedded = new ManifestEmbeddedFileProvider(typeof(Program).Assembly, "wwwroot");
+
+        if (embedded.GetFileInfo("index.html").Exists)
+        {
+            return embedded;
+        }
+    }
+    catch (InvalidOperationException)
+    {
+        // Manifest üretilmemiş ya da boş — gömülü panel yok, fiziksel klasöre düşülür.
+    }
+
+    var webRoot = environment.WebRootPath;
+
+    return !string.IsNullOrEmpty(webRoot) && File.Exists(Path.Combine(webRoot, "index.html"))
+        ? new PhysicalFileProvider(webRoot)
+        : null;
+}
+
+// Açılışta migration'ları uygular ve ilk kayıtları (API anahtarı, ntfy kanalı) oluşturur.
+static async Task InitializeDatabaseAsync(WebApplication app)
+{
+    using var scope = app.Services.CreateScope();
+    var initializer = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();
+    await initializer.InitializeAsync(CancellationToken.None);
+}
+
+/// <summary>
+/// Tümleşik testlerin <c>WebApplicationFactory&lt;Program&gt;</c> ile bu derlemeyi
+/// hedefleyebilmesi için gereken açık giriş noktası tipi.
+/// </summary>
+public partial class Program;

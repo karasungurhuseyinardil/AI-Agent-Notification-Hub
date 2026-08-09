@@ -1,0 +1,37 @@
+using AiTaskNotifier.Application.Contracts.Dashboard;
+using AiTaskNotifier.Application.Features.Dashboard;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+
+namespace AiTaskNotifier.Api.Endpoints;
+
+/// <summary>
+/// Dashboard uç noktaları.
+/// </summary>
+public static class DashboardEndpoints
+{
+    /// <summary>Dashboard uç noktalarını yönlendirme tablosuna ekler.</summary>
+    /// <param name="app">Yönlendirme kurucusu.</param>
+    public static IEndpointRouteBuilder MapDashboardEndpoints(this IEndpointRouteBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        var group = app.MapGroup("/api/dashboard")
+            .WithTags("Dashboard")
+            .RequireRateLimiting(RateLimitPolicies.PerApiKey);
+
+        group.MapGet("/stats", GetStatsAsync)
+            .WithName("GetDashboardStats")
+            .WithSummary("Panelin tüm sayaçlarını tek istekte döner")
+            .RequireAuthorization(AuthorizationPolicies.TaskRead)
+            .Produces<DashboardStatsResponse>();
+
+        return app;
+    }
+
+    private static async Task<Ok<DashboardStatsResponse>> GetStatsAsync(
+        IDashboardService service,
+        CancellationToken cancellationToken,
+        [FromQuery] int recent = 100) =>
+        TypedResults.Ok(await service.GetStatsAsync(recent, cancellationToken).ConfigureAwait(false));
+}

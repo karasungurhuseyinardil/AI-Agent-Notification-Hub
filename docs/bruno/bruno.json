@@ -1,0 +1,6 @@
+{
+  "version": "1",
+  "name": "AI Task Notifier",
+  "type": "collection",
+  "ignore": ["node_modules", ".git"]
+}

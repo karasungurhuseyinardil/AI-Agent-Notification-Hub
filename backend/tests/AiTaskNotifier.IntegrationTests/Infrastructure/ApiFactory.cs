@@ -1,0 +1,100 @@
+using AiTaskNotifier.Application.Abstractions.Notifications;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AiTaskNotifier.IntegrationTests.Infrastructure;
+
+/// <summary>
+/// Testler için uygulamayı ayağa kaldırır.
+/// <para>
+/// Gerçek SQLite dosyası kullanılır (bellek içi sağlayıcı değil): amaç, üretimde
+/// çalışacak sorguların gerçekten çevrilebildiğini doğrulamak. Bellek içi sağlayıcı
+/// bu sınıftan hataları gizlerdi.
+/// </para>
+/// </summary>
+public sealed class ApiFactory : WebApplicationFactory<Program>
+{
+    /// <summary>Testlerin kullandığı yönetici anahtarı.</summary>
+    public const string AdminApiKey = "atn_integration_admin_key";
+
+    /// <summary>Zaman aşımı gözcüsünün testlerdeki varsayılan toleransı (dakika).</summary>
+    public const int DefaultTimeoutMinutes = 30;
+
+    private readonly string _databasePath =
+        Path.Combine(Path.GetTempPath(), $"atn-test-{Guid.NewGuid():N}.db");
+
+    /// <summary>Ağ yerine belleğe yazan sahte bildirim sağlayıcısı.</summary>
+    public RecordingNotificationProvider Notifications { get; } = new();
+
+    /// <inheritdoc />
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.UseEnvironment("Testing");
+
+        builder.ConfigureAppConfiguration((_, configuration) =>
+            configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Persistence:ConnectionString"] = $"Data Source={_databasePath}",
+                ["Security:BootstrapApiKey"] = AdminApiKey,
+                ["Security:RateLimitPerMinute"] = "10000",
+
+                // Arka plan servisleri testlerde kapalı: her test kendi turunu açıkça tetikler,
+                // böylece zamanlamaya bağlı kırılgan testler oluşmaz.
+                ["Notifications:Dispatcher:Enabled"] = "false",
+                ["Tasks:Monitoring:Enabled"] = "false",
+                ["Tasks:Monitoring:DefaultTimeoutMinutes"] = DefaultTimeoutMinutes.ToString(),
+
+                ["Notifications:Ntfy:Topic"] = "integration-test",
+                ["Serilog:MinimumLevel:Default"] = "Warning",
+
+                // Sink adlandırılmış olduğu için yola nokta atışı müdahale edebiliyoruz.
+                // Her örnek kendi dosyasına yazar; aksi hâlde paralel çalışan test sınıfları
+                // aynı günlük dosyasını kilitler.
+                ["Serilog:WriteTo:file:Args:path"] =
+                    Path.Combine(Path.GetTempPath(), $"atn-test-log-{Guid.NewGuid():N}-.log"),
+            }));
+
+        // En son kaydedilen sağlayıcı kazanır; gerçek ntfy sağlayıcısını böyle geçersiz kılıyoruz.
+        builder.ConfigureTestServices(services =>
+            services.AddSingleton<INotificationProvider>(Notifications));
+    }
+
+    /// <summary>Yönetici anahtarı ekli bir istemci üretir.</summary>
+    public HttpClient CreateAuthenticatedClient(string? apiKey = null)
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Add("X-Api-Key", apiKey ?? AdminApiKey);
+        return client;
+    }
+
+    /// <inheritdoc />
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+
+        if (!disposing)
+        {
+            return;
+        }
+
+        foreach (var path in new[] { _databasePath, $"{_databasePath}-shm", $"{_databasePath}-wal" })
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch (IOException)
+            {
+                // Dosya hâlâ kilitliyse bırak; geçici klasör zaten temizlenir.
+            }
+        }
+    }
+}

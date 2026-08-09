@@ -1,0 +1,2788 @@
+{
+  "openapi": "3.0.4",
+  "info": {
+    "title": "AI Task Notifier API",
+    "description": "AI agent görevlerini kaydeder ve durum değişimlerinde telefona bildirim gönderir. Tüm uç noktalar X-Api-Key başlığı ile korunur.",
+    "version": "v1"
+  },
+  "paths": {
+    "/api/api-keys": {
+      "post": {
+        "tags": [
+          "ApiKeys"
+        ],
+        "summary": "Yeni API anahtarı üretir",
+        "description": "Ham anahtar yalnızca bu yanıtta döner; sunucuda hash'i saklanır.",
+        "operationId": "CreateApiKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateApiKeyRequest"
+                  }
+                ],
+                "description": "Yeni API anahtarı isteği."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedApiKeyResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "ApiKeys"
+        ],
+        "summary": "Anahtarları maskeli listeler",
+        "operationId": "ListApiKeys",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApiKeyResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/api-keys/{id}": {
+      "delete": {
+        "tags": [
+          "ApiKeys"
+        ],
+        "summary": "Anahtarı iptal eder",
+        "operationId": "RevokeApiKey",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/dashboard/stats": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Panelin tüm sayaçlarını tek istekte döner",
+        "operationId": "GetDashboardStats",
+        "parameters": [
+          {
+            "name": "recent",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardStatsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/meta": {
+      "get": {
+        "tags": [
+          "Meta"
+        ],
+        "summary": "Sürüm ve kullanılabilir enum değerlerini döner",
+        "description": "İstemcilerin geçerli durum/tür adlarını sabit kodlamaması için vardır.",
+        "operationId": "GetMeta",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetaResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Serbest içerikli bildirimi kuyruğa alır",
+        "operationId": "SendNotification",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SendNotificationRequest"
+                  }
+                ],
+                "description": "Serbest içerikli bildirim gönderme isteği."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotificationResponse"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Bildirim geçmişini sayfalı döner",
+        "operationId": "ListNotifications",
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "query",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationChannel"
+                }
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationDeliveryStatus"
+                }
+              ]
+            }
+          },
+          {
+            "name": "taskRunId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationResponsePagedResult"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Bildirim geçmişini toptan temizler",
+        "description": "Gönderilmeyi bekleyen kayıtlar korunur; yalnızca sonuçlanmışlar silinir.",
+        "operationId": "ClearNotificationHistory",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClearNotificationsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/{id}": {
+      "delete": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Bildirim geçmişinden tek kaydı siler",
+        "operationId": "DeleteNotification",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/test": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Kanalı canlı test eder",
+        "description": "Kuyruğu atlar, sağlayıcıyı doğrudan çağırır; yapılandırma hatası anında görünür.",
+        "operationId": "TestNotificationProvider",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/TestProviderRequest"
+                  }
+                ],
+                "description": "Bir kanalın canlı testini ister."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestProviderResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/providers": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Kayıtlı bildirim sağlayıcılarını döner",
+        "operationId": "ListNotificationProviders",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotificationChannel"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/channels": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Kanal yapılandırmalarını döner",
+        "operationId": "ListNotificationChannels",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotificationChannelResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Kanal yapılandırması oluşturur",
+        "operationId": "CreateNotificationChannel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SaveNotificationChannelRequest"
+                  }
+                ],
+                "description": "Kanal yapılandırması oluşturma/güncelleme isteği."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationChannelResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/channels/{id}": {
+      "put": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Kanal yapılandırmasını günceller",
+        "operationId": "UpdateNotificationChannel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SaveNotificationChannelRequest"
+                  }
+                ],
+                "description": "Kanal yapılandırması oluşturma/güncelleme isteği."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationChannelResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Kanal yapılandırmasını siler",
+        "operationId": "DeleteNotificationChannel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/tasks": {
+      "post": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Yeni görev açar",
+        "description": "ExternalId verilirse çağrı idempotenttir: aynı değerle ikinci istek mevcut görevi döner.",
+        "operationId": "CreateTask",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateTaskRunRequest"
+                  }
+                ],
+                "description": "Yeni görev açma isteği. Yalnızca AiTaskNotifier.Application.Contracts.Tasks.CreateTaskRunRequest.Title zorunludur —\r\nbir agent'ın tek satırla task açabilmesi bilinçli bir tasarım hedefidir."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskRunDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Görevleri filtreli ve sayfalı listeler",
+        "operationId": "ListTasks",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/TaskRunStatus"
+                }
+              ]
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/TaskKind"
+                }
+              ]
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "branch",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "agentName",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "externalId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "onlyActive",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskRunSummaryResponsePagedResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{id}": {
+      "get": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Görev ayrıntısını döner",
+        "operationId": "GetTask",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskRunDetailResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Görevin bağlam ve sayaç alanlarını günceller",
+        "operationId": "UpdateTask",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UpdateTaskRunRequest"
+                  }
+                ],
+                "description": "Görevin bağlam ve sayaç alanlarını günceller. null alanlar dokunulmadan bırakılır."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskRunDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Görevi kalıcı olarak siler",
+        "description": "Log, durum geçmişi ve göreve ait tüm bildirim kayıtları da silinir; henüz gönderilmemiş bildirimler böylece telefona hiç ulaşmaz. Telefona daha önce düşmüş bir bildirim uzaktan geri alınamaz (ntfy bunu desteklemiyor). Çalışan bir görevi silmek yerine önce /cancel ile durdurmak tercih edilir.",
+        "operationId": "DeleteTask",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{id}/status": {
+      "post": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Görev durumunu değiştirir",
+        "description": "Durum adı harf büyüklüğü ve ayırıcı toleranslıdır: 'tests_running', 'TestsRunning', 'tests running' aynı sonucu verir. Terminal durumlarda bildirim otomatik kuyruğa alınır.",
+        "operationId": "UpdateTaskStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UpdateTaskStatusRequest"
+                  }
+                ],
+                "description": "Durum güncelleme isteği. Durum adı büyük/küçük harf ve ayırıcı toleranslı çözülür\r\n(\"tests_running\", \"TestsRunning\", \"tests running\" hepsi geçerlidir)."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskRunDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{id}/complete": {
+      "post": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Görevi başarı veya hata ile sonlandırır",
+        "operationId": "CompleteTask",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CompleteTaskRunRequest"
+                  }
+                ],
+                "description": "Görevi sonlandırma isteği."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskRunDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Görevi iptal eder",
+        "operationId": "CancelTask",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CancelTaskRunRequest"
+                  }
+                ],
+                "description": "Görev iptal isteği."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskRunDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{id}/logs": {
+      "post": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Göreve log satırı ekler",
+        "operationId": "AddTaskLog",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AddTaskLogRequest"
+                  }
+                ],
+                "description": "Göreve log satırı ekleme isteği."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskLogResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Görevin log satırlarını döner",
+        "operationId": "GetTaskLogs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaskLogResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AddTaskLogRequest": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "Log içeriği."
+          },
+          "level": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskLogLevel"
+              }
+            ],
+            "description": "Log seviyesi. Varsayılan AiTaskNotifier.Domain.Enums.TaskLogLevel.Information.",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "description": "Logu üreten bileşen.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Göreve log satırı ekleme isteği."
+      },
+      "ApiKeyResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Kayıt kimliği.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Ad."
+          },
+          "maskedKey": {
+            "type": "string",
+            "description": "Maskelenmiş gösterim."
+          },
+          "scopes": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApiKeyScope"
+              }
+            ],
+            "description": "API anahtarının yetki kümesi. Bit maskesi olarak saklanır."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Etkin mi."
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "Geçerlilik bitişi.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "description": "Son kullanım.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revokedAt": {
+            "type": "string",
+            "description": "İptal anı.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Oluşturulma anı.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "API anahtarının maskeli temsili."
+      },
+      "ApiKeyScope": {
+        "enum": [
+          "None",
+          "TaskRead",
+          "TaskWrite",
+          "NotificationSend",
+          "Agent",
+          "Admin"
+        ],
+        "type": "string",
+        "description": "API anahtarının yetki kümesi. Bit maskesi olarak saklanır."
+      },
+      "CancelTaskRunRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "İptal gerekçesi.",
+            "nullable": true
+          },
+          "notify": {
+            "type": "boolean",
+            "description": "Bildirim gönderilsin mi.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Görev iptal isteği."
+      },
+      "ClearNotificationsResponse": {
+        "type": "object",
+        "properties": {
+          "deletedCount": {
+            "type": "integer",
+            "description": "Silinen kayıt sayısı.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Geçmiş temizleme sonucu."
+      },
+      "CompleteTaskRunRequest": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Başarılı mı. false ise görev `Failed` olur."
+          },
+          "summary": {
+            "type": "string",
+            "description": "Sonuç özeti.",
+            "nullable": true
+          },
+          "errorMessage": {
+            "type": "string",
+            "description": "Hata mesajı.",
+            "nullable": true
+          },
+          "errorFile": {
+            "type": "string",
+            "description": "Hatanın oluştuğu dosya.",
+            "nullable": true
+          },
+          "errorLine": {
+            "type": "integer",
+            "description": "Hatanın oluştuğu satır.",
+            "format": "int32",
+            "nullable": true
+          },
+          "changedFileCount": {
+            "type": "integer",
+            "description": "Değişen dosya sayısı.",
+            "format": "int32",
+            "nullable": true
+          },
+          "testsPassed": {
+            "type": "integer",
+            "description": "Geçen test sayısı.",
+            "format": "int32",
+            "nullable": true
+          },
+          "testsTotal": {
+            "type": "integer",
+            "description": "Toplam test sayısı.",
+            "format": "int32",
+            "nullable": true
+          },
+          "inputTokens": {
+            "type": "integer",
+            "description": "Girdi token sayısı.",
+            "format": "int64",
+            "nullable": true
+          },
+          "outputTokens": {
+            "type": "integer",
+            "description": "Çıktı token sayısı.",
+            "format": "int64",
+            "nullable": true
+          },
+          "cacheCreationTokens": {
+            "type": "integer",
+            "description": "Önbelleğe yazılan girdi token sayısı.",
+            "format": "int64",
+            "nullable": true
+          },
+          "cacheReadTokens": {
+            "type": "integer",
+            "description": "Önbellekten okunan girdi token sayısı.",
+            "format": "int64",
+            "nullable": true
+          },
+          "costUsd": {
+            "type": "number",
+            "description": "Tahmini maliyet.",
+            "format": "double",
+            "nullable": true
+          },
+          "notify": {
+            "type": "boolean",
+            "description": "Bildirim gönderilsin mi. Varsayılan: evet.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Görevi sonlandırma isteği."
+      },
+      "CreateApiKeyRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Anahtarın adı."
+          },
+          "scopes": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApiKeyScope"
+              }
+            ],
+            "description": "Yetki kümesi. Boşsa AiTaskNotifier.Domain.Enums.ApiKeyScope.Agent.",
+            "nullable": true
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "Geçerlilik bitişi.",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Yeni API anahtarı isteği."
+      },
+      "CreateTaskRunRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Görev başlığı."
+          },
+          "description": {
+            "type": "string",
+            "description": "Ayrıntılı açıklama.",
+            "nullable": true
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskKind"
+              }
+            ],
+            "description": "Görev türü. Belirtilmezse AiTaskNotifier.Domain.Enums.TaskKind.Other.",
+            "nullable": true
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskRunStatus"
+              }
+            ],
+            "description": "Başlangıç durumu. Belirtilmezse AiTaskNotifier.Domain.Enums.TaskRunStatus.Running.",
+            "nullable": true
+          },
+          "priority": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationPriority"
+              }
+            ],
+            "description": "Bildirim önceliği.",
+            "nullable": true
+          },
+          "externalId": {
+            "type": "string",
+            "description": "Idempotency anahtarı; aynı değerle ikinci istek mevcut görevi döner.",
+            "nullable": true
+          },
+          "project": {
+            "type": "string",
+            "description": "Proje/depo adı.",
+            "nullable": true
+          },
+          "branch": {
+            "type": "string",
+            "description": "Git dalı.",
+            "nullable": true
+          },
+          "commitSha": {
+            "type": "string",
+            "description": "Git commit SHA'sı.",
+            "nullable": true
+          },
+          "machineName": {
+            "type": "string",
+            "description": "Makine adı.",
+            "nullable": true
+          },
+          "agentName": {
+            "type": "string",
+            "description": "Agent adı.",
+            "nullable": true
+          },
+          "aiModel": {
+            "type": "string",
+            "description": "AI modeli.",
+            "nullable": true
+          },
+          "promptName": {
+            "type": "string",
+            "description": "Prompt adı.",
+            "nullable": true
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Serbest biçimli ek veri.",
+            "nullable": true
+          },
+          "timeoutMinutes": {
+            "type": "integer",
+            "description": "Sessizlik toleransı (dakika). Belirtilmezse sistem varsayılanı, `0` verilirse\r\nzaman aşımı devre dışı.",
+            "format": "int32",
+            "nullable": true
+          },
+          "notify": {
+            "type": "boolean",
+            "description": "Görev açılışında bildirim gönderilsin mi."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Yeni görev açma isteği. Yalnızca AiTaskNotifier.Application.Contracts.Tasks.CreateTaskRunRequest.Title zorunludur —\r\nbir agent'ın tek satırla task açabilmesi bilinçli bir tasarım hedefidir."
+      },
+      "CreatedApiKeyResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Kayıt kimliği.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Ad."
+          },
+          "key": {
+            "type": "string",
+            "description": "Ham anahtar — güvenli bir yere kaydedin."
+          },
+          "scopes": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApiKeyScope"
+              }
+            ],
+            "description": "API anahtarının yetki kümesi. Bit maskesi olarak saklanır."
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "Geçerlilik bitişi.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Oluşturulma anı.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Yeni üretilen anahtar. Ham değer yalnızca bu yanıtta döner, bir daha gösterilemez."
+      },
+      "DashboardStatsResponse": {
+        "type": "object",
+        "properties": {
+          "activeCount": {
+            "type": "integer",
+            "description": "Çalışan görev sayısı.",
+            "format": "int32"
+          },
+          "pendingCount": {
+            "type": "integer",
+            "description": "Henüz başlamamış görev sayısı.",
+            "format": "int32"
+          },
+          "waitingCount": {
+            "type": "integer",
+            "description": "Bekleyen görev sayısı.",
+            "format": "int32"
+          },
+          "succeededCount": {
+            "type": "integer",
+            "description": "Başarılı görev sayısı.",
+            "format": "int32"
+          },
+          "failedCount": {
+            "type": "integer",
+            "description": "Hatalı görev sayısı (zaman aşımı dâhil).",
+            "format": "int32"
+          },
+          "cancelledCount": {
+            "type": "integer",
+            "description": "İptal edilmiş görev sayısı.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "Toplam görev sayısı.",
+            "format": "int32"
+          },
+          "todayCount": {
+            "type": "integer",
+            "description": "Bugünkü görev sayısı.",
+            "format": "int32"
+          },
+          "totalDurationMs": {
+            "type": "integer",
+            "description": "Toplam çalışma süresi.",
+            "format": "int64"
+          },
+          "averageDurationMs": {
+            "type": "integer",
+            "description": "Ortalama görev süresi.",
+            "format": "int64"
+          },
+          "successRate": {
+            "type": "number",
+            "description": "Başarı oranı (0-1).",
+            "format": "double"
+          },
+          "longestTask": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskRunSummaryResponse"
+              }
+            ],
+            "description": "En uzun süren görev.",
+            "nullable": true
+          },
+          "latestFailure": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskRunSummaryResponse"
+              }
+            ],
+            "description": "En son hata alan görev.",
+            "nullable": true
+          },
+          "recentTasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskRunSummaryResponse"
+            },
+            "description": "Son görevler."
+          },
+          "notifications": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationHealth"
+              }
+            ],
+            "description": "Bildirim kuyruğu sağlığı."
+          },
+          "tokenUsage": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TokenUsageSummary"
+              }
+            ],
+            "description": "Gün ve hafta token tüketimi."
+          },
+          "generatedAt": {
+            "type": "string",
+            "description": "İstatistiğin üretildiği an.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Dashboard ekranının tek istekte ihtiyaç duyduğu her şey."
+      },
+      "HttpValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "detail": {
+            "type": "string",
+            "nullable": true
+          },
+          "instance": {
+            "type": "string",
+            "nullable": true
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "additionalProperties": { }
+      },
+      "MetaResponse": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Ürün adı."
+          },
+          "version": {
+            "type": "string",
+            "description": "Sürüm."
+          },
+          "taskStatuses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Geçerli görev durumları."
+          },
+          "taskKinds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Geçerli görev türleri."
+          },
+          "logLevels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Geçerli log seviyeleri."
+          },
+          "notificationChannels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Tanımlı bildirim kanalları."
+          },
+          "notificationPriorities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Geçerli öncelikler."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Sistem bilgisi yanıtı."
+      },
+      "NotificationChannel": {
+        "enum": [
+          "Ntfy",
+          "Telegram",
+          "Discord",
+          "Slack",
+          "Email",
+          "WhatsApp",
+          "Webhook"
+        ],
+        "type": "string",
+        "description": "Bildirimin gönderileceği kanal. Her değer bir `INotificationProvider` ile eşleşir."
+      },
+      "NotificationChannelResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Kayıt kimliği.",
+            "format": "uuid"
+          },
+          "channel": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationChannel"
+              }
+            ],
+            "description": "Bildirimin gönderileceği kanal. Her değer bir `INotificationProvider` ile eşleşir."
+          },
+          "name": {
+            "type": "string",
+            "description": "Ad."
+          },
+          "isEnabled": {
+            "type": "boolean",
+            "description": "Etkin mi."
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Kanala özgü ayarlar (gizli alanlar maskelenir)."
+          },
+          "triggerStatuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskRunStatus"
+            },
+            "description": "Tetikleyici durumlar."
+          },
+          "minimumPriority": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationPriority"
+              }
+            ],
+            "description": "Kanal bağımsız bildirim önceliği. Sağlayıcılar bunu kendi ölçeklerine çevirir."
+          },
+          "isProviderRegistered": {
+            "type": "boolean",
+            "description": "Bu kanal için kayıtlı bir sağlayıcı var mı."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Kanal yapılandırmasının dış temsili."
+      },
+      "NotificationDeliveryStatus": {
+        "enum": [
+          "Pending",
+          "Sending",
+          "Sent",
+          "Failed",
+          "Cancelled"
+        ],
+        "type": "string",
+        "description": "Outbox kaydının teslim durumu."
+      },
+      "NotificationHealth": {
+        "type": "object",
+        "properties": {
+          "pending": {
+            "type": "integer",
+            "description": "Gönderilmeyi bekleyen kayıt sayısı.",
+            "format": "int32"
+          },
+          "sent": {
+            "type": "integer",
+            "description": "Başarıyla gönderilmiş kayıt sayısı.",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "description": "Tüm denemeleri tükenmiş kayıt sayısı.",
+            "format": "int32"
+          },
+          "lastSentAt": {
+            "type": "string",
+            "description": "Son başarılı gönderim anı.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastError": {
+            "type": "string",
+            "description": "Son hata mesajı.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Bildirim kuyruğunun anlık sağlığı."
+      },
+      "NotificationPriority": {
+        "enum": [
+          "Min",
+          "Low",
+          "Default",
+          "High",
+          "Urgent"
+        ],
+        "type": "string",
+        "description": "Kanal bağımsız bildirim önceliği. Sağlayıcılar bunu kendi ölçeklerine çevirir."
+      },
+      "NotificationResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Kayıt kimliği.",
+            "format": "uuid"
+          },
+          "taskRunId": {
+            "type": "string",
+            "description": "İlişkili görev.",
+            "format": "uuid",
+            "nullable": true
+          },
+          "channel": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationChannel"
+              }
+            ],
+            "description": "Bildirimin gönderileceği kanal. Her değer bir `INotificationProvider` ile eşleşir."
+          },
+          "title": {
+            "type": "string",
+            "description": "Başlık."
+          },
+          "body": {
+            "type": "string",
+            "description": "Gövde."
+          },
+          "priority": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationPriority"
+              }
+            ],
+            "description": "Kanal bağımsız bildirim önceliği. Sağlayıcılar bunu kendi ölçeklerine çevirir."
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationDeliveryStatus"
+              }
+            ],
+            "description": "Outbox kaydının teslim durumu."
+          },
+          "attemptCount": {
+            "type": "integer",
+            "description": "Deneme sayısı.",
+            "format": "int32"
+          },
+          "sentAt": {
+            "type": "string",
+            "description": "Gönderim anı.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastError": {
+            "type": "string",
+            "description": "Son hata.",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Kuyruğa alınma anı.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Bildirim kaydının dış temsili."
+      },
+      "NotificationResponsePagedResult": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationResponse"
+            },
+            "description": "Bu sayfadaki öğeler."
+          },
+          "page": {
+            "type": "integer",
+            "description": "1 tabanlı sayfa numarası.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "description": "Sayfa başına öğe sayısı.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "Filtreye uyan toplam öğe sayısı.",
+            "format": "int32"
+          },
+          "totalPages": {
+            "type": "integer",
+            "description": "Toplam sayfa sayısı.",
+            "format": "int32",
+            "readOnly": true
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "description": "Sonraki sayfa var mı.",
+            "readOnly": true
+          },
+          "hasPreviousPage": {
+            "type": "boolean",
+            "description": "Önceki sayfa var mı.",
+            "readOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Sayfalı sorgu sonucu."
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "detail": {
+            "type": "string",
+            "nullable": true
+          },
+          "instance": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": { }
+      },
+      "SaveNotificationChannelRequest": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationChannel"
+              }
+            ],
+            "description": "Bildirimin gönderileceği kanal. Her değer bir `INotificationProvider` ile eşleşir."
+          },
+          "name": {
+            "type": "string",
+            "description": "Ad."
+          },
+          "isEnabled": {
+            "type": "boolean",
+            "description": "Etkin mi."
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Kanala özgü ayarlar.",
+            "nullable": true
+          },
+          "triggerStatuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskRunStatus"
+            },
+            "description": "Tetikleyici durumlar. Boşsa terminal durumlar kullanılır.",
+            "nullable": true
+          },
+          "minimumPriority": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationPriority"
+              }
+            ],
+            "description": "Alt öncelik eşiği.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Kanal yapılandırması oluşturma/güncelleme isteği."
+      },
+      "SendNotificationRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Başlık."
+          },
+          "body": {
+            "type": "string",
+            "description": "Gövde."
+          },
+          "channel": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationChannel"
+              }
+            ],
+            "description": "Hedef kanal. Boşsa etkin tüm kanallara gider.",
+            "nullable": true
+          },
+          "priority": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationPriority"
+              }
+            ],
+            "description": "Öncelik.",
+            "nullable": true
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Etiketler.",
+            "nullable": true
+          },
+          "clickUrl": {
+            "type": "string",
+            "description": "Tıklanınca açılacak adres.",
+            "nullable": true
+          },
+          "taskRunId": {
+            "type": "string",
+            "description": "İlişkilendirilecek görev.",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Serbest içerikli bildirim gönderme isteği."
+      },
+      "TaskKind": {
+        "enum": [
+          "Other",
+          "Build",
+          "Refactor",
+          "Test",
+          "BugFix",
+          "CodeGeneration",
+          "Migration",
+          "Deployment",
+          "Review",
+          "Research"
+        ],
+        "type": "string",
+        "description": "Görevin türü. İstatistik ve bildirim ikonu seçimi için kullanılır."
+      },
+      "TaskLogLevel": {
+        "enum": [
+          "Trace",
+          "Debug",
+          "Information",
+          "Warning",
+          "Error",
+          "Critical"
+        ],
+        "type": "string",
+        "description": "Göreve iliştirilen log satırının önem seviyesi.\r\n`Microsoft.Extensions.Logging.LogLevel` ile karışmaması için ayrı adlandırıldı."
+      },
+      "TaskLogResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Log kimliği.",
+            "format": "uuid"
+          },
+          "level": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskLogLevel"
+              }
+            ],
+            "description": "Göreve iliştirilen log satırının önem seviyesi.\r\n`Microsoft.Extensions.Logging.LogLevel` ile karışmaması için ayrı adlandırıldı."
+          },
+          "message": {
+            "type": "string",
+            "description": "İçerik."
+          },
+          "source": {
+            "type": "string",
+            "description": "Kaynak.",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Yazım anı.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Tek log satırı."
+      },
+      "TaskRunDetailResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Görev kimliği.",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "Başlık."
+          },
+          "description": {
+            "type": "string",
+            "description": "Açıklama.",
+            "nullable": true
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskKind"
+              }
+            ],
+            "description": "Görevin türü. İstatistik ve bildirim ikonu seçimi için kullanılır."
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskRunStatus"
+              }
+            ],
+            "description": "Bir görevin yaşam döngüsündeki durumu. Sayısal değerler kalıcıdır; değiştirilmemelidir."
+          },
+          "priority": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationPriority"
+              }
+            ],
+            "description": "Kanal bağımsız bildirim önceliği. Sağlayıcılar bunu kendi ölçeklerine çevirir."
+          },
+          "externalId": {
+            "type": "string",
+            "description": "Dış kimlik.",
+            "nullable": true
+          },
+          "project": {
+            "type": "string",
+            "description": "Proje.",
+            "nullable": true
+          },
+          "branch": {
+            "type": "string",
+            "description": "Dal.",
+            "nullable": true
+          },
+          "commitSha": {
+            "type": "string",
+            "description": "Commit.",
+            "nullable": true
+          },
+          "machineName": {
+            "type": "string",
+            "description": "Makine.",
+            "nullable": true
+          },
+          "agentName": {
+            "type": "string",
+            "description": "Agent.",
+            "nullable": true
+          },
+          "aiModel": {
+            "type": "string",
+            "description": "AI modeli.",
+            "nullable": true
+          },
+          "promptName": {
+            "type": "string",
+            "description": "Prompt adı.",
+            "nullable": true
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "Başlangıç.",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": "string",
+            "description": "Bitiş.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "durationMs": {
+            "type": "integer",
+            "description": "Süre (ms).",
+            "format": "int64",
+            "nullable": true
+          },
+          "lastHeartbeatAt": {
+            "type": "string",
+            "description": "Son yaşam sinyali.",
+            "format": "date-time"
+          },
+          "timeoutMinutes": {
+            "type": "integer",
+            "description": "Sessizlik toleransı (dakika).",
+            "format": "int32",
+            "nullable": true
+          },
+          "summary": {
+            "type": "string",
+            "description": "Sonuç özeti.",
+            "nullable": true
+          },
+          "errorMessage": {
+            "type": "string",
+            "description": "Hata mesajı.",
+            "nullable": true
+          },
+          "errorFile": {
+            "type": "string",
+            "description": "Hata dosyası.",
+            "nullable": true
+          },
+          "errorLine": {
+            "type": "integer",
+            "description": "Hata satırı.",
+            "format": "int32",
+            "nullable": true
+          },
+          "changedFileCount": {
+            "type": "integer",
+            "description": "Değişen dosya sayısı.",
+            "format": "int32",
+            "nullable": true
+          },
+          "testsPassed": {
+            "type": "integer",
+            "description": "Geçen test.",
+            "format": "int32",
+            "nullable": true
+          },
+          "testsTotal": {
+            "type": "integer",
+            "description": "Toplam test.",
+            "format": "int32",
+            "nullable": true
+          },
+          "inputTokens": {
+            "type": "integer",
+            "description": "Girdi token.",
+            "format": "int64",
+            "nullable": true
+          },
+          "outputTokens": {
+            "type": "integer",
+            "description": "Çıktı token.",
+            "format": "int64",
+            "nullable": true
+          },
+          "cacheCreationTokens": {
+            "type": "integer",
+            "description": "Önbelleğe yazılan girdi token.",
+            "format": "int64",
+            "nullable": true
+          },
+          "cacheReadTokens": {
+            "type": "integer",
+            "description": "Önbellekten okunan girdi token.",
+            "format": "int64",
+            "nullable": true
+          },
+          "totalTokens": {
+            "type": "integer",
+            "description": "Dört kalemin toplamı.",
+            "format": "int64",
+            "nullable": true
+          },
+          "costUsd": {
+            "type": "number",
+            "description": "Maliyet.",
+            "format": "double",
+            "nullable": true
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ek veri.",
+            "nullable": true
+          },
+          "isTerminal": {
+            "type": "boolean",
+            "description": "Görev bitti mi."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Kayıt anı.",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "Son güncelleme.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "statusHistory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskStatusHistoryResponse"
+            },
+            "description": "Durum geçmişi."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Görevin tam ayrıntısı."
+      },
+      "TaskRunStatus": {
+        "enum": [
+          "Pending",
+          "Running",
+          "Waiting",
+          "BuildRunning",
+          "TestsRunning",
+          "Succeeded",
+          "Failed",
+          "Cancelled",
+          "TimedOut"
+        ],
+        "type": "string",
+        "description": "Bir görevin yaşam döngüsündeki durumu. Sayısal değerler kalıcıdır; değiştirilmemelidir."
+      },
+      "TaskRunSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Görev kimliği.",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "Başlık."
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskKind"
+              }
+            ],
+            "description": "Görevin türü. İstatistik ve bildirim ikonu seçimi için kullanılır."
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskRunStatus"
+              }
+            ],
+            "description": "Bir görevin yaşam döngüsündeki durumu. Sayısal değerler kalıcıdır; değiştirilmemelidir."
+          },
+          "priority": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationPriority"
+              }
+            ],
+            "description": "Kanal bağımsız bildirim önceliği. Sağlayıcılar bunu kendi ölçeklerine çevirir."
+          },
+          "project": {
+            "type": "string",
+            "description": "Proje.",
+            "nullable": true
+          },
+          "branch": {
+            "type": "string",
+            "description": "Dal.",
+            "nullable": true
+          },
+          "machineName": {
+            "type": "string",
+            "description": "Makine.",
+            "nullable": true
+          },
+          "agentName": {
+            "type": "string",
+            "description": "Agent.",
+            "nullable": true
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "Başlangıç.",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": "string",
+            "description": "Bitiş.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "durationMs": {
+            "type": "integer",
+            "description": "Süre (ms).",
+            "format": "int64",
+            "nullable": true
+          },
+          "isTerminal": {
+            "type": "boolean",
+            "description": "Görev bitti mi."
+          },
+          "errorMessage": {
+            "type": "string",
+            "description": "Hata mesajı.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Liste görünümleri için hafif görev temsili."
+      },
+      "TaskRunSummaryResponsePagedResult": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskRunSummaryResponse"
+            },
+            "description": "Bu sayfadaki öğeler."
+          },
+          "page": {
+            "type": "integer",
+            "description": "1 tabanlı sayfa numarası.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "description": "Sayfa başına öğe sayısı.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "Filtreye uyan toplam öğe sayısı.",
+            "format": "int32"
+          },
+          "totalPages": {
+            "type": "integer",
+            "description": "Toplam sayfa sayısı.",
+            "format": "int32",
+            "readOnly": true
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "description": "Sonraki sayfa var mı.",
+            "readOnly": true
+          },
+          "hasPreviousPage": {
+            "type": "boolean",
+            "description": "Önceki sayfa var mı.",
+            "readOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Sayfalı sorgu sonucu."
+      },
+      "TaskStatusHistoryResponse": {
+        "type": "object",
+        "properties": {
+          "fromStatus": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskRunStatus"
+              }
+            ],
+            "description": "Bir görevin yaşam döngüsündeki durumu. Sayısal değerler kalıcıdır; değiştirilmemelidir."
+          },
+          "toStatus": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskRunStatus"
+              }
+            ],
+            "description": "Bir görevin yaşam döngüsündeki durumu. Sayısal değerler kalıcıdır; değiştirilmemelidir."
+          },
+          "note": {
+            "type": "string",
+            "description": "Not.",
+            "nullable": true
+          },
+          "occurredAt": {
+            "type": "string",
+            "description": "Geçiş anı.",
+            "format": "date-time"
+          },
+          "durationInPreviousStatusMs": {
+            "type": "integer",
+            "description": "Önceki durumda geçen süre.",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Tek durum geçişi."
+      },
+      "TestProviderRequest": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationChannel"
+              }
+            ],
+            "description": "Bildirimin gönderileceği kanal. Her değer bir `INotificationProvider` ile eşleşir."
+          },
+          "message": {
+            "type": "string",
+            "description": "Gönderilecek deneme mesajı.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Bir kanalın canlı testini ister."
+      },
+      "TestProviderResponse": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationChannel"
+              }
+            ],
+            "description": "Bildirimin gönderileceği kanal. Her değer bir `INotificationProvider` ile eşleşir."
+          },
+          "isSuccess": {
+            "type": "boolean",
+            "description": "Başarılı mı."
+          },
+          "error": {
+            "type": "string",
+            "description": "Hata açıklaması.",
+            "nullable": true
+          },
+          "elapsedMs": {
+            "type": "integer",
+            "description": "Geçen süre.",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Sağlayıcı test sonucu."
+      },
+      "TokenUsageSummary": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TokenUsageTotals"
+              }
+            ],
+            "description": "Yerel takvim gününün başından beri."
+          },
+          "lastSevenDays": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TokenUsageTotals"
+              }
+            ],
+            "description": "Son 7 günün kayan penceresi."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Token tüketiminin gün ve hafta özeti. Bildirim metnine ve panele aynı kaynaktan gider."
+      },
+      "TokenUsageTotals": {
+        "type": "object",
+        "properties": {
+          "inputTokens": {
+            "type": "integer",
+            "description": "Girdi token toplamı.",
+            "format": "int64"
+          },
+          "outputTokens": {
+            "type": "integer",
+            "description": "Çıktı token toplamı.",
+            "format": "int64"
+          },
+          "cacheCreationTokens": {
+            "type": "integer",
+            "description": "Önbelleğe yazılan girdi token toplamı.",
+            "format": "int64"
+          },
+          "cacheReadTokens": {
+            "type": "integer",
+            "description": "Önbellekten okunan girdi token toplamı.",
+            "format": "int64"
+          },
+          "taskCount": {
+            "type": "integer",
+            "description": "Toplama katkı veren görev sayısı.",
+            "format": "int32"
+          },
+          "totalTokens": {
+            "type": "integer",
+            "description": "Dört kalemin toplamı.",
+            "format": "int64",
+            "readOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Bir zaman penceresindeki token tüketimi."
+      },
+      "UpdateTaskRunRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Yeni başlık.",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "description": "Yeni açıklama.",
+            "nullable": true
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskKind"
+              }
+            ],
+            "description": "Yeni tür.",
+            "nullable": true
+          },
+          "priority": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NotificationPriority"
+              }
+            ],
+            "description": "Yeni öncelik.",
+            "nullable": true
+          },
+          "project": {
+            "type": "string",
+            "description": "Proje/depo adı.",
+            "nullable": true
+          },
+          "branch": {
+            "type": "string",
+            "description": "Git dalı.",
+            "nullable": true
+          },
+          "commitSha": {
+            "type": "string",
+            "description": "Git commit SHA'sı.",
+            "nullable": true
+          },
+          "changedFileCount": {
+            "type": "integer",
+            "description": "Değişen dosya sayısı.",
+            "format": "int32",
+            "nullable": true
+          },
+          "testsPassed": {
+            "type": "integer",
+            "description": "Geçen test sayısı.",
+            "format": "int32",
+            "nullable": true
+          },
+          "testsTotal": {
+            "type": "integer",
+            "description": "Toplam test sayısı.",
+            "format": "int32",
+            "nullable": true
+          },
+          "inputTokens": {
+            "type": "integer",
+            "description": "Girdi token sayısı.",
+            "format": "int64",
+            "nullable": true
+          },
+          "outputTokens": {
+            "type": "integer",
+            "description": "Çıktı token sayısı.",
+            "format": "int64",
+            "nullable": true
+          },
+          "cacheCreationTokens": {
+            "type": "integer",
+            "description": "Önbelleğe yazılan girdi token sayısı.",
+            "format": "int64",
+            "nullable": true
+          },
+          "cacheReadTokens": {
+            "type": "integer",
+            "description": "Önbellekten okunan girdi token sayısı.",
+            "format": "int64",
+            "nullable": true
+          },
+          "costUsd": {
+            "type": "number",
+            "description": "Tahmini maliyet.",
+            "format": "double",
+            "nullable": true
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Serbest biçimli ek veri.",
+            "nullable": true
+          },
+          "timeoutMinutes": {
+            "type": "integer",
+            "description": "Sessizlik toleransı (dakika).",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Görevin bağlam ve sayaç alanlarını günceller. null alanlar dokunulmadan bırakılır."
+      },
+      "UpdateTaskStatusRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Hedef durum adı."
+          },
+          "message": {
+            "type": "string",
+            "description": "Geçişe iliştirilecek not; aynı zamanda log satırı olarak yazılır.",
+            "nullable": true
+          },
+          "errorMessage": {
+            "type": "string",
+            "description": "Hata mesajı.",
+            "nullable": true
+          },
+          "notify": {
+            "type": "boolean",
+            "description": "Bildirim davranışı: true zorla gönder, false hiç gönderme,\r\nnull varsayılan kural (yalnızca terminal durumlarda gönder).",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Durum güncelleme isteği. Durum adı büyük/küçük harf ve ayırıcı toleranslı çözülür\r\n(\"tests_running\", \"TestsRunning\", \"tests running\" hepsi geçerlidir)."
+      }
+    },
+    "securitySchemes": {
+      "ApiKey": {
+        "type": "apiKey",
+        "description": "API anahtarınızı buraya yapıştırın.",
+        "name": "X-Api-Key",
+        "in": "header"
+      }
+    }
+  },
+  "security": [
+    {
+      "ApiKey": [ ]
+    }
+  ]
+}

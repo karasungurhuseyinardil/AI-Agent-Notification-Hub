@@ -1,0 +1,21 @@
+meta {
+  name: Dashboard stats
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/dashboard/stats?recent=100
+  body: none
+  auth: none
+}
+
+params:query {
+  recent: 100
+}
+
+docs {
+  Panelin ihtiyaç duyduğu her şey tek istekte: durum sayaçları, bugünkü görev sayısı,
+  toplam ve ortalama süre, başarı oranı, en uzun görev, en son hata, son N görev ve
+  bildirim kuyruğunun sağlığı.
+}

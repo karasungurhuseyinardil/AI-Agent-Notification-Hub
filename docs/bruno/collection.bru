@@ -1,0 +1,18 @@
+auth {
+  mode: none
+}
+
+headers {
+  X-Api-Key: {{apiKey}}
+  Content-Type: application/json
+}
+
+docs {
+  # AI Task Notifier
+
+  Kullanmadan önce `environments/Local.bru` içindeki `apiKey` değerini kendi anahtarınızla
+  değiştirin. Anahtar, sunucunun ilk açılışında konsola bir kez yazılır.
+
+  Görev uç noktaları `taskId` değişkenini kullanır; **Create task** isteği bunu
+  çalıştırıldığında kendiliğinden doldurur. Sıra: Create → Update status → Add log → Complete.
+}

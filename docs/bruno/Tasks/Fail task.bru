@@ -1,0 +1,26 @@
+meta {
+  name: Fail task
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/tasks/{{taskId}}/complete
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "success": false,
+    "errorMessage": "NullReferenceException",
+    "errorFile": "CustomerService.cs",
+    "errorLine": 284
+  }
+}
+
+docs {
+  Hatalı görev bildirimi en az `High` önceliğe yükseltilir; telefonda sessiz moda takılmaz.
+
+  Not: görev zaten tamamlanmışsa bu istek `409` döner — terminal durumdan çıkış yoktur.
+}

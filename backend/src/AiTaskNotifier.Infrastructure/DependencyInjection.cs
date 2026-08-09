@@ -1,0 +1,123 @@
+using AiTaskNotifier.Application.Abstractions.Notifications;
+using AiTaskNotifier.Application.Abstractions.Persistence;
+using AiTaskNotifier.Application.Abstractions.Security;
+using AiTaskNotifier.Application.Abstractions.Time;
+using AiTaskNotifier.Infrastructure.Monitoring;
+using AiTaskNotifier.Infrastructure.Notifications;
+using AiTaskNotifier.Infrastructure.Notifications.Ntfy;
+using AiTaskNotifier.Infrastructure.Persistence;
+using AiTaskNotifier.Infrastructure.Persistence.Repositories;
+using AiTaskNotifier.Infrastructure.Security;
+using AiTaskNotifier.Infrastructure.Time;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
+
+namespace AiTaskNotifier.Infrastructure;
+
+/// <summary>
+/// Infrastructure katmanının servis kayıtları.
+/// </summary>
+public static class DependencyInjection
+{
+    /// <summary>
+    /// Veri erişimi, bildirim sağlayıcıları, güvenlik ve arka plan servislerini kaydeder.
+    /// </summary>
+    /// <param name="services">Servis koleksiyonu.</param>
+    /// <param name="configuration">Yapılandırma.</param>
+    /// <returns>Zincirleme için aynı koleksiyon.</returns>
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        services.Configure<PersistenceOptions>(configuration.GetSection(PersistenceOptions.SectionName));
+        services.Configure<SecurityOptions>(configuration.GetSection(SecurityOptions.SectionName));
+        services.Configure<NtfyBootstrapOptions>(configuration.GetSection(NtfyBootstrapOptions.SectionName));
+        services.Configure<NotificationDispatcherOptions>(
+            configuration.GetSection(NotificationDispatcherOptions.SectionName));
+        services.Configure<TaskMonitoringOptions>(configuration.GetSection(TaskMonitoringOptions.SectionName));
+
+        services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
+        services.AddSingleton<IApiKeyHasher, ApiKeyHasher>();
+
+        AddPersistence(services, configuration);
+        AddNotifications(services);
+
+        services.AddScoped<IAuditRecorder, AuditRecorder>();
+        services.AddScoped<DatabaseInitializer>();
+        services.AddHostedService<TaskTimeoutWatcherService>();
+
+        services.AddHealthChecks()
+            .AddDbContextCheck<AppDbContext>("database", HealthStatus.Unhealthy, ["ready"]);
+
+        return services;
+    }
+
+    /// <summary>
+    /// Veri erişimini kaydeder.
+    /// <para>
+    /// Seçenekler kayıt anında değil, DI'dan çözülürken okunur. Kayıt anında okumak,
+    /// daha sonra eklenen yapılandırma kaynaklarını (ortam değişkenleri, test geçersiz
+    /// kılmaları, yeniden yükleme) görünmez kılardı.
+    /// </para>
+    /// </summary>
+    private static void AddPersistence(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddDbContext<AppDbContext>((serviceProvider, builder) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<PersistenceOptions>>().Value;
+
+            switch (options.Provider.ToUpperInvariant())
+            {
+                case "SQLITE":
+                    builder.UseSqlite(
+                        options.ConnectionString,
+                        sqlite => sqlite.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName));
+                    break;
+
+                default:
+                    throw new NotSupportedException(
+                        $"'{options.Provider}' veritabanı sağlayıcısı desteklenmiyor. Desteklenen: Sqlite.");
+            }
+
+            if (options.EnableDetailedErrors)
+            {
+                builder.EnableDetailedErrors();
+                builder.EnableSensitiveDataLogging();
+            }
+        });
+
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<ITaskRunRepository, TaskRunRepository>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<INotificationChannelConfigRepository, NotificationChannelConfigRepository>();
+        services.AddScoped<IApiKeyRepository, ApiKeyRepository>();
+        services.AddScoped<IAuditLogRepository, AuditLogRepository>();
+    }
+
+    /// <summary>
+    /// Bildirim sağlayıcılarını kaydeder.
+    /// <para>
+    /// Yeni kanal eklerken tek yapılacak iş buraya bir satır eklemektir; çözümleyici,
+    /// kuyruk ve dağıtıcı değişmez.
+    /// </para>
+    /// </summary>
+    private static void AddNotifications(IServiceCollection services)
+    {
+        services.AddHttpClient(NtfyNotificationProvider.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(20);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("AiTaskNotifier/1.0");
+        });
+
+        services.AddSingleton<INotificationProvider, NtfyNotificationProvider>();
+
+        services.AddSingleton<INotificationProviderResolver, NotificationProviderResolver>();
+        services.AddHostedService<NotificationDispatcherService>();
+    }
+}

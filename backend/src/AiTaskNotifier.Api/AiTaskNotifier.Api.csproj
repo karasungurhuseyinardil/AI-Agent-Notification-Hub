@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <UserSecretsId>aitasknotifier-api</UserSecretsId>
+
+    <!-- Yönetim paneli exe'nin içine gömülür. Tek dosya yayımında içerik dosyaları
+         normalde exe'nin yanında ayrı kalır; gömülü kaynak yaparak çıktı gerçekten
+         tek dosya oluyor. Manifest, ManifestEmbeddedFileProvider'ın klasör ağacını
+         çözebilmesi için gerekli. -->
+    <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
+  </PropertyGroup>
+
+  <!-- wwwroot yalnızca yayım sırasında oluşur (scripts/build-portable.ps1 web derlemesini
+       oraya kopyalar). Depoda yokken bu glob boş kalır ve uygulama sadece API olur. -->
+  <ItemGroup>
+    <EmbeddedResource Include="wwwroot\**\*" Exclude="wwwroot\**\*.map" />
+    <Content Remove="wwwroot\**\*" />
+  </ItemGroup>
+
+  <!-- Varsayılan yapılandırma da gömülür: tek dosya yayımında exe'nin yanında hiçbir şey
+       kalmasın. Exe'nin yanına bir appsettings.json konursa gömülü değerleri ezer. -->
+  <ItemGroup>
+    <EmbeddedResource Include="appsettings.json" LogicalName="appsettings.defaults.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Serilog.Sinks.Console" />
+    <PackageReference Include="Serilog.Sinks.File" />
+    <PackageReference Include="Swashbuckle.AspNetCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AiTaskNotifier.Infrastructure\AiTaskNotifier.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

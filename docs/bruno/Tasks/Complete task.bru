@@ -1,0 +1,38 @@
+meta {
+  name: Complete task
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/tasks/{{taskId}}/complete
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "success": true,
+    "summary": "Tüm testler geçti",
+    "changedFileCount": 12,
+    "testsPassed": 38,
+    "testsTotal": 38
+  }
+}
+
+tests {
+  test("200 döner", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("terminal duruma geçer ve süre hesaplanır", function () {
+    expect(res.body.status).to.equal("Succeeded");
+    expect(res.body.isTerminal).to.equal(true);
+    expect(res.body.durationMs).to.be.a("number");
+  });
+}
+
+docs {
+  Bildirim varsayılan olarak burada gönderilir. `"success": false` görevi `Failed` yapar;
+  `errorMessage`, `errorFile`, `errorLine` bildirimde öne çıkar.
+}

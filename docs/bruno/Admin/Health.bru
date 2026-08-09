@@ -1,0 +1,16 @@
+meta {
+  name: Health
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/health/ready
+  body: none
+  auth: none
+}
+
+docs {
+  `/health` liveness (süreç ayakta mı), `/health/ready` readiness (veritabanı erişilebilir mi).
+  İkisi de kimlik doğrulaması istemez.
+}

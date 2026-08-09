@@ -1,0 +1,29 @@
+meta {
+  name: Add log
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/tasks/{{taskId}}/logs
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "message": "dotnet build tamamlandı",
+    "level": "Information",
+    "source": "dotnet"
+  }
+}
+
+tests {
+  test("201 döner", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+}
+
+docs {
+  Log yazımı görevin yaşam sinyalini de tazeler; zaman aşımı gözcüsü bu sinyale bakar.
+}

@@ -1,0 +1,41 @@
+﻿<#
+.SYNOPSIS
+    Yayımlanmış backend'i arka planda, penceresiz başlatır.
+
+.DESCRIPTION
+    Oturum açılışında Görev Zamanlayıcı bu script'i çağırır. Zaten 5130'u dinleyen bir
+    süreç varsa (örneğin `dotnet run` ile elle açtıysanız) hiçbir şey yapmaz — iki backend
+    aynı SQLite dosyasına yazmasın.
+
+    Veritabanı yolu mutlak verilir: yayımlanmış çıktı başka klasörde çalışır ama geliştirme
+    sırasında kullandığınız veritabanının aynısını açmalıdır. API anahtarı ve ntfy kanalı
+    o veritabanında durur; farklı dosya açılırsa anahtarınız çalışmaz.
+#>
+param(
+    [string]$PublishDir = (Join-Path $HOME '.atn/service'),
+    [string]$DatabasePath,
+    [int]$Port = 5130
+)
+
+$ErrorActionPreference = 'Stop'
+
+if (-not $DatabasePath) {
+    $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+    $DatabasePath = Join-Path $repo 'backend/src/AiTaskNotifier.Api/data/aitasknotifier.db'
+}
+
+$exe = Join-Path $PublishDir 'AiTaskNotifier.Api.exe'
+if (-not (Test-Path $exe)) {
+    Write-Error "Yayımlanmış backend yok: $exe — önce scripts/service/install-autostart.ps1 çalıştırın."
+}
+
+# Port zaten dinleniyorsa çekil.
+$listening = $null
+try { $listening = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction Stop } catch { }
+if ($listening) { exit 0 }
+
+$env:ASPNETCORE_ENVIRONMENT = 'Production'
+$env:ASPNETCORE_URLS = "http://localhost:$Port"
+$env:Persistence__ConnectionString = "Data Source=$DatabasePath"
+
+Start-Process -FilePath $exe -WorkingDirectory $PublishDir -WindowStyle Hidden

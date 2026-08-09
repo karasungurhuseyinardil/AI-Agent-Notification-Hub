@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Domain katmanı bilinçli olarak sıfır dış bağımlılık taşır.
+    Buraya PackageReference eklemek mimari kuralın ihlalidir.
+  -->
+
+</Project>

@@ -1,0 +1,270 @@
+# Script'ler
+
+Üç ayrı şey var:
+
+| Script | Ne işe yarar |
+|---|---|
+| `atn.ps1` / `atn.sh` | **Elle** kullandığınız CLI. `atn start` … `atn done`. |
+| `claude/atn-hook.*` | Claude Code'a takılan **otomatik** köprü. Hiçbir şey yazmanıza gerek kalmaz. |
+| `service/*.ps1` | Backend'i Windows oturum açılışında arka planda başlatır (bkz. [Backend'i sürekli açık tutmak](#backendi-sürekli-açık-tutmak)). |
+
+İkisi de aynı yapılandırmayı okur.
+
+---
+
+## Kurulum
+
+### 1. Yapılandırma
+
+```powershell
+# PowerShell
+.\scripts\atn.ps1 config atn_ANAHTARINIZ http://localhost:5130
+```
+
+```bash
+# bash
+chmod +x scripts/atn.sh
+./scripts/atn.sh config atn_ANAHTARINIZ http://localhost:5130
+```
+
+`~/.atn/config` dosyasına yazılır. Ortam değişkeni tercih ederseniz `ATN_URL` / `ATN_KEY`
+her zaman dosyadan önce gelir.
+
+### 2. PATH'e alın (isteğe bağlı, ama `atn` yazabilmek için gerekli)
+
+PowerShell profilinize:
+
+```powershell
+function atn { & "C:\Users\ArdilKarasungur\Desktop\AI Agent Notification Hub\scripts\atn.ps1" @args }
+```
+
+bash için `~/.bashrc`:
+
+```bash
+alias atn='"/c/Users/ArdilKarasungur/Desktop/AI Agent Notification Hub/scripts/atn.sh"'
+```
+
+---
+
+## CLI kullanımı
+
+```bash
+atn start "Refactor" --kind Refactor     # görev açar, git bağlamını kendi yakalar
+atn status tests_running                 # ara durum (bildirim göndermez)
+atn log "38 test çalışıyor"              # log satırı
+atn done "hepsi geçti"                   # 🟢 telefona bildirim
+atn fail "NullReferenceException" --file CustomerService.cs --line 284   # 🔴 bildirim
+```
+
+Diğerleri:
+
+```bash
+atn cancel "vazgeçtim"
+atn notify "Dikkat" "Migration onayı bekliyor"
+atn current                              # açık görevin kimliği
+atn show                                 # açık görevin tam JSON'u
+```
+
+Uzun süren işlerde zaman aşımını kapatın:
+
+```bash
+atn start "Gece boyu migration" --timeout 0
+```
+
+**Açık görev nasıl hatırlanıyor?** Çalışma dizininin hash'i ile `~/.atn/state` altında.
+Yani her repo/klasör kendi görevini taşır; iki projede paralel görev açabilirsiniz.
+
+Otomatik yakalanan git bağlamı: proje adı (repo klasörü), branch, commit SHA ve
+`done`/`fail` anında değişen dosya sayısı. `--no-git` ile kapatılır.
+
+### Tipik kullanım: uzun bir komutu sarmalamak
+
+```bash
+atn start "Full build" --kind Build
+if dotnet build && dotnet test; then atn done; else atn fail "build/test patladı"; fi
+```
+
+---
+
+## Claude Code entegrasyonu
+
+Hook script'i Claude Code'un işini göreve bağlar. **İki kip vardır; hangisinin
+çalışacağını `settings.json`'a hangi olayları yazdığınız belirler.**
+
+| Olay | Davranış |
+|---|---|
+| `UserPromptSubmit` | **Her istem kendi görevini açar**, başlık istemin kendisi olur ve **bildirim gider** (prompt kipi) |
+| `SessionStart` | Oturum başına tek görev açılır (oturum kipi) |
+| `Notification` | Görev `Waiting` olur ve **bildirim gider** — Claude izin/girdi bekliyor |
+| `Stop` | Görev başarıyla kapanır, **"Madde bitti." bildirimi gider**, değişen dosya sayısı yazılır |
+| `SessionEnd` | Görev hâlâ açıksa kapatılır |
+
+Prompt kipinde döngü şudur: madde yazarsınız → 🔵 "Görev başladı" → (gerekirse 🟡 "Görev
+bekliyor") → 🟢 "Görev tamamlandı / Madde bitti." → yeni madde. Başlangıç bildirimi düşük
+öncelikliktir (sessiz); `Waiting` ve bitiş bildirimleri telefonu titretir.
+
+En değerlisi `Notification`: Claude izin isterken siz başka odadaysanız telefonunuz titrer.
+
+**Hangi kipi seçmeli?**
+
+- **Prompt kipi** (`UserPromptSubmit` + `Notification` + `Stop`) — panelde her istem ayrı
+  satır olur, ne istediğinizi geriye dönük görürsünüz. Daha ayrıntılı, daha çok kayıt.
+- **Oturum kipi** (`SessionStart` + `Notification` + `Stop`) — oturum başına tek satır.
+  Daha sessiz.
+
+İkisini birden yazmayın: her oturumda bir de "Claude Code oturumu" görevi birikir.
+
+Prompt kipi açık görevin kimliğini `~/.atn/state/claude-<session_id>.task` altında tutar
+ve `Stop` anında siler. Aynı oturumda yeni istem gelirse önceki görev **sessizce**
+(bildirim göndermeden) kapatılır, böylece üst üste açık görev birikmez.
+
+Oturum kipi durum dosyası tutmaz: görev `externalId = claude-<session_id>` ile açılır ve
+API idempotent olduğu için her hook aynı POST'u atıp mevcut görevi geri alır.
+
+### Kurulum
+
+`~/.claude/settings.json` (veya proje içi `.claude/settings.json`). Aşağıdaki örnek
+**prompt kipi** içindir; oturum kipi isterseniz `UserPromptSubmit` yerine `SessionStart`
+yazın:
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:/Users/ArdilKarasungur/Desktop/AI Agent Notification Hub/scripts/claude/atn-hook.ps1\""
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:/Users/ArdilKarasungur/Desktop/AI Agent Notification Hub/scripts/claude/atn-hook.ps1\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:/Users/ArdilKarasungur/Desktop/AI Agent Notification Hub/scripts/claude/atn-hook.ps1\""
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+macOS/Linux'ta komut yerine:
+
+```json
+"command": "/path/to/scripts/claude/atn-hook.sh"
+```
+
+> **Windows'ta `powershell` mi `pwsh` mi?** Yukarıdaki örnek Windows'ta her zaman kurulu olan
+> `powershell` (5.1) kullanır. PowerShell 7 kuruluysa `pwsh` de olur; kurulu değilken `pwsh`
+> yazarsanız hook hiç çalışmaz ve hata da görmezsiniz.
+>
+> `.ps1` dosyaları **BOM'lu UTF-8** olmalıdır. PowerShell 5.1, BOM'suz `.ps1`'i ANSI kabul eder
+> ve Türkçe karakterler bozulur (`·` → `Â·`). Dosyaları düzenlerken BOM'u koruyun.
+
+### Hook davranışı hakkında
+
+- **Oturumu asla düşürmez.** Tüm hatalar yutulur, çıkış kodu her zaman `0`.
+- **API kapalıyken olay kaybolmaz.** İstek `~/.atn/queue` altına yazılır ve API'ye
+  ulaşılan ilk hook olayında sırayla tekrar oynatılır. Görevler `externalId` ile
+  idempotent açıldığı için tekrar oynatma kopya görev üretmez. Kuyruk en fazla 200 kayıt
+  ve 7 gün tutar; `400`/`404` gibi kalıcı hatalar kuyruktan düşürülür.
+- **Kuyruk sırası korunur.** İlk "ulaşılamıyor" hatasında oynatma durur; yoksa görev
+  kapatma isteği, kendisinden önce gelmesi gereken oluşturma isteğinden önce gidebilir.
+  Henüz oluşturulmamış görevin yolu `{{ext:<externalId>}}` işaretçisi taşır ve oynatma
+  sırasında gerçek kimlikle değiştirilir.
+- **Durum dosyası kendini tamir eder.** Görev API kapalıyken açıldıysa durum dosyasında
+  kimlik yoktur, yalnızca `externalId` vardır. Kuyruk sonradan boşalınca görev gerçekten
+  oluşur; hook bir sonraki olayda `GET /api/tasks?externalId=…` ile kimliği bulup dosyaya
+  yazar. Bu olmadan istekler `{{ext:…}}` işaretçisini düz metin olarak gönderip `404`
+  alır ve görev sonsuza dek "çalışıyor" görünür. Görev panelden silinmişse durum dosyası
+  bırakılır, hook yeni istemle sıfırdan başlar.
+- **Token tüketimi oturum kaydından okunur.** Olayla gelen `transcript_path` dosyası
+  (JSONL) taranır, `message.usage` alanları toplanır ve görev kapanırken API'ye yazılır.
+  İki tuzak vardır, ikisi de ele alınmıştır:
+  - Aynı yanıt kayda birden çok satır olarak yazılabiliyor (ölçülen bir oturumda 129
+    `usage` satırına karşılık 73 benzersiz yanıt). `message.id` ile tekilleştirilmezse
+    tüketim neredeyse iki katı raporlanır.
+  - Transcript oturum boyunca tek dosyadır, prompt kipinde ise her istem ayrı görevdir.
+    Durum dosyasındaki `usageLine` imleci, her görevin nereden saymaya başlayacağını
+    tutar; olmasaydı her görev oturumun başından itibaren her şeyi sayardı.
+
+  `atn-hook.sh` bunun için `jq` ya da `python3` arar (Windows'ta `python3` çoğu kez
+  Microsoft Store kısayoludur; hook yorumlayıcının gerçekten çalıştığını sınar). İkisi de
+  yoksa token alanları hiç gönderilmez — görev yine açılıp kapanır. `atn-hook.ps1`'in ek
+  gereksinimi yoktur.
+- **Yapılandırma yoksa çalışmaz.** `~/.atn/config` veya `ATN_KEY` yoksa hiçbir şey yapmaz.
+- **Türkçe istemler bozulmaz.** PowerShell 5.1 stdin'i konsolun OEM kod sayfasıyla çözer
+  (Türkçe Windows'ta `ibm857`), Claude Code ise UTF-8 gönderir; hook bu çözümü geri sarıp
+  metni UTF-8 olarak yeniden okur. Yoksa görev başlıkları `gÃ¶rev` diye kaydedilir.
+- Oturum görevlerinde `timeoutMinutes = 0`: bir Claude oturumu saatlerce açık kalabilir,
+  zaman aşımı gözcüsü bunlara dokunmaz.
+- Teşhis için hook stderr'e tek satır hata yazar (`claude --debug` ile görürsünüz) ve
+  `~/.atn/hook.log` dosyasına kuyruk hareketlerini yazar.
+
+### Test
+
+```bash
+echo '{"hook_event_name":"UserPromptSubmit","session_id":"deneme-1","cwd":"'"$PWD"'","prompt":"deneme istemi"}' \
+  | ./scripts/claude/atn-hook.sh
+```
+
+```powershell
+@{ hook_event_name='UserPromptSubmit'; session_id='deneme-1'; cwd=$PWD.Path.Replace('\','/'); prompt='deneme istemi' } |
+  ConvertTo-Json -Compress | powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\claude\atn-hook.ps1
+```
+
+Ardından `http://localhost:5130/swagger` üzerinden `GET /api/tasks` ile görevi görebilirsiniz.
+Aynı `session_id` ile `Stop` göndererek görevi kapatabilir, `~/.atn/state` altındaki durum
+dosyasının silindiğini doğrulayabilirsiniz.
+
+Kuyruğu denemek için aynı komutu **API kapalıyken** çalıştırın: `~/.atn/queue` altında bir
+kayıt oluşur. API'yi açıp hook'u tekrar çalıştırdığınızda kuyruk boşalır ve kaçan istem
+göreve dönüşür.
+
+---
+
+## Backend'i sürekli açık tutmak
+
+Hook, backend kapalıyken olayı sessizce kuyruğa yazar — hata görmezsiniz, bildirim de
+gelmez. Backend'i oturum açılışında arka planda başlatın:
+
+```powershell
+.\scripts\service\install-autostart.ps1
+Start-ScheduledTask -TaskName 'AI Task Notifier Backend'   # ilk sefer için, elle
+```
+
+Script iki şey yapar:
+
+1. Backend'i **Release** olarak `~/.atn/service` altına yayımlar. Ayrı klasör olması şart:
+   çalışan süreç `bin/Debug` dosyalarını kilitlerse `dotnet build` ve `dotnet test` patlar.
+2. Oturum açılışında `run-backend.ps1`'i çağıran bir Görev Zamanlayıcı görevi kaydeder.
+   Launcher, 5130 zaten dinleniyorsa hiçbir şey yapmaz — iki backend aynı SQLite dosyasına
+   yazmasın.
+
+Veritabanı paylaşılır: yayımlanmış sürüm de `backend/src/AiTaskNotifier.Api/data/aitasknotifier.db`
+dosyasını açar. API anahtarı ve ntfy kanalı orada durur; başka dosya açılırsa anahtarınız çalışmaz.
+
+```powershell
+Get-ScheduledTaskInfo -TaskName 'AI Task Notifier Backend'      # son çalışma sonucu
+Stop-Process -Name AiTaskNotifier.Api                           # elle durdur
+Unregister-ScheduledTask -TaskName 'AI Task Notifier Backend' -Confirm:$false   # kaldır
+```
+
+Kod değiştirdikten sonra `install-autostart.ps1`'i tekrar çalıştırın; yayım tazelenir.
+Yayım sırasında çalışan süreç dosyaları kilitliyorsa önce `Stop-Process` ile durdurun.
