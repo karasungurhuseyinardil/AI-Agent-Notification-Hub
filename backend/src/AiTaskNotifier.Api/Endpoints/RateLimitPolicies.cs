@@ -13,6 +13,16 @@ public static class RateLimitPolicies
     /// <summary>API anahtarı başına sabit pencere sınırı.</summary>
     public const string PerApiKey = "per-api-key";
 
+    /// <summary>
+    /// Giriş denemeleri için IP başına dar pencere. Hesap kilidi asıl savunmadır ama
+    /// kilit hesap adı bilindiğinde işler; bu sınır, farklı e-postalarla sırayla deneyen
+    /// bir saldırganı da yavaşlatır.
+    /// </summary>
+    public const string Login = "login";
+
+    /// <summary>Bir IP'nin dakikada yapabileceği giriş denemesi.</summary>
+    private const int LoginAttemptsPerMinute = 10;
+
     /// <summary>Hız sınırlayıcıyı kaydeder.</summary>
     /// <param name="services">Servis koleksiyonu.</param>
     public static IServiceCollection AddApiRateLimiting(this IServiceCollection services)
@@ -45,6 +55,15 @@ public static class RateLimitPolicies
                     QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
                 });
             });
+
+            limiter.AddPolicy(Login, context => RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = LoginAttemptsPerMinute,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                }));
         });
 
         return services;

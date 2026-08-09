@@ -30,6 +30,17 @@ chmod +x scripts/atn.sh
 `~/.atn/config` dosyasına yazılır. Ortam değişkeni tercih ederseniz `ATN_URL` / `ATN_KEY`
 her zaman dosyadan önce gelir.
 
+**Buluta aldıysanız** adres olarak sunucunuzu verin:
+
+```powershell
+.\scripts\atn.ps1 config atn_ANAHTARINIZ https://<ad>.onrender.com
+```
+
+Uzak adres verildiğinde hook'lar zaman aşımını kendiliğinden 10 saniyeden 60 saniyeye
+çıkarır: ücretsiz barındırma katmanları hareketsiz uygulamayı uyutur ve uyanış yarım
+dakikayı bulabilir. Elle ayarlamak isterseniz `ATN_TIMEOUT_SEC`. Kurulum:
+[docs/DEPLOY.md](../docs/DEPLOY.md).
+
 ### 2. PATH'e alın (isteğe bağlı, ama `atn` yazabilmek için gerekli)
 
 PowerShell profilinize:

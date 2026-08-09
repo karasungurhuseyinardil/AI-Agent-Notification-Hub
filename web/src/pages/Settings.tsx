@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { getStoredApiKey, setStoredApiKey, DEV_API_KEY } from '@/lib/api-client';
 import { ApiKeyModal } from '@/components/shared/ApiKeyModal';
+import { ChangePasswordCard } from '@/components/shared/ChangePasswordCard';
+import { useAuth } from '@/lib/auth-context';
 import { Key, Database, Terminal, Check, Copy, Eye, EyeOff } from 'lucide-react';
 
 export const SettingsPage: React.FC = () => {
+  const { loginRequired } = useAuth();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [apiKey, setApiKey] = useState(getStoredApiKey());
   // Anahtar bir paroladır: omuz üstünden okunmasın diye kapalı başlar.
@@ -42,6 +45,9 @@ if [ $? -eq 0 ]; then atn done; else atn fail "Testler başarısız"; fi`;
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Oturumlu kipte panel anahtar kullanmıyor; onun yerine hesap kutusu çıkar. */}
+        {loginRequired && <ChangePasswordCard />}
+
         {/* API Key Box */}
         <div className="p-6 rounded-2xl glass-panel space-y-4">
           <div className="flex items-center justify-between">

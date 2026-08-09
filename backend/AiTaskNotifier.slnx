@@ -4,6 +4,7 @@
     <Project Path="src/AiTaskNotifier.Application/AiTaskNotifier.Application.csproj" />
     <Project Path="src/AiTaskNotifier.Domain/AiTaskNotifier.Domain.csproj" />
     <Project Path="src/AiTaskNotifier.Infrastructure/AiTaskNotifier.Infrastructure.csproj" />
+    <Project Path="src/AiTaskNotifier.Migrations.Postgres/AiTaskNotifier.Migrations.Postgres.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AiTaskNotifier.Application.Tests/AiTaskNotifier.Application.Tests.csproj" />

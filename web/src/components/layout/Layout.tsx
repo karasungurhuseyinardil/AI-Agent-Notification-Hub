@@ -4,10 +4,17 @@ import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 import { ApiKeyModal } from '@/components/shared/ApiKeyModal';
 import { hasApiKey } from '@/lib/api-client';
+import { useAuth } from '@/lib/auth-context';
 
 export const Layout: React.FC = () => {
+  const { loginRequired } = useAuth();
+
   // Anahtar yoksa her istek 401 döner; boş tablolarla uğraştırmak yerine baştan sorulur.
   // Geliştirmede .env.local'daki anahtar sayılır, bu kapı hiç görünmez.
+  //
+  // Oturumlu kipte anahtar hiç gerekmiyor: istekleri çerez imzalıyor. Bu kutuyu orada
+  // göstermek kullanıcıyı, agent'lar için üretilmiş bir anahtarı panele yapıştırmaya
+  // iterdi — panelin anahtara ihtiyacı yok.
   const [isKeyMissing, setIsKeyMissing] = useState(() => !hasApiKey());
 
   return (
@@ -21,7 +28,7 @@ export const Layout: React.FC = () => {
       </div>
 
       <ApiKeyModal
-        isOpen={isKeyMissing}
+        isOpen={isKeyMissing && !loginRequired}
         isDismissable={false}
         onClose={() => setIsKeyMissing(!hasApiKey())}
         onSaved={() => setIsKeyMissing(!hasApiKey())}

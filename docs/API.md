@@ -3,7 +3,14 @@
 Taban adres: `http://localhost:5130` · Swagger UI: `/swagger` ·
 Hazır istekler: [bruno/](bruno/) (Bruno ile açın, `environments/Local.bru` içine anahtarınızı yazın)
 
-Tüm uç noktalar `X-Api-Key` başlığı ister (`/health`, `/health/ready`, `/api/meta` hariç).
+Tüm uç noktalar kimlik ister (`/health`, `/health/ready`, `/api/meta`, `/api/auth/status`,
+`/api/auth/login` hariç). İki yol kabul edilir:
+
+- **`X-Api-Key` başlığı** — agent'lar, hook'lar ve `atn` CLI'ı bunu kullanır.
+- **Oturum çerezi** — yönetim paneli girişten sonra bunu taşır.
+
+Sunucu hangisinin kullanılacağına isteğe bakarak karar verir: `X-Api-Key` varsa anahtar
+şeması, yoksa çerez şeması çalışır.
 
 Enum'lar metin olarak gönderilip alınır. Durum adları **harf büyüklüğü ve ayırıcı toleranslıdır**:
 `tests_running`, `TestsRunning`, `TESTS RUNNING` aynı değere çözülür.
@@ -19,6 +26,55 @@ Enum'lar metin olarak gönderilip alınır. Durum adları **harf büyüklüğü 
 | `NotificationSend` | Serbest bildirim gönderme, sağlayıcı testi |
 | `Admin` | Anahtar ve kanal yönetimi (tüm yetkileri kapsar) |
 | `Agent` | `TaskRead + TaskWrite + NotificationSend` bileşimi (yeni anahtarların varsayılanı) |
+
+---
+
+## Oturum
+
+Panelin kullandığı uç noktalar. Agent'ların bunlara ihtiyacı yoktur.
+
+### `GET /api/auth/status` — giriş gerekiyor mu
+Kimlik istemez.
+
+```jsonc
+{
+  "loginRequired": true,   // sunucuda kullanıcı tanımlı mı
+  "signedIn": false        // isteği yapanın geçerli oturumu var mı
+}
+```
+
+`loginRequired` false ise hiç kullanıcı tanımlanmamıştır; panel API anahtarı kipinde çalışır.
+
+### `POST /api/auth/login` — oturum aç
+Kimlik istemez · Yanıt: `200 OK` + `Set-Cookie` · Hata: `401`
+
+```jsonc
+{ "email": "siz@ornek.com", "password": "..." }
+```
+
+Yanlış parola ile kayıtsız e-posta **aynı** cevabı alır — fark, kayıtlı adresleri
+taramaya yarardı. Art arda 10 hatalı denemede hesap 15 dakika kilitlenir; ayrıca IP başına
+dakikada 10 deneme sınırı vardır (`429`).
+
+### `POST /api/auth/logout` — oturumu kapat
+Kimlik istemez · Yanıt: `204`
+
+### `GET /api/auth/me` — oturum sahibi
+Yalnızca oturum çerezi kabul edilir; API anahtarı `401` alır.
+
+```jsonc
+{
+  "id": "…", "email": "siz@ornek.com",
+  "displayName": "Yönetici", "lastLoginAt": "2026-08-09T17:00:00+00:00"
+}
+```
+
+### `POST /api/auth/change-password` — parola değiştir
+Yalnızca oturum çerezi · Yanıt: `204` (oturum da düşürülür)
+
+```jsonc
+{ "currentPassword": "...", "newPassword": "en az 12 karakter" }
+```
 
 ---
 

@@ -100,6 +100,135 @@
         }
       }
     },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Panel oturumu açar",
+        "description": "Başarılıysa httpOnly oturum çerezi yazar. Agent'lar bunu kullanmaz; onlar X-Api-Key ile gelir.",
+        "operationId": "Login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LoginRequest"
+                  }
+                ],
+                "description": "Giriş isteği."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUserResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/auth/status": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Panelin giriş ekranı göstermesi gerekip gerekmediğini söyler",
+        "description": "Hiç kullanıcı tanımlanmamışsa panel eski gibi API anahtarıyla çalışır.",
+        "operationId": "GetAuthStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthStatusResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Oturum açmış kullanıcıyı döner",
+        "operationId": "GetCurrentUser",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUserResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/change-password": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Oturum açmış kullanıcının parolasını değiştirir",
+        "operationId": "ChangePassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ChangePasswordRequest"
+                  }
+                ],
+                "description": "Parola değiştirme isteği."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dashboard/stats": {
       "get": {
         "tags": [
@@ -1219,6 +1348,21 @@
         "type": "string",
         "description": "API anahtarının yetki kümesi. Bit maskesi olarak saklanır."
       },
+      "AuthStatusResponse": {
+        "type": "object",
+        "properties": {
+          "loginRequired": {
+            "type": "boolean",
+            "description": "Sistemde kullanıcı tanımlı mı; tanımlıysa panel giriş ister."
+          },
+          "signedIn": {
+            "type": "boolean",
+            "description": "İsteği yapanın geçerli bir oturumu var mı."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Panelin açılışta sorduğu oturum durumu."
+      },
       "CancelTaskRunRequest": {
         "type": "object",
         "properties": {
@@ -1235,6 +1379,21 @@
         },
         "additionalProperties": false,
         "description": "Görev iptal isteği."
+      },
+      "ChangePasswordRequest": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "description": "Mevcut parola."
+          },
+          "newPassword": {
+            "type": "string",
+            "description": "Yeni parola."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Parola değiştirme isteği."
       },
       "ClearNotificationsResponse": {
         "type": "object",
@@ -1322,6 +1481,14 @@
             "type": "number",
             "description": "Tahmini maliyet.",
             "format": "double",
+            "nullable": true
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Serbest biçimli ek veri.",
             "nullable": true
           },
           "notify": {
@@ -1499,6 +1666,32 @@
         "additionalProperties": false,
         "description": "Yeni üretilen anahtar. Ham değer yalnızca bu yanıtta döner, bir daha gösterilemez."
       },
+      "CurrentUserResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Kullanıcı kimliği.",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "description": "Giriş kimliği."
+          },
+          "displayName": {
+            "type": "string",
+            "description": "Panelde gösterilen ad."
+          },
+          "lastLoginAt": {
+            "type": "string",
+            "description": "Bir önceki giriş anı (UTC).",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Oturum açmış kullanıcı."
+      },
       "DashboardStatsResponse": {
         "type": "object",
         "properties": {
@@ -1642,6 +1835,21 @@
           }
         },
         "additionalProperties": { }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Giriş kimliği."
+          },
+          "password": {
+            "type": "string",
+            "description": "Parola."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Giriş isteği."
       },
       "MetaResponse": {
         "type": "object",

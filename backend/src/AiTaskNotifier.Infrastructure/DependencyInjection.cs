@@ -9,6 +9,7 @@ using AiTaskNotifier.Infrastructure.Persistence;
 using AiTaskNotifier.Infrastructure.Persistence.Repositories;
 using AiTaskNotifier.Infrastructure.Security;
 using AiTaskNotifier.Infrastructure.Time;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,9 +45,18 @@ public static class DependencyInjection
 
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
         services.AddSingleton<IApiKeyHasher, ApiKeyHasher>();
+        services.AddSingleton<IPasswordHasher, PasswordHasher>();
 
         AddPersistence(services, configuration);
         AddNotifications(services);
+
+        // Oturum çerezini imzalayan anahtarlar veritabanında saklanır. Varsayılan yer
+        // dosya sistemidir; yönetilen barındırmada o dizin her yeniden başlatmada silinir
+        // ve herkes oturumundan düşer — ücretsiz katmanlarda kapsayıcı sık uyuduğu için
+        // bu neredeyse her erişimde yaşanırdı.
+        services.AddDataProtection()
+            .SetApplicationName("AiTaskNotifier")
+            .PersistKeysToDbContext<AppDbContext>();
 
         services.AddScoped<IAuditRecorder, AuditRecorder>();
         services.AddScoped<DatabaseInitializer>();
@@ -80,9 +90,27 @@ public static class DependencyInjection
                         sqlite => sqlite.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName));
                     break;
 
+                case "POSTGRES":
+                case "POSTGRESQL":
+                    builder.UseNpgsql(options.ConnectionString, npgsql =>
+                    {
+                        // Migration'lar ayrı bir derlemede: iki sağlayıcının migration'ları
+                        // aynı derlemede duramaz, EF hangi model anlık görüntüsünü
+                        // kullanacağını ayırt edemez.
+                        npgsql.MigrationsAssembly(PersistenceOptions.PostgresMigrationsAssembly);
+
+                        // Yönetilen barındırmada veritabanı ağın öbür ucunda; anlık kopan
+                        // bağlantı uygulamayı devirmemeli.
+                        npgsql.EnableRetryOnFailure(
+                            maxRetryCount: 5,
+                            maxRetryDelay: TimeSpan.FromSeconds(10),
+                            errorCodesToAdd: null);
+                    });
+                    break;
+
                 default:
                     throw new NotSupportedException(
-                        $"'{options.Provider}' veritabanı sağlayıcısı desteklenmiyor. Desteklenen: Sqlite.");
+                        $"'{options.Provider}' veritabanı sağlayıcısı desteklenmiyor. Desteklenen: Sqlite, Postgres.");
             }
 
             if (options.EnableDetailedErrors)
@@ -98,6 +126,7 @@ public static class DependencyInjection
         services.AddScoped<INotificationChannelConfigRepository, NotificationChannelConfigRepository>();
         services.AddScoped<IApiKeyRepository, ApiKeyRepository>();
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
+        services.AddScoped<IUserRepository, UserRepository>();
     }
 
     /// <summary>

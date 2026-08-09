@@ -1,0 +1,174 @@
+# Canlıya Alma — Render + Supabase
+
+Uygulamayı internete açık bir adrese taşır. Sonuçta `https://<ad>.onrender.com` üzerinden
+giriş yapılan bir panel ve Claude Code hook'larının bildirim gönderdiği bir API olur;
+localhost'a bağımlılık kalmaz.
+
+**Mimari:** GitHub kodu tutar ve her push'ta Render'ı tetikler. Render Docker imajını
+derleyip çalıştırır. Veritabanı Supabase'te (yönetilen PostgreSQL) durur. Bildirim yine
+ntfy üzerinden telefona gider.
+
+```
+GitHub (kod) ──push──> Render (Docker: API + panel) ──> Supabase (PostgreSQL)
+                              │
+                              └──> ntfy.sh ──> telefon
+```
+
+Veritabanının Render'da olmamasının sebebi: ücretsiz katmanda Render'ın diski kalıcı
+değildir ve PostgreSQL örneği 30 gün sonra düşer. Supabase'in ücretsiz katmanı kalıcıdır.
+
+---
+
+## 1. Supabase — veritabanı
+
+1. <https://supabase.com> üzerinde ücretsiz hesap açın, **New project** deyin.
+2. Bölge olarak size yakın olanı seçin (Frankfurt / `eu-central-1`).
+3. Veritabanı parolasını **kaydedin** — bir daha gösterilmez.
+4. Proje açıldıktan sonra: **Project Settings → Database → Connection string → .NET**
+   sekmesinden bağlantı dizesini kopyalayın.
+
+> **Havuzlayıcıyı (pooler) kullanın.** Supabase'in doğrudan bağlantı adresi (`db.<ref>.supabase.co`)
+> yalnızca IPv6 üzerinden açılır ve Render'dan erişilemez. `.NET` sekmesindeki dize
+> `aws-0-<bölge>.pooler.supabase.com` içeriyorsa doğrudur.
+
+Dize şuna benzer:
+
+```
+Host=aws-0-eu-central-1.pooler.supabase.com;Port=5432;Database=postgres;Username=postgres.abcdefghijklm;Password=PAROLANIZ;SSL Mode=Require;Trust Server Certificate=true
+```
+
+Tablolar elle oluşturulmaz: uygulama ilk açılışta migration'ları kendi uygular
+(`Persistence:AutoMigrate`).
+
+---
+
+## 2. Render — uygulama
+
+1. <https://render.com> üzerinde GitHub hesabınızla giriş yapın.
+2. **New → Blueprint** deyin ve bu depoyu seçin. Render depodaki
+   [`render.yaml`](../render.yaml) dosyasını okuyup servisi kendisi tanımlar.
+3. Sorulan gizli değerleri doldurun:
+
+| Değişken | Ne yazılacak |
+|---|---|
+| `Persistence__ConnectionString` | 1. adımdaki Supabase dizesi |
+| `Security__BootstrapUserEmail` | Panele gireceğiniz e-posta |
+| `Security__BootstrapUserPassword` | Panel parolanız (en az 12 karakter) |
+| `Security__BootstrapApiKey` | Hook'ların kullanacağı anahtar. `atn_` ile başlayan uzun ve rastgele bir dize üretin; boş bırakırsanız uygulama üretir ve günlüğe bir kez yazar |
+| `Notifications__Ntfy__Topic` | ntfy konu adınız — **bu bir paroladır**, tahmin edilebilir bir şey yazmayın |
+
+4. **Apply** deyin. İlk derleme birkaç dakika sürer.
+
+Servis ayağa kalkınca `https://<ad>.onrender.com` adresini açın; giriş ekranı gelmeli.
+2. adımda verdiğiniz e-posta ve parolayla girin.
+
+### Ücretsiz katmanın iki sonucu
+
+- **Uyuma:** 15 dakika istek almayan servis uyur. Sonraki istek onu uyandırır ama
+  30–60 saniye bekler. Hook'lar bunu biliyor: uzak adres kullanıldığında zaman aşımı
+  otomatik olarak 60 saniyeye çıkıyor, yani ilk bildirim gecikir ama kaybolmaz.
+- **Zaman aşımı gözcüsü uyurken çalışmaz.** Uygulama uyuduğu sürece "sessiz kalan görevi
+  `TimedOut` yap" kontrolü de durur. `render.yaml` bu yüzden toleransı 240 dakikaya
+  çıkarıyor: uyanınca hâlâ süren görevler yanlışlıkla düşmesin.
+
+Bu ikisi rahatsız ederse Render'ın Starter katmanı (aylık 7 USD) uyumayı kaldırır.
+
+---
+
+## 3. Claude Code hook'larını sunucuya bağlama
+
+Hook'lar iki değer okur. Yerel makinenizde bunları güncelleyin:
+
+```powershell
+# Windows
+setx ATN_URL "https://<ad>.onrender.com"
+setx ATN_KEY "<Security__BootstrapApiKey degeriniz>"
+```
+
+```bash
+# macOS / Linux
+export ATN_URL="https://<ad>.onrender.com"
+export ATN_KEY="<Security__BootstrapApiKey degeriniz>"
+```
+
+Ya da `~/.atn/config` dosyasına:
+
+```
+URL=https://<ad>.onrender.com
+KEY=atn_...
+```
+
+Doğrulama:
+
+```bash
+curl -X POST https://<ad>.onrender.com/api/notifications/test \
+  -H "X-Api-Key: $ATN_KEY" -H "Content-Type: application/json" \
+  -d '{"channel":"Ntfy"}'
+```
+
+Telefonunuz titremeli. İlk istek uygulamayı uyandıracağı için yavaş olabilir.
+
+Artık yerel backend'e gerek yok: `scripts/service/install-autostart.ps1` ile kurduğunuz
+Görev Zamanlayıcı görevi varsa kaldırabilirsiniz.
+
+```powershell
+Unregister-ScheduledTask -TaskName 'AI Task Notifier Backend' -Confirm:$false
+```
+
+---
+
+## 4. Sonraki dağıtımlar
+
+`main` dalına her push Render'da yeni bir dağıtım tetikler. GitHub Actions aynı push'ta
+testleri, panel derlemesini ve Docker imajını koşturur — CI kırmızıysa Render'ın
+dağıttığı sürüme güvenmeyin.
+
+---
+
+## Güvenlik notları
+
+- **Panel giriş ister, API anahtarı istemez.** Oturum httpOnly + `SameSite=Strict` +
+  `Secure` bir çerezle taşınır; JavaScript çerezi okuyamaz, başka bir sitenin başlattığı
+  istekler çerezi taşımaz.
+- **Parolalar PBKDF2-HMAC-SHA256 ile 600.000 turda türetilir.** Art arda 10 hatalı
+  denemeden sonra hesap 15 dakika kilitlenir; ayrıca IP başına dakikada 10 giriş denemesi
+  sınırı vardır.
+- **API anahtarları ayrı bir yol.** Hook'lar ve `atn` CLI'ı `X-Api-Key` ile gelir, panel
+  oturumuyla ilgileri yoktur. Anahtar sızarsa panelden iptal edilir; oturumunuz etkilenmez.
+- **Kayıt (register) yoktur.** Kullanıcı yalnızca `Security__BootstrapUserEmail` ile
+  oluşturulur. Panel adresini bilen biri giriş ekranını görür ama hesap açamaz.
+- **ntfy konu adı hâlâ bir paroladır.** Konuyu bilen herkes bildirimlerinizi okuyabilir.
+  Bu, uygulamanın kimlik doğrulamasından bağımsızdır.
+- **Swagger üretimde kapalı** (`Swagger__AlwaysOn=false`). Yerelde ve taşınabilir sürümde
+  açık kalır.
+
+### Bilinen sınır
+
+Sistem tek kullanıcı varsayımıyla çalışır: ikinci bir kullanıcı tanımlanırsa aynı
+görevleri görür. Kişi başına veri ayrımı (her kaydın sahibi) yapılmadı — tek kişilik
+kullanımda gereksiz karmaşa olurdu. Gerekirse görev, bildirim ve anahtar tablolarına
+sahip alanı eklenerek genişletilir.
+
+---
+
+## Sorun giderme
+
+**Panel açılıyor ama giriş ekranı yerine API anahtarı kutusu çıkıyor.**
+`Security__BootstrapUserEmail` boş kalmış; uygulama kullanıcı oluşturmamış. Değeri girip
+servisi yeniden başlatın.
+
+**Giriş "E-posta veya parola hatalı" diyor ama doğru yazdığınıza eminsiniz.**
+Kullanıcı yalnızca veritabanı boşken oluşturulur. Önce yanlış parolayla ayağa kalktıysa
+Supabase'te `Users` tablosundaki satırı silip servisi yeniden başlatın.
+
+**Giriş yapıyorsunuz, sayfa yenilenince tekrar giriş ekranı geliyor.**
+Çerez saklanmıyor demektir. Adresi `https://` ile açtığınızdan emin olun; `Secure` çerez
+düz HTTP üzerinden saklanmaz.
+
+**"relation ... does not exist" hatası.**
+Migration'lar uygulanamamış. Bağlantı dizesindeki kullanıcının tablo oluşturma yetkisi
+olmalı; Supabase'in verdiği `postgres.<ref>` kullanıcısında bu yetki vardır.
+
+**Bildirim gelmiyor.**
+Panelde **Bildirim Kanalları → Test Gönder** deyin. Kanal kapalıysa açın, konu adının
+telefondaki ntfy aboneliğiyle birebir aynı olduğunu doğrulayın.

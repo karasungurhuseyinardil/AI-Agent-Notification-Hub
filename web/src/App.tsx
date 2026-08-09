@@ -1,5 +1,8 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Loader2 } from 'lucide-react';
+import { AuthProvider, useAuth } from './lib/auth-context';
+import { Login } from './pages/Login';
 import { Layout } from './components/layout/Layout';
 import { Dashboard } from './pages/Dashboard';
 import { TaskList } from './pages/TaskList';
@@ -17,22 +20,48 @@ const queryClient = new QueryClient({
   },
 });
 
+/**
+ * Oturum kapısı. Sunucu giriş istiyorsa ve oturum yoksa yönlendirici hiç kurulmaz —
+ * korumalı sayfaların sorguları bu sayede hiç atılmaz, panel 401 yağmuruyla açılmaz.
+ */
+function AuthenticatedApp() {
+  const { isLoading, loginRequired, user } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-mesh flex items-center justify-center text-slate-400">
+        <Loader2 className="w-6 h-6 animate-spin" />
+      </div>
+    );
+  }
+
+  if (loginRequired && !user) {
+    return <Login />;
+  }
+
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Layout />}>
+          <Route index element={<Dashboard />} />
+          <Route path="tasks" element={<TaskList />} />
+          <Route path="tasks/:id" element={<TaskDetail />} />
+          <Route path="notifications" element={<NotificationChannels />} />
+          <Route path="api-keys" element={<ApiKeys />} />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="*" element={<Dashboard />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Layout />}>
-            <Route index element={<Dashboard />} />
-            <Route path="tasks" element={<TaskList />} />
-            <Route path="tasks/:id" element={<TaskDetail />} />
-            <Route path="notifications" element={<NotificationChannels />} />
-            <Route path="api-keys" element={<ApiKeys />} />
-            <Route path="settings" element={<SettingsPage />} />
-            <Route path="*" element={<Dashboard />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+      <AuthProvider>
+        <AuthenticatedApp />
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

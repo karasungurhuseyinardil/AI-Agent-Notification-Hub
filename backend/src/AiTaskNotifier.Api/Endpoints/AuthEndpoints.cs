@@ -1,0 +1,175 @@
+using System.Security.Claims;
+using AiTaskNotifier.Api.Authentication;
+using AiTaskNotifier.Api.Filters;
+using AiTaskNotifier.Application.Contracts.Auth;
+using AiTaskNotifier.Application.Features.Auth;
+using AiTaskNotifier.Domain.Enums;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Http.HttpResults;
+
+namespace AiTaskNotifier.Api.Endpoints;
+
+/// <summary>
+/// Panel oturumu uç noktaları.
+/// </summary>
+public static class AuthEndpoints
+{
+    /// <summary>Oturum uç noktalarını yönlendirme tablosuna ekler.</summary>
+    /// <param name="app">Yönlendirme kurucusu.</param>
+    public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        var group = app.MapGroup("/api/auth")
+            .WithTags("Auth")
+            .RequireRateLimiting(RateLimitPolicies.PerApiKey);
+
+        group.MapPost("/login", LoginAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.Login)
+            .WithName("Login")
+            .WithSummary("Panel oturumu açar")
+            .WithDescription("Başarılıysa httpOnly oturum çerezi yazar. Agent'lar bunu kullanmaz; onlar X-Api-Key ile gelir.")
+            .WithValidation<LoginRequest>()
+            .Produces<CurrentUserResponse>()
+            .Produces(StatusCodes.Status401Unauthorized);
+
+        group.MapGet("/status", GetStatusAsync)
+            .AllowAnonymous()
+            .WithName("GetAuthStatus")
+            .WithSummary("Panelin giriş ekranı göstermesi gerekip gerekmediğini söyler")
+            .WithDescription("Hiç kullanıcı tanımlanmamışsa panel eski gibi API anahtarıyla çalışır.");
+
+        group.MapPost("/logout", LogoutAsync)
+            .AllowAnonymous()
+            .WithName("Logout")
+            .WithSummary("Oturumu kapatır");
+
+        group.MapGet("/me", GetMeAsync)
+            .RequireAuthorization(AuthorizationPolicies.Session)
+            .WithName("GetCurrentUser")
+            .WithSummary("Oturum açmış kullanıcıyı döner");
+
+        group.MapPost("/change-password", ChangePasswordAsync)
+            .RequireAuthorization(AuthorizationPolicies.Session)
+            .WithName("ChangePassword")
+            .WithSummary("Oturum açmış kullanıcının parolasını değiştirir")
+            .WithValidation<ChangePasswordRequest>();
+
+        return app;
+    }
+
+    private static async Task<Results<Ok<CurrentUserResponse>, UnauthorizedHttpResult>> LoginAsync(
+        LoginRequest request,
+        IAuthService service,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var user = await service.SignInAsync(request, cancellationToken).ConfigureAwait(false);
+
+        if (user is null)
+        {
+            // Tek bir hata: "kullanıcı yok" ile "parola yanlış" ayrımı, kayıtlı
+            // e-postaları taramaya yarardı.
+            return TypedResults.Unauthorized();
+        }
+
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.Name, user.DisplayName),
+            new(ClaimTypes.Email, user.Email),
+        };
+
+        // Panel kullanıcısı tüm yetkilere sahiptir; yetki politikaları API anahtarı
+        // kapsamları üzerinden yazıldığı için aynı talepleri buraya da koyuyoruz.
+        foreach (var scope in Enum.GetValues<ApiKeyScope>())
+        {
+            if (scope != ApiKeyScope.None)
+            {
+                claims.Add(new Claim(ApiKeyAuthenticationDefaults.ScopeClaimType, scope.ToString()));
+            }
+        }
+
+        var identity = new ClaimsIdentity(claims, SessionAuthenticationDefaults.SchemeName);
+
+        await context.SignInAsync(
+            SessionAuthenticationDefaults.SchemeName,
+            new ClaimsPrincipal(identity),
+            new AuthenticationProperties { IsPersistent = true }).ConfigureAwait(false);
+
+        return TypedResults.Ok(user);
+    }
+
+    private static async Task<Ok<AuthStatusResponse>> GetStatusAsync(
+        IAuthService service,
+        ClaimsPrincipal principal,
+        CancellationToken cancellationToken)
+    {
+        var loginRequired = await service.IsLoginRequiredAsync(cancellationToken).ConfigureAwait(false);
+
+        var signedIn = loginRequired
+                       && principal.Identity?.IsAuthenticated == true
+                       && TryGetUserId(principal, out _);
+
+        return TypedResults.Ok(new AuthStatusResponse(loginRequired, signedIn));
+    }
+
+    private static async Task LogoutAsync(HttpContext context)
+    {
+        // Durum kodu elle yazılıyor: SignOutAsync yanıtı 200 olarak damgalıyor ve sonradan
+        // döndürülen NoContent sonucu bunu geri alamıyor.
+        await context.SignOutAsync(SessionAuthenticationDefaults.SchemeName).ConfigureAwait(false);
+        context.Response.StatusCode = StatusCodes.Status204NoContent;
+    }
+
+    private static async Task<Results<Ok<CurrentUserResponse>, UnauthorizedHttpResult>> GetMeAsync(
+        IAuthService service,
+        ClaimsPrincipal principal,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(principal, out var userId))
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        var user = await service.GetAsync(userId, cancellationToken).ConfigureAwait(false);
+
+        // Kullanıcı silinmiş ya da pasife alınmış olabilir; çerez hâlâ geçerli görünse de
+        // oturum artık yok sayılır.
+        return user is null ? TypedResults.Unauthorized() : TypedResults.Ok(user);
+    }
+
+    private static async Task<IResult> ChangePasswordAsync(
+        ChangePasswordRequest request,
+        IAuthService service,
+        ClaimsPrincipal principal,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(principal, out var userId))
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        await service.ChangePasswordAsync(userId, request, cancellationToken).ConfigureAwait(false);
+
+        // Parola değişti: mevcut çerez de düşsün, kullanıcı yeni parolayla tekrar girsin.
+        // SignOutAsync yanıtı 200 olarak damgaladığı için durum kodu elle yazılıyor;
+        // Empty sonucu gövdeye dokunmaz.
+        await context.SignOutAsync(SessionAuthenticationDefaults.SchemeName).ConfigureAwait(false);
+        context.Response.StatusCode = StatusCodes.Status204NoContent;
+
+        return TypedResults.Empty;
+    }
+
+    private static bool TryGetUserId(ClaimsPrincipal principal, out Guid userId)
+    {
+        userId = Guid.Empty;
+
+        var raw = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        return !string.IsNullOrWhiteSpace(raw) && Guid.TryParse(raw, out userId);
+    }
+}

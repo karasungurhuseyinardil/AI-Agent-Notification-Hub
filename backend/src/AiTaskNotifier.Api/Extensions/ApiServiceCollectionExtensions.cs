@@ -5,6 +5,8 @@ using AiTaskNotifier.Api.Middleware;
 using AiTaskNotifier.Application.Abstractions.Security;
 using AiTaskNotifier.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi.Models;
 
 namespace AiTaskNotifier.Api.Extensions;
@@ -20,10 +22,15 @@ public static class ApiServiceCollectionExtensions
     /// <summary>API'ye özgü servisleri kaydeder.</summary>
     /// <param name="services">Servis koleksiyonu.</param>
     /// <param name="configuration">Yapılandırma.</param>
-    public static IServiceCollection AddApi(this IServiceCollection services, IConfiguration configuration)
+    /// <param name="environment">Barındırma ortamı; çerez güvenlik kipini belirler.</param>
+    public static IServiceCollection AddApi(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IWebHostEnvironment environment)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(environment);
 
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentActor, HttpContextCurrentActor>();
@@ -46,7 +53,7 @@ public static class ApiServiceCollectionExtensions
             options.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
         });
 
-        AddAuthentication(services, configuration);
+        AddAuthentication(services, configuration, environment);
         services.AddApiAuthorization();
         services.AddApiRateLimiting();
 
@@ -59,16 +66,91 @@ public static class ApiServiceCollectionExtensions
         return services;
     }
 
-    private static void AddAuthentication(IServiceCollection services, IConfiguration configuration)
-    {
-        var headerName = configuration[$"{SecurityOptions.SectionName}:HeaderName"]
-                         ?? ApiKeyAuthenticationDefaults.DefaultHeaderName;
+    /// <summary>Seçici şemanın adı; gerçek bir doğrulama yapmaz, isteği doğru şemaya yollar.</summary>
+    private const string SelectorSchemeName = "ApiKeyOrSession";
 
+    private static void AddAuthentication(
+        IServiceCollection services,
+        IConfiguration configuration,
+        IWebHostEnvironment environment)
+    {
         services
-            .AddAuthentication(ApiKeyAuthenticationDefaults.SchemeName)
+            .AddAuthentication(SelectorSchemeName)
+
+            // Denetim kaydı ve HttpContext.User tek bir varsayılan şemadan doldurulur.
+            // Agent istekleri X-Api-Key taşır, panel istekleri taşımaz; seçici bu ayrımı
+            // yapmasaydı panel oturumu HttpContext.User'a hiç yansımazdı.
+            .AddPolicyScheme(SelectorSchemeName, SelectorSchemeName, options =>
+                options.ForwardDefaultSelector = context =>
+                {
+                    var headerName = context.RequestServices
+                        .GetRequiredService<IOptions<SecurityOptions>>().Value.HeaderName;
+
+                    return context.Request.Headers.ContainsKey(headerName)
+                        ? ApiKeyAuthenticationDefaults.SchemeName
+                        : SessionAuthenticationDefaults.SchemeName;
+                })
+
             .AddScheme<ApiKeyAuthenticationOptions, ApiKeyAuthenticationHandler>(
                 ApiKeyAuthenticationDefaults.SchemeName,
-                options => options.HeaderName = headerName);
+                configureOptions: null)
+
+            .AddCookie(SessionAuthenticationDefaults.SchemeName);
+
+        // Seçenekler kayıt anında değil çözülürken okunur. Kayıt anında okumak, sonradan
+        // eklenen yapılandırma kaynaklarını (ortam değişkenleri, test geçersiz kılmaları)
+        // görünmez kılardı — Infrastructure katmanında aynı tuzağa bir kez düşülmüştü.
+        services.AddOptions<ApiKeyAuthenticationOptions>(ApiKeyAuthenticationDefaults.SchemeName)
+            .Configure<IOptions<SecurityOptions>>((options, security) =>
+                options.HeaderName = security.Value.HeaderName);
+
+        services.AddOptions<CookieAuthenticationOptions>(SessionAuthenticationDefaults.SchemeName)
+            .Configure<IOptions<SecurityOptions>>((options, security) =>
+                ConfigureSessionCookie(options, security.Value, environment));
+    }
+
+    private static void ConfigureSessionCookie(
+        CookieAuthenticationOptions options,
+        SecurityOptions security,
+        IWebHostEnvironment environment)
+    {
+        // Üretimde çerez yalnızca HTTPS üzerinden gider ve __Host- önekiyle kilitlenir.
+        // Düz HTTP dinleyen kurulumlarda (geliştirme, yerel taşınabilir sürüm) bu kapatılır;
+        // aksi hâlde tarayıcı çerezi hiç saklamaz ve giriş sessizce başarısız olur.
+        var secureCookie = security.UseSecureCookies ?? !environment.IsDevelopment();
+
+        options.Cookie.Name = secureCookie
+            ? SessionAuthenticationDefaults.CookieName
+            : SessionAuthenticationDefaults.InsecureCookieName;
+
+        options.Cookie.HttpOnly = true;
+        options.Cookie.Path = "/";
+        options.Cookie.SecurePolicy = secureCookie
+            ? CookieSecurePolicy.Always
+            : CookieSecurePolicy.SameAsRequest;
+
+        // Strict: çerez başka bir sitenin başlattığı isteklere hiç eklenmez. Panel ile API
+        // aynı kökende olduğu için bu kısıt hiçbir akışı bozmuyor ve CSRF'i belirteç
+        // kurgusuna gerek kalmadan kapatıyor.
+        options.Cookie.SameSite = SameSiteMode.Strict;
+
+        options.ExpireTimeSpan = TimeSpan.FromDays(Math.Max(1, security.SessionLifetimeDays));
+        options.SlidingExpiration = true;
+
+        // Varsayılan davranış giriş sayfasına 302 atmaktır; tüketici bir SPA olduğu için
+        // durum kodu dönmek gerekiyor, yoksa fetch yönlendirmeyi izleyip HTML alır ve
+        // JSON bekleyen istemci anlamsız hata verir.
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        };
+
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
     }
 
     private static void AddCors(IServiceCollection services, IConfiguration configuration)

@@ -7,7 +7,9 @@
 
 import type {
   ApiKeyResponse,
+  AuthStatusResponse,
   CreatedApiKeyResponse,
+  CurrentUserResponse,
   DashboardStatsResponse,
   NotificationChannel,
   NotificationChannelResponse,
@@ -38,6 +40,8 @@ export type {
   TokenUsageTotals,
 } from './api-schema';
 
+export type AuthStatus = AuthStatusResponse;
+export type CurrentUser = CurrentUserResponse;
 export type TaskRunSummary = TaskRunSummaryResponse;
 export type TaskRunDetail = TaskRunDetailResponse;
 export type TaskStatusHistory = TaskStatusHistoryResponse;

@@ -1,0 +1,39 @@
+using AiTaskNotifier.Application.Contracts.Auth;
+
+namespace AiTaskNotifier.Application.Features.Auth;
+
+/// <summary>
+/// Panel oturumu kullanım senaryoları.
+/// </summary>
+public interface IAuthService
+{
+    /// <summary>
+    /// Kimlik bilgilerini doğrular. Başarısızsa <see cref="Common.Exceptions.BadRequestException"/>
+    /// yerine <c>null</c> döner; çağıran taraf hangi alanın yanlış olduğunu sızdırmadan
+    /// tek bir hata mesajı üretir.
+    /// </summary>
+    /// <param name="request">Giriş isteği.</param>
+    /// <param name="cancellationToken">İptal belirteci.</param>
+    Task<CurrentUserResponse?> SignInAsync(LoginRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Panelin giriş ekranı göstermesi gerekip gerekmediğini söyler. Hiç kullanıcı
+    /// tanımlanmamışsa (yerel/taşınabilir kurulum) panel eski gibi API anahtarıyla çalışır.
+    /// </summary>
+    /// <param name="cancellationToken">İptal belirteci.</param>
+    Task<bool> IsLoginRequiredAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Kimliğe göre kullanıcıyı getirir; yoksa ya da pasifse <c>null</c>.</summary>
+    /// <param name="userId">Kullanıcı kimliği.</param>
+    /// <param name="cancellationToken">İptal belirteci.</param>
+    Task<CurrentUserResponse?> GetAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Oturum açmış kullanıcının parolasını değiştirir.</summary>
+    /// <param name="userId">Kullanıcı kimliği.</param>
+    /// <param name="request">Parola değiştirme isteği.</param>
+    /// <param name="cancellationToken">İptal belirteci.</param>
+    Task ChangePasswordAsync(
+        Guid userId,
+        ChangePasswordRequest request,
+        CancellationToken cancellationToken = default);
+}

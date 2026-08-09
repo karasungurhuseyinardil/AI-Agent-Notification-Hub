@@ -23,6 +23,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     /// <summary>Zaman aşımı gözcüsünün testlerdeki varsayılan toleransı (dakika).</summary>
     public const int DefaultTimeoutMinutes = 30;
 
+    /// <summary>Testlerin kullandığı panel kullanıcısı.</summary>
+    public const string UserEmail = "test@atn.local";
+
+    /// <summary>Testlerin kullandığı panel parolası.</summary>
+    public const string UserPassword = "integration-test-password";
+
     private readonly string _databasePath =
         Path.Combine(Path.GetTempPath(), $"atn-test-{Guid.NewGuid():N}.db");
 
@@ -42,6 +48,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
                 ["Persistence:ConnectionString"] = $"Data Source={_databasePath}",
                 ["Security:BootstrapApiKey"] = AdminApiKey,
                 ["Security:RateLimitPerMinute"] = "10000",
+                ["Security:BootstrapUserEmail"] = UserEmail,
+                ["Security:BootstrapUserPassword"] = UserPassword,
+
+                // TestServer düz HTTP konuşur; güvenli çerez açık kalsaydı istemci
+                // çerezi hiç saklamaz ve oturum testleri anlamsızlaşırdı.
+                ["Security:UseSecureCookies"] = "false",
 
                 // Arka plan servisleri testlerde kapalı: her test kendi turunu açıkça tetikler,
                 // böylece zamanlamaya bağlı kırılgan testler oluşmaz.
@@ -71,6 +83,13 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         client.DefaultRequestHeaders.Add("X-Api-Key", apiKey ?? AdminApiKey);
         return client;
     }
+
+    /// <summary>
+    /// Çerezleri saklayan bir istemci üretir. API anahtarı başlığı eklenmez; oturum
+    /// akışını sınamak için gereken tam da budur.
+    /// </summary>
+    public HttpClient CreateCookieClient() =>
+        CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
 
     /// <inheritdoc />
     protected override void Dispose(bool disposing)

@@ -4,11 +4,35 @@ Claude Code (ve diğer AI agent'lar) uzun süren görevler çalıştırırken bi
 beklemeyi bırakın. Görev bittiğinde, hata aldığında veya belirli bir aşamaya geldiğinde
 telefonunuza bildirim düşer.
 
-**Sprint 1–4 tamamlandı** — backend çekirdeği, ntfy bildirimi, `atn` CLI'ı, Claude Code
-hook entegrasyonu, React yönetim paneli ve taşınabilir tek dosya sürüm çalışıyor.
+**Sprint 1–5 tamamlandı** — backend çekirdeği, ntfy bildirimi, `atn` CLI'ı, Claude Code
+hook entegrasyonu, React yönetim paneli, taşınabilir tek dosya sürüm ve kullanıcı girişli
+bulut dağıtımı çalışıyor.
 
 Yol haritası: [docs/ROADMAP.md](docs/ROADMAP.md) · Mimari: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
-API: [docs/API.md](docs/API.md) · Script'ler: [scripts/README.md](scripts/README.md)
+API: [docs/API.md](docs/API.md) · Canlıya alma: [docs/DEPLOY.md](docs/DEPLOY.md) ·
+Script'ler: [scripts/README.md](scripts/README.md)
+
+Üç kurulum biçimi var; hangisini seçeceğiniz nereden erişmek istediğinize bağlı:
+
+| | Nereden erişilir | Veritabanı | Giriş |
+|---|---|---|---|
+| **Bulut** ([DEPLOY.md](docs/DEPLOY.md)) | her yerden, HTTPS | Supabase (PostgreSQL) | e-posta + parola |
+| **Taşınabilir exe** | o bilgisayardan | exe'nin yanında SQLite | yok (yalnızca localhost) |
+| **Geliştirme** | o bilgisayardan | repo içinde SQLite | yok (yalnızca localhost) |
+
+---
+
+## Buluta alma (Render + Supabase)
+
+Adım adım kurulum: **[docs/DEPLOY.md](docs/DEPLOY.md)**. Özet:
+
+1. Supabase'te ücretsiz PostgreSQL projesi açın, bağlantı dizesini alın.
+2. Render'da **New → Blueprint** ile bu depoyu seçin; [`render.yaml`](render.yaml) servisi tanımlar.
+3. Bağlantı dizesini, panel e-postanızı ve parolanızı Render'ın sorduğu alanlara girin.
+4. Hook'ları yeni adrese bağlayın: `ATN_URL=https://<ad>.onrender.com`.
+
+`main` dalına her push yeni dağıtım tetikler; GitHub Actions aynı push'ta testleri, panel
+derlemesini ve Docker imajını koşturur.
 
 ---
 
@@ -236,8 +260,12 @@ scripts/build-portable.ps1  Taşınabilir tek dosya sürümü üretir      (Spri
 scripts/claude/        Claude Code hook köprüsü
 scripts/service/       Backend'i oturum açılışında başlatan Görev Zamanlayıcı kurulumu
 docs/                  Mimari, yol haritası, API referansı, Bruno koleksiyonu
+docs/DEPLOY.md         Render + Supabase kurulumu                    (Sprint 5)
 docs/openapi/          Üretilmiş OpenAPI sözleşmesi — web tipleri buradan çıkar
 web/                   React + Vite yönetim paneli                   (Sprint 3)
+Dockerfile             Panel + API tek kapsayıcıda                   (Sprint 5)
+render.yaml            Render Blueprint tanımı                       (Sprint 5)
+.github/workflows/     CI: testler, panel derlemesi, Docker imajı    (Sprint 5)
 ```
 
 Yayım sırasında panel derlemesi `backend/src/AiTaskNotifier.Api/wwwroot` altına kopyalanır
@@ -250,11 +278,23 @@ ve derlemeye gömülür; bu klasör depoya girmez. `wwwroot` yoksa uygulama yaln
 cd backend
 dotnet tool restore          # swagger CLI (sözleşme üretimi için)
 dotnet build                 # tüm çözümü derle
-dotnet test                  # 72 birim + 49 tümleşik test
+dotnet test                  # 72 birim + 59 tümleşik test
+
+# Migration'lar sağlayıcı başına ayrı derlemelerde tutulur; ikisini de eklemek gerekir.
 dotnet ef migrations add <Ad> --project src/AiTaskNotifier.Infrastructure \
                               --startup-project src/AiTaskNotifier.Api \
                               --output-dir Persistence/Migrations
+
+Persistence__Provider=Postgres \
+Persistence__ConnectionString="Host=localhost;Database=atn;Username=postgres;Password=x" \
+dotnet ef migrations add <Ad> --project src/AiTaskNotifier.Migrations.Postgres \
+                              --startup-project src/AiTaskNotifier.Api \
+                              --output-dir Migrations
 ```
+
+> İki sağlayıcının migration'ları neden ayrı derlemelerde: EF Core bir derlemede tek bir
+> model anlık görüntüsü bekler. Aynı yere konsalardı `dotnet ef` hangi görüntüyü baz
+> alacağını ayırt edemez, üretilen migration'lar birbirinin üstüne yazardı.
 
 > Migration ekledikten sonra **yeniden derleyin**: `dotnet ef` komutu migration dosyasını
 > derlemeden *sonra* yazar, bu yüzden eski çıktı yeni migration'ı içermez.
@@ -266,15 +306,39 @@ Veritabanı: `backend/src/AiTaskNotifier.Api/data/aitasknotifier.db`
 
 | Anahtar | Varsayılan | Açıklama |
 |---|---|---|
-| `Persistence:Provider` | `Sqlite` | Veritabanı sağlayıcısı |
+| `Persistence:Provider` | `Sqlite` | `Sqlite` ya da `Postgres` |
 | `Persistence:ConnectionString` | `Data Source=data/aitasknotifier.db` | Bağlantı dizesi |
 | `Security:BootstrapApiKey` | *(boş)* | Boşsa anahtar üretilir ve bir kez günlüğe yazılır |
+| `Security:BootstrapUserEmail` | *(boş)* | Doluysa panel giriş ekranı gösterir; boşsa API anahtarı kipinde kalır |
+| `Security:BootstrapUserPassword` | *(boş)* | Boşsa parola üretilir ve ilk çalıştırma dosyasına yazılır |
+| `Security:SessionLifetimeDays` | `14` | Oturum çerezinin ömrü |
+| `Security:UseSecureCookies` | *(ortama göre)* | Çerez yalnızca HTTPS'te gitsin mi. Development dışında açık |
 | `Security:RateLimitPerMinute` | `300` | API anahtarı başına dakikalık istek sınırı |
 | `Notifications:Ntfy:Topic` | *(boş)* | Boşsa gizli bir konu üretilir |
 | `Notifications:Dispatcher:MaxAttempts` | `5` | Bildirim yeniden deneme sayısı |
 | `Tasks:Monitoring:DefaultTimeoutMinutes` | `120` | Sessiz kalan görevin zaman aşımı; `0` kapatır |
+| `Hosting:UseForwardedHeaders` | `false` | Ters vekil arkasında gerçek istemci IP'sini `X-Forwarded-For`'dan oku |
+| `Swagger:AlwaysOn` | `true` | Üretimde kapatılabilir |
 
 Ortam değişkeni olarak da verilebilir: `Notifications__Ntfy__Topic=...`
+
+## Kimlik doğrulama
+
+İki ayrı yol var ve birbirlerinin yerine geçmezler:
+
+- **Panel oturumu** — e-posta + parola ile giriş, httpOnly `SameSite=Strict` çerez.
+  Parolalar PBKDF2-HMAC-SHA256 ile 600.000 turda türetilir; 10 hatalı denemede hesap
+  15 dakika kilitlenir. Kayıt (register) uç noktası yoktur; kullanıcı yalnızca
+  `Security:BootstrapUserEmail` ile oluşturulur.
+- **API anahtarı** — `X-Api-Key` başlığı. Hook'lar ve `atn` CLI'ı bunu kullanır.
+
+`Security:BootstrapUserEmail` boşsa hiç kullanıcı oluşturulmaz ve panel eski davranışına
+döner: tarayıcıda saklanan API anahtarıyla çalışır. Yerel ve taşınabilir kurulum bu kipte
+kalır — panel zaten yalnızca localhost'tan erişilebilir olduğu için giriş ekranı zorlamak
+gereksiz sürtünme olurdu.
+
+Oturum çerezini imzalayan Data Protection anahtarları veritabanında saklanır; kapsayıcı
+yeniden başladığında oturumlar düşmez.
 
 ## Güvenlik Notları
 

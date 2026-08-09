@@ -1,0 +1,22 @@
+# Derleme bağlamı küçük kalsın: aşağıdakiler imaj içinde yeniden üretiliyor.
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/data/
+**/logs/
+**/wwwroot/
+
+.git/
+.github/
+docs/
+mobile/
+scripts/
+
+**/.env
+**/.env.*
+!**/.env.example
+**/appsettings.Local.json
+**/*.db
+**/*.db-shm
+**/*.db-wal

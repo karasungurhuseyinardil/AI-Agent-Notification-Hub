@@ -3,8 +3,10 @@ using AiTaskNotifier.Api.Extensions;
 using AiTaskNotifier.Application;
 using AiTaskNotifier.Infrastructure;
 using AiTaskNotifier.Infrastructure.Persistence;
+using AiTaskNotifier.Infrastructure.Security;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Microsoft.Extensions.Configuration.Json;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.FileProviders;
 using Serilog;
 using Serilog.Settings.Configuration;
@@ -21,22 +23,50 @@ try
     // Görev Zamanlayıcı) çalışma dizini exe'nin klasörü olmayabilir ve boş bir veritabanı
     // ile yepyeni bir API anahtarı oluşur. İşaret dosyasını yayım script'i koyar; geliştirme
     // derlemesinde bulunmaz, orada çalışma dizini proje klasörü olarak kalır.
-    if (File.Exists(Path.Combine(AppContext.BaseDirectory, "atn.portable")))
+    var isPortable = File.Exists(Path.Combine(AppContext.BaseDirectory, "atn.portable"));
+
+    if (isPortable)
     {
         Directory.SetCurrentDirectory(AppContext.BaseDirectory);
     }
 
     var builder = WebApplication.CreateBuilder(args);
 
-    // Gömülü varsayılanları en düşük önceliğe (0. kaynak) yerleştiriyoruz: exe'nin yanındaki
+    // Gömülü varsayılanlar en düşük önceliğe (0. kaynak) yerleştirilir: exe'nin yanındaki
     // appsettings.json, ortam değişkenleri ve komut satırı bunları ezmeye devam etsin.
     // Tek dosya yayımında exe'nin yanında hiçbir yapılandırma dosyası olmadığı için bu
     // kaynak devreye girer.
-    var defaults = typeof(Program).Assembly.GetManifestResourceStream("appsettings.defaults.json");
+    //
+    // Akış doğrudan JsonStreamConfigurationSource'a verilmiyor: ConfigurationManager her
+    // kaynak eklendiğinde tüm kaynakları yeniden yükler ve tüketilmiş akış ikinci turda
+    // "Stream was not readable" ile patlar. Bir kez okuyup düz anahtar/değer listesine
+    // çeviriyoruz; bellek kaynağı kaç kez yeniden yüklenirse yüklensin aynı veriyi verir.
+    var overrides = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
 
-    if (defaults is not null)
+    using (var defaults = typeof(Program).Assembly.GetManifestResourceStream("appsettings.defaults.json"))
     {
-        builder.Configuration.Sources.Insert(0, new JsonStreamConfigurationSource { Stream = defaults });
+        if (defaults is not null)
+        {
+            var embedded = new ConfigurationBuilder().AddJsonStream(defaults).Build();
+
+            foreach (var setting in embedded.AsEnumerable().Where(entry => entry.Value is not null))
+            {
+                overrides[setting.Key] = setting.Value;
+            }
+        }
+    }
+
+    if (isPortable)
+    {
+        // Taşınabilir sürüm Production ortamında ama düz HTTP üzerinde çalışır. Güvenli
+        // çerez varsayılanı burada açık kalsaydı ve kullanıcı bir panel hesabı tanımlasaydı,
+        // tarayıcı çerezi hiç saklamaz ve giriş hatasız biçimde başarısız olurdu.
+        overrides[$"{SecurityOptions.SectionName}:UseSecureCookies"] = "false";
+    }
+
+    if (overrides.Count > 0)
+    {
+        builder.Configuration.Sources.Insert(0, new MemoryConfigurationSource { InitialData = overrides });
     }
 
     // preserveStaticLogger: statik Log.Logger dondurulmaz. Tümleşik testler aynı süreçte
@@ -61,7 +91,7 @@ try
 
     builder.Services.AddApplication();
     builder.Services.AddInfrastructure(builder.Configuration);
-    builder.Services.AddApi(builder.Configuration);
+    builder.Services.AddApi(builder.Configuration, builder.Environment);
 
     var app = builder.Build();
 
@@ -71,6 +101,26 @@ try
     if (!string.Equals(Environment.GetEnvironmentVariable("ATN_SKIP_DB_INIT"), "1", StringComparison.Ordinal))
     {
         await InitializeDatabaseAsync(app);
+    }
+
+    // Render, Fly gibi platformlarda uygulama bir ters vekilin arkasında çalışır ve
+    // TCP bağlantısı hep vekilden gelir. Bu satır olmadan hız sınırı tüm dünyayı tek
+    // bir IP sanır, denetim kaydı da gerçek istemciyi göremez. Vekilin IP'si platforma
+    // göre değiştiği için bilinen ağ/vekil listesi boşaltılıyor: doğrudan internete
+    // açılan bir kuruluma bu ayar açılırsa istemci başlığı taklit edebilir, bu yüzden
+    // varsayılan olarak yalnızca yapılandırmayla etkinleşir.
+    if (app.Configuration.GetValue("Hosting:UseForwardedHeaders", defaultValue: false))
+    {
+        var forwarded = new ForwardedHeadersOptions
+        {
+            ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+            ForwardLimit = 1,
+        };
+
+        forwarded.KnownNetworks.Clear();
+        forwarded.KnownProxies.Clear();
+
+        app.UseForwardedHeaders(forwarded);
     }
 
     app.UseExceptionHandler();
@@ -108,6 +158,7 @@ try
 
     // Panel servis ediliyorsa kök adres panele aittir; Swagger yönlendirmesi kurulmaz.
     app.MapMetaEndpoints(redirectRootToSwagger: !panelServed);
+    app.MapAuthEndpoints();
     app.MapTaskEndpoints();
     app.MapDashboardEndpoints();
     app.MapNotificationEndpoints();

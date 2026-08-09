@@ -2,6 +2,7 @@ using System.Reflection;
 using AiTaskNotifier.Application.Abstractions.Time;
 using AiTaskNotifier.Domain.Common;
 using AiTaskNotifier.Domain.Entities;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -11,7 +12,7 @@ namespace AiTaskNotifier.Infrastructure.Persistence;
 /// Uygulamanın EF Core bağlamı. Sağlayıcıya özgü hiçbir SQL burada yoktur;
 /// SQLite'tan PostgreSQL'e geçiş yalnızca kayıt satırının değişmesini gerektirir.
 /// </summary>
-public sealed class AppDbContext : DbContext
+public sealed class AppDbContext : DbContext, IDataProtectionKeyContext
 {
     private readonly IDateTimeProvider _clock;
 
@@ -41,6 +42,16 @@ public sealed class AppDbContext : DbContext
 
     /// <summary>API anahtarları.</summary>
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
+
+    /// <summary>Panele giriş yapan kullanıcılar.</summary>
+    public DbSet<User> Users => Set<User>();
+
+    /// <summary>
+    /// Oturum çerezini imzalayan anahtarlar. Veritabanında durmaları şart: yönetilen
+    /// barındırmada kapsayıcı her uyandığında dosya sistemi sıfırlanır, anahtarlar orada
+    /// tutulsaydı her yeniden başlatma tüm oturumları düşürürdü.
+    /// </summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     /// <summary>Denetim kayıtları.</summary>
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();

@@ -9,8 +9,11 @@ public sealed class PersistenceOptions
     /// <summary>Yapılandırma bölümü adı.</summary>
     public const string SectionName = "Persistence";
 
-    /// <summary>Veritabanı sağlayıcısı. Şu an yalnızca <c>Sqlite</c> destekleniyor.</summary>
+    /// <summary>Veritabanı sağlayıcısı: <c>Sqlite</c> ya da <c>Postgres</c>.</summary>
     public string Provider { get; set; } = "Sqlite";
+
+    /// <summary>PostgreSQL migration'larını taşıyan derlemenin adı.</summary>
+    public const string PostgresMigrationsAssembly = "AiTaskNotifier.Migrations.Postgres";
 
     /// <summary>Bağlantı dizesi.</summary>
     public string ConnectionString { get; set; } = "Data Source=data/aitasknotifier.db";

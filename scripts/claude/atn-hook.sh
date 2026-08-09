@@ -52,6 +52,18 @@ load_config() {
   ATN_BASE="${url:-http://localhost:5130}"; ATN_BASE="${ATN_BASE%/}"
   ATN_TOKEN="$key"
   [ -n "$ATN_TOKEN" ] || finish   # yapılandırılmamış: sessizce çekil
+
+  # Uzak sunucuda zaman aşımı çok daha uzun olmalı. Ücretsiz barındırma katmanları
+  # hareketsiz kalan uygulamayı uyutur; uyanış tek seferlik ama yarım dakikayı bulabilir.
+  # Yerelde 10 saniye fazlasıyla yeterli, uzun beklemek hook'u kilitler.
+  if [ -n "${ATN_TIMEOUT_SEC:-}" ]; then
+    ATN_TIMEOUT="$ATN_TIMEOUT_SEC"
+  else
+    case "$ATN_BASE" in
+      http://localhost*|http://127.0.0.1*|http://[::1]*|https://localhost*) ATN_TIMEOUT=10 ;;
+      *) ATN_TIMEOUT=60 ;;
+    esac
+  fi
 }
 
 log() {
@@ -74,7 +86,7 @@ post_call() {
   payload=$(mktemp); out=$(mktemp)
   printf '%s' "$2" > "$payload"
 
-  ATN_HTTP=$(curl -sS --max-time 10 -o "$out" -w '%{http_code}' -X POST "${ATN_BASE}$1" \
+  ATN_HTTP=$(curl -sS --max-time "$ATN_TIMEOUT" -o "$out" -w '%{http_code}' -X POST "${ATN_BASE}$1" \
     -H "X-Api-Key: ${ATN_TOKEN}" \
     -H 'Content-Type: application/json; charset=utf-8' \
     --data-binary "@${payload}" 2>/dev/null)
@@ -92,7 +104,7 @@ find_task_id() {
   local out body rc
   out=$(mktemp)
 
-  ATN_HTTP=$(curl -sS --max-time 10 -o "$out" -w '%{http_code}' -G "${ATN_BASE}/api/tasks" \
+  ATN_HTTP=$(curl -sS --max-time "$ATN_TIMEOUT" -o "$out" -w '%{http_code}' -G "${ATN_BASE}/api/tasks" \
     --data-urlencode "externalId=$1" --data-urlencode 'pageSize=1' \
     -H "X-Api-Key: ${ATN_TOKEN}" 2>/dev/null)
   rc=$?

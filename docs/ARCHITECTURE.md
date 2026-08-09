@@ -187,10 +187,12 @@ AI Agent Notification Hub/
 │  │  │  ├─ Monitoring/        TaskTimeoutWatcherService
 │  │  │  ├─ Security/          ApiKeyHasher, AuditRecorder
 │  │  │  └─ Time/              SystemDateTimeProvider
+│  │  ├─ AiTaskNotifier.Migrations.Postgres/
+│  │  │  └─ Migrations/        PostgreSQL migration seti (SQLite'tan ayrı derleme)
 │  │  └─ AiTaskNotifier.Api/
-│  │     ├─ Endpoints/         TaskEndpoints, DashboardEndpoints, ...
+│  │     ├─ Endpoints/         TaskEndpoints, AuthEndpoints, DashboardEndpoints, ...
 │  │     ├─ Middleware/        GlobalExceptionHandler, RequestLogging
-│  │     ├─ Authentication/    ApiKeyAuthenticationHandler
+│  │     ├─ Authentication/    ApiKeyAuthenticationHandler, oturum çerezi şeması
 │  │     └─ Extensions/        service registration
 │  └─ tests/
 │     ├─ AiTaskNotifier.Domain.Tests/
@@ -201,8 +203,27 @@ AI Agent Notification Hub/
 │  ├─ build-portable.ps1       taşınabilir tek dosya yayımı (Sprint 4)
 │  ├─ claude/                  Claude Code hook köprüsü
 │  └─ service/                 oturum açılışında başlatan Görev Zamanlayıcı kurulumu
-└─ web/                        React + Vite (Sprint 3)
+├─ web/                        React + Vite (Sprint 3)
+├─ Dockerfile                  panel + API tek kapsayıcıda (Sprint 5)
+└─ render.yaml                 Render Blueprint (Sprint 5)
 ```
+
+### Kimlik doğrulama akışı
+
+İki şema yan yana çalışır ve bir seçici (policy scheme) hangisinin kullanılacağına isteğe
+bakarak karar verir:
+
+```
+istek ──> X-Api-Key başlığı var mı?
+             ├─ evet ──> ApiKey şeması ──> anahtarın kapsam talepleri
+             └─ hayır ─> Session şeması ──> oturum çerezi ──> tüm kapsam talepleri
+                                                    │
+                            yetki politikaları her ikisini de kabul eder
+```
+
+Seçici olmasaydı panel oturumu `HttpContext.User`'a hiç yansımaz, denetim kaydı da
+isteği yapanı göremezdi. `/api/auth/me` gibi "kim oturum açtı" soruları yalnızca çerez
+şemasını kabul eder; API anahtarı o politikayı geçemez.
 
 Panel derlemesi yayım sırasında `AiTaskNotifier.Api/wwwroot` altına kopyalanır ve
 `EmbeddedResource` olarak derlemeye girer. Uygulama açılışta önce gömülü kaynağı,

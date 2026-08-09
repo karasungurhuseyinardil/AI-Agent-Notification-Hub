@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { api, getStoredApiKey } from '@/lib/api-client';
 import { ApiKeyModal } from '@/components/shared/ApiKeyModal';
-import { Key, Activity, Wifi, WifiOff } from 'lucide-react';
+import { useAuth } from '@/lib/auth-context';
+import { Key, Activity, LogOut, Wifi, WifiOff } from 'lucide-react';
 
 export const Header: React.FC = () => {
+  const { loginRequired, user, logout } = useAuth();
   const [isOnline, setIsOnline] = useState<boolean | null>(null);
   const [isKeyModalOpen, setIsKeyModalOpen] = useState(false);
   const hasKey = !!getStoredApiKey();
@@ -32,7 +34,7 @@ export const Header: React.FC = () => {
           </div>
           <div>
             <h1 className="text-base font-bold text-white tracking-wide">AI Task Notifier</h1>
-            <p className="text-[10px] text-slate-400 font-medium">Agent Notification Hub · Sprint 3</p>
+            <p className="text-[10px] text-slate-400 font-medium">Agent Notification Hub</p>
           </div>
         </div>
 
@@ -60,18 +62,36 @@ export const Header: React.FC = () => {
             )}
           </div>
 
-          {/* API Key Configure Button */}
-          <button
-            onClick={() => setIsKeyModalOpen(true)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
-              hasKey
-                ? 'bg-slate-800/80 border-slate-700 text-slate-300 hover:text-white hover:border-slate-600'
-                : 'bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20'
-            }`}
-          >
-            <Key className="w-3.5 h-3.5" />
-            {hasKey ? 'API Key Ayarlı' : 'Key Girilmeli'}
-          </button>
+          {/* Oturumlu kipte panel API anahtarı kullanmaz; kutu yalnızca anahtarlı kipte çıkar. */}
+          {!loginRequired && (
+            <button
+              onClick={() => setIsKeyModalOpen(true)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                hasKey
+                  ? 'bg-slate-800/80 border-slate-700 text-slate-300 hover:text-white hover:border-slate-600'
+                  : 'bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20'
+              }`}
+            >
+              <Key className="w-3.5 h-3.5" />
+              {hasKey ? 'API Key Ayarlı' : 'Key Girilmeli'}
+            </button>
+          )}
+
+          {user && (
+            <div className="flex items-center gap-2">
+              <span className="hidden sm:block text-[11px] text-slate-400 max-w-[14rem] truncate" title={user.email}>
+                {user.displayName}
+              </span>
+              <button
+                onClick={() => void logout()}
+                title="Çıkış yap"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border bg-slate-800/80 border-slate-700 text-slate-300 hover:text-white hover:border-slate-600 transition-all"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Çıkış</span>
+              </button>
+            </div>
+          )}
         </div>
       </header>
 

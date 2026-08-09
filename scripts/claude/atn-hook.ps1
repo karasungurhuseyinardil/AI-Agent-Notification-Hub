@@ -98,7 +98,16 @@ function Get-AtnConfig {
     }
 
     if (-not $key) { return $null }
-    return @{ Url = ($(if ($url) { $url } else { 'http://localhost:5130' })).TrimEnd('/'); Key = $key }
+
+    $resolved = ($(if ($url) { $url } else { 'http://localhost:5130' })).TrimEnd('/')
+
+    # Uzak sunucuda zaman aşımı çok daha uzun olmalı. Ücretsiz barındırma katmanları
+    # hareketsiz kalan uygulamayı uyutur; uyanış tek seferlik ama yarım dakikayı bulabilir.
+    # Yerelde ise 10 saniye zaten fazlasıyla yeterli, uzun beklemek hook'u kilitler.
+    $isLocal = $resolved -match '^https?://(localhost|127\.0\.0\.1|\[::1\])(:|/|$)'
+    $timeout = if ($env:ATN_TIMEOUT_SEC) { [int]$env:ATN_TIMEOUT_SEC } elseif ($isLocal) { 10 } else { 60 }
+
+    return @{ Url = $resolved; Key = $key; TimeoutSec = $timeout }
 }
 
 function Invoke-Atn {
@@ -110,7 +119,7 @@ function Invoke-Atn {
         -Headers @{ 'X-Api-Key' = $Config.Key } `
         -ContentType 'application/json; charset=utf-8' `
         -Body ([Text.Encoding]::UTF8.GetBytes($json)) `
-        -TimeoutSec 10
+        -TimeoutSec $Config.TimeoutSec
 }
 
 function Get-AtnTaskByExternalId {
@@ -120,7 +129,7 @@ function Get-AtnTaskByExternalId {
 
     return Invoke-RestMethod -Method Get -Uri "$($Config.Url)/api/tasks?externalId=$encoded&pageSize=1" `
         -Headers @{ 'X-Api-Key' = $Config.Key } `
-        -TimeoutSec 10
+        -TimeoutSec $Config.TimeoutSec
 }
 
 # API'ye hiç ulaşılamadı mı, yoksa ulaşıldı da hata mı döndü? Ayrım kritik: ulaşılamayan

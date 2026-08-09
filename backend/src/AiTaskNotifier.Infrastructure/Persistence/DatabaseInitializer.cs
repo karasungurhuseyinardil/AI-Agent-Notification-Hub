@@ -20,6 +20,7 @@ public sealed class DatabaseInitializer
 {
     private readonly AppDbContext _context;
     private readonly IApiKeyHasher _hasher;
+    private readonly IPasswordHasher _passwords;
     private readonly IOptions<PersistenceOptions> _persistence;
     private readonly IOptions<SecurityOptions> _security;
     private readonly IOptions<NtfyBootstrapOptions> _ntfy;
@@ -28,10 +29,13 @@ public sealed class DatabaseInitializer
     /// <summary>İlk açılışta üretilen ve kullanıcıya bir kez gösterilen değerler.</summary>
     private string? _generatedApiKey;
     private string? _generatedTopicUrl;
+    private string? _generatedUserEmail;
+    private string? _generatedUserPassword;
 
     /// <summary>Yeni bir <see cref="DatabaseInitializer"/> oluşturur.</summary>
     /// <param name="context">Veritabanı bağlamı.</param>
     /// <param name="hasher">Anahtar üretici.</param>
+    /// <param name="passwords">Parola türetici.</param>
     /// <param name="persistence">Veri erişim ayarları.</param>
     /// <param name="security">Güvenlik ayarları.</param>
     /// <param name="ntfy">ntfy bootstrap ayarları.</param>
@@ -39,6 +43,7 @@ public sealed class DatabaseInitializer
     public DatabaseInitializer(
         AppDbContext context,
         IApiKeyHasher hasher,
+        IPasswordHasher passwords,
         IOptions<PersistenceOptions> persistence,
         IOptions<SecurityOptions> security,
         IOptions<NtfyBootstrapOptions> ntfy,
@@ -46,6 +51,7 @@ public sealed class DatabaseInitializer
     {
         _context = context;
         _hasher = hasher;
+        _passwords = passwords;
         _persistence = persistence;
         _security = security;
         _ntfy = ntfy;
@@ -64,6 +70,7 @@ public sealed class DatabaseInitializer
         }
 
         await SeedApiKeyAsync(cancellationToken).ConfigureAwait(false);
+        await SeedUserAsync(cancellationToken).ConfigureAwait(false);
         await SeedNtfyChannelAsync(cancellationToken).ConfigureAwait(false);
 
         await _context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -79,7 +86,7 @@ public sealed class DatabaseInitializer
     /// </summary>
     private void WriteFirstRunFile()
     {
-        if (_generatedApiKey is null && _generatedTopicUrl is null)
+        if (_generatedApiKey is null && _generatedTopicUrl is null && _generatedUserPassword is null)
         {
             return;
         }
@@ -93,9 +100,18 @@ public sealed class DatabaseInitializer
             string.Empty,
         };
 
+        if (_generatedUserPassword is not null)
+        {
+            lines.Add("PANEL GİRİŞİ:");
+            lines.Add($"  E-posta : {_generatedUserEmail}");
+            lines.Add($"  Parola  : {_generatedUserPassword}");
+            lines.Add("  (İlk girişten sonra Ayarlar ekranından değiştirin.)");
+            lines.Add(string.Empty);
+        }
+
         if (_generatedApiKey is not null)
         {
-            lines.Add("API ANAHTARI (panele ve atn CLI'ına bunu verin):");
+            lines.Add("API ANAHTARI (atn CLI'ına ve Claude Code hook'larına bunu verin):");
             lines.Add($"  {_generatedApiKey}");
             lines.Add(string.Empty);
         }
@@ -189,6 +205,64 @@ public sealed class DatabaseInitializer
         {
             _logger.LogInformation("Bootstrap API anahtarı yapılandırmadan seed edildi.");
         }
+    }
+
+    /// <summary>
+    /// Panelin ilk kullanıcısını oluşturur. E-posta yapılandırılmamışsa hiçbir şey
+    /// yapılmaz: taşınabilir/yerel kurulumda panel zaten yalnızca localhost'tan
+    /// erişilebilir olduğu için giriş ekranı zorunlu değil. Sunucuya açılan kurulumda
+    /// <c>Security__BootstrapUserEmail</c> verilir ve giriş ekranı devreye girer.
+    /// </summary>
+    private async Task SeedUserAsync(CancellationToken cancellationToken)
+    {
+        var settings = _security.Value;
+
+        if (string.IsNullOrWhiteSpace(settings.BootstrapUserEmail))
+        {
+            return;
+        }
+
+        if (await _context.Users.AnyAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        var generated = string.IsNullOrWhiteSpace(settings.BootstrapUserPassword);
+        var password = generated ? GeneratePassword() : settings.BootstrapUserPassword!;
+
+        _context.Users.Add(new User
+        {
+            Email = User.Normalize(settings.BootstrapUserEmail),
+            PasswordHash = _passwords.Hash(password),
+            DisplayName = settings.BootstrapUserDisplayName,
+        });
+
+        _generatedUserEmail = User.Normalize(settings.BootstrapUserEmail);
+
+        if (generated)
+        {
+            _generatedUserPassword = password;
+
+            _logger.LogWarning(
+                "Panel kullanıcısı oluşturuldu ve parola üretildi. ŞİMDİ KOPYALAYIN: {Email} / {Password}",
+                _generatedUserEmail,
+                password);
+        }
+        else
+        {
+            _logger.LogInformation("Panel kullanıcısı yapılandırmadan oluşturuldu: {Email}", _generatedUserEmail);
+        }
+    }
+
+    /// <summary>Okunabilir ama tahmin edilemez bir başlangıç parolası üretir.</summary>
+    private static string GeneratePassword()
+    {
+        var bytes = RandomNumberGenerator.GetBytes(18);
+
+        return Convert.ToBase64String(bytes)
+            .Replace('+', '-')
+            .Replace('/', '_')
+            .TrimEnd('=');
     }
 
     private async Task SeedNtfyChannelAsync(CancellationToken cancellationToken)

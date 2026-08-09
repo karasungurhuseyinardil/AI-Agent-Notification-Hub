@@ -1,0 +1,64 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+#
+# Kurulum: Render panelinde New > Blueprint, bu depoyu seçin. Aşağıdaki `sync: false`
+# işaretli değerler depoya yazılmaz; Render onları kurulum sırasında sorar.
+#
+# Veritabanı Render'da değil Supabase'te: ücretsiz katmanda Render'ın diski kalıcı
+# değildir ve PostgreSQL örneği 30 gün sonra düşer.
+
+services:
+  - type: web
+    name: ai-task-notifier
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: frankfurt
+
+    # Sağlık kontrolü kimlik doğrulaması istemez ve veritabanına dokunmaz; Render'ın
+    # yoklaması bu yüzden uygulamayı boşuna uyandırmaz.
+    healthCheckPath: /health
+
+    envVars:
+      # --- Veritabanı (Supabase) ---
+      - key: Persistence__Provider
+        value: Postgres
+
+      # Supabase > Project Settings > Database > Connection string > .NET
+      # Havuzlayıcı (pooler) adresini kullanın: doğrudan bağlantı yalnızca IPv6 üzerinden
+      # açılır ve Render'dan erişilemez.
+      - key: Persistence__ConnectionString
+        sync: false
+
+      # --- Panel girişi ---
+      # Bu ikisi doluysa panel giriş ekranı gösterir. Boş bırakılırsa kullanıcı
+      # oluşturulmaz ve panel internete açık hâlde yalnızca API anahtarıyla korunur.
+      - key: Security__BootstrapUserEmail
+        sync: false
+      - key: Security__BootstrapUserPassword
+        sync: false
+
+      # --- Agent erişimi ---
+      # Claude Code hook'larının ve atn CLI'ının kullanacağı anahtar. Boş bırakılırsa
+      # açılışta rastgele üretilir ve Render günlüklerine bir kez yazılır.
+      - key: Security__BootstrapApiKey
+        sync: false
+
+      # --- Bildirim ---
+      # ntfy konu adı bir paroladır; tahmin edilebilir bir ad vermeyin.
+      - key: Notifications__Ntfy__Topic
+        sync: false
+
+      # --- Barındırma ---
+      # Render ters vekilin arkasında çalışır; gerçek istemci IP'si bu başlıktan okunur.
+      - key: Hosting__UseForwardedHeaders
+        value: "true"
+
+      # Swagger kapalı: internete açık bir kurulumda API yüzeyini olduğu gibi yayınlamak
+      # gereksiz. Yerelde ve taşınabilir sürümde açık kalmaya devam eder.
+      - key: Swagger__AlwaysOn
+        value: "false"
+
+      # Zaman aşımı gözcüsü uyuyan bir kapsayıcıda çalışamaz; ücretsiz katmanda
+      # tolerans yükseltiliyor ki uyanınca hâlâ süren görevler yanlışlıkla düşmesin.
+      - key: Tasks__Monitoring__DefaultTimeoutMinutes
+        value: "240"

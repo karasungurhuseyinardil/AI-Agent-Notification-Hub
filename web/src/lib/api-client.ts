@@ -1,4 +1,6 @@
 import type {
+  AuthStatus,
+  CurrentUser,
   DashboardStats,
   PagedResponse,
   TaskRunSummary,
@@ -66,6 +68,21 @@ const MAX_RETRIES = 2;
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * Oturum düştüğünde çağrılır. Oturum bilgisi React tarafında durduğu için istemci
+ * onu doğrudan güncelleyemez; tek bir geri çağrı ile haber veriyoruz. Aksi hâlde çerez
+ * süresi dolduğunda panel, sayfa yenilenene kadar boş tablolar gösterirdi.
+ */
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
+// Oturum uç noktalarının kendi 401'i normaldir (yanlış parola, oturum yok); bunlar
+// "oturumun düştü" sinyali sayılmaz, yoksa giriş ekranı kendi kendini tetiklerdi.
+const SESSION_ENDPOINTS = ['/api/auth/login', '/api/auth/status', '/api/auth/me'];
+
 async function request<T>(
   endpoint: string,
   options: RequestInit = {},
@@ -106,6 +123,10 @@ async function request<T>(
   if (RETRYABLE_STATUSES.has(response.status) && canRetry) {
     await delay(250 * (attempt + 1));
     return request<T>(endpoint, options, attempt + 1);
+  }
+
+  if (response.status === 401 && !SESSION_ENDPOINTS.includes(endpoint)) {
+    unauthorizedHandler?.();
   }
 
   if (!response.ok) {
@@ -149,6 +170,25 @@ async function request<T>(
 export const api = {
   // Health
   checkHealth: () => request<string>('/health'),
+
+  // Auth — oturum çerezi üzerinden çalışır, API anahtarı kullanmaz.
+  getAuthStatus: () => request<AuthStatus>('/api/auth/status'),
+
+  login: (email: string, password: string) =>
+    request<CurrentUser>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+
+  logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
+
+  getCurrentUser: () => request<CurrentUser>('/api/auth/me'),
+
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<void>('/api/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
 
   // Dashboard
   getDashboardStats: (recent: number = 10) =>

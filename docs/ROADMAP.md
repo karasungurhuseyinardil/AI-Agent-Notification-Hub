@@ -101,7 +101,31 @@ backend'e yönlendiriyordu (`'^/api/'` oldu).
 
 ---
 
-## Sprint 5 — Flutter Mobil
+## Sprint 5 — Buluta Çıkış + Kullanıcı Girişi  ✅ TAMAMLANDI
+
+Çıktı: `https://<ad>.onrender.com` — her yerden erişilen, parola ile korunan panel.
+
+- [x] Panel oturumu: e-posta + parola, httpOnly `SameSite=Strict` çerez.
+      Parola PBKDF2-HMAC-SHA256, 600.000 tur; 10 hatalı denemede 15 dakika kilit,
+      IP başına dakikada 10 deneme sınırı
+- [x] İki kimlik yolu tek politikada birleşti: agent'lar `X-Api-Key`, panel çerez.
+      Seçici şema hangisinin kullanılacağına isteğe bakarak karar veriyor
+- [x] Kayıt uç noktası yok — kullanıcı yalnızca `Security:BootstrapUserEmail` ile açılır
+- [x] Kullanıcı tanımlı değilse panel eski API anahtarı kipinde kalıyor;
+      yerel ve taşınabilir kurulum giriş ekranı görmüyor
+- [x] PostgreSQL sağlayıcısı + ayrı migration derlemesi (`AiTaskNotifier.Migrations.Postgres`)
+- [x] Data Protection anahtarları veritabanında: kapsayıcı yeniden başlayınca oturumlar düşmüyor
+- [x] Dockerfile (panel + API tek kapsayıcıda), `render.yaml` Blueprint
+- [x] GitHub Actions: testler, panel derlemesi, Docker imajı
+- [x] Hook'lar uzak adreste zaman aşımını 60 saniyeye çıkarıyor — ücretsiz katmanın
+      uyandırma gecikmesi bildirimi düşürmesin
+
+**Bilinen sınır:** tek kullanıcı varsayımı. İkinci kullanıcı tanımlanırsa aynı görevleri
+görür; kayıt başına sahiplik alanı eklenmedi.
+
+---
+
+## Sprint 6 — Flutter Mobil
 
 Çıktı: cepte native uygulama.
 
@@ -113,7 +137,7 @@ backend'e yönlendiriyordu (`'^/api/'` oldu).
 
 ---
 
-## Sprint 6 — Canlı Takip + Entegrasyonlar
+## Sprint 7 — Canlı Takip + Entegrasyonlar
 
 - SignalR hub: web ve mobilde canlı status akışı (polling ölür)
 - GitHub / GitLab entegrasyonu (commit → task linki, PR yorumu)
@@ -122,16 +146,18 @@ backend'e yönlendiriyordu (`'^/api/'` oldu).
 
 ---
 
-## Sprint 7 — Çok Kullanıcı + Dağıtım
+## Sprint 8 — Çok Kullanıcı + Veri Yönetimi
 
-- JWT auth, kullanıcı/rol modeli, kullanıcı başına kanal ayarı
-- PostgreSQL provider + migration ayrımı
-- Dockerfile + docker-compose (api + web + postgres)
+Sprint 5'te kimlik doğrulama, PostgreSQL ve dağıtım geldi; kalanlar:
+
+- Kayıt başına sahiplik alanı ve kullanıcı/rol modeli — şu an tek kullanıcı varsayımı var
+- Kullanıcı başına bildirim kanalı ayarı
 - Yedekleme ve veri saklama politikası (N günden eski task purge)
+- Yerel geliştirme için docker-compose (api + postgres)
 
 ---
 
-## Sprint 8 — Metrik ve Analitik
+## Sprint 9 — Metrik ve Analitik
 
 - Prometheus exporter, Grafana dashboard
 - [x] **Token takibi öne alındı (Sprint 3 sonrası):** Claude Code hook'u oturum kaydından

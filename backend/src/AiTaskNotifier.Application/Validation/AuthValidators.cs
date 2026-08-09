@@ -1,0 +1,45 @@
+using AiTaskNotifier.Application.Contracts.Auth;
+using FluentValidation;
+
+namespace AiTaskNotifier.Application.Validation;
+
+/// <summary>Giriş isteğini doğrular.</summary>
+public sealed class LoginRequestValidator : AbstractValidator<LoginRequest>
+{
+    /// <summary>Kuralları tanımlar.</summary>
+    public LoginRequestValidator()
+    {
+        // Burada yalnızca alanların dolu olduğuna bakılır. Parola politikası
+        // doğrulanmaz: yanlış parola ile "parola en az 12 karakter olmalı" cevabı vermek,
+        // saldırgana kayıtlı parolanın biçimi hakkında bilgi verirdi.
+        RuleFor(request => request.Email)
+            .NotEmpty().WithMessage("E-posta zorunludur.")
+            .MaximumLength(320);
+
+        RuleFor(request => request.Password)
+            .NotEmpty().WithMessage("Parola zorunludur.")
+            .MaximumLength(200);
+    }
+}
+
+/// <summary>Parola değiştirme isteğini doğrular.</summary>
+public sealed class ChangePasswordRequestValidator : AbstractValidator<ChangePasswordRequest>
+{
+    /// <summary>Parolanın en az bu kadar karakter olması gerekir.</summary>
+    public const int MinimumPasswordLength = 12;
+
+    /// <summary>Kuralları tanımlar.</summary>
+    public ChangePasswordRequestValidator()
+    {
+        RuleFor(request => request.CurrentPassword)
+            .NotEmpty().WithMessage("Mevcut parola zorunludur.");
+
+        RuleFor(request => request.NewPassword)
+            .NotEmpty().WithMessage("Yeni parola zorunludur.")
+            .MinimumLength(MinimumPasswordLength)
+            .WithMessage($"Yeni parola en az {MinimumPasswordLength} karakter olmalıdır.")
+            .MaximumLength(200)
+            .NotEqual(request => request.CurrentPassword)
+            .WithMessage("Yeni parola mevcut paroladan farklı olmalıdır.");
+    }
+}

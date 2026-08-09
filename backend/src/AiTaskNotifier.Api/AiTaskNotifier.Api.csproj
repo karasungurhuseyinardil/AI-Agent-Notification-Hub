@@ -38,6 +38,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AiTaskNotifier.Infrastructure\AiTaskNotifier.Infrastructure.csproj" />
+
+    <!-- Doğrudan kullanılmıyor ama çıktıda bulunmak zorunda: PostgreSQL kipinde EF
+         migration'ları bu derlemeden yükler. -->
+    <ProjectReference Include="..\AiTaskNotifier.Migrations.Postgres\AiTaskNotifier.Migrations.Postgres.csproj" />
   </ItemGroup>
 
 </Project>

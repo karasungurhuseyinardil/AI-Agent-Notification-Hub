@@ -45,12 +45,28 @@ export type ApiKeyScope =
   | 'Agent'
   | 'Admin';
 
+/** Panelin açılışta sorduğu oturum durumu. */
+export interface AuthStatusResponse {
+  /** Sistemde kullanıcı tanımlı mı; tanımlıysa panel giriş ister. */
+  loginRequired: boolean;
+  /** İsteği yapanın geçerli bir oturumu var mı. */
+  signedIn: boolean;
+}
+
 /** Görev iptal isteği. */
 export interface CancelTaskRunRequest {
   /** İptal gerekçesi. */
   reason?: string | null;
   /** Bildirim gönderilsin mi. */
   notify?: boolean | null;
+}
+
+/** Parola değiştirme isteği. */
+export interface ChangePasswordRequest {
+  /** Mevcut parola. */
+  currentPassword: string;
+  /** Yeni parola. */
+  newPassword: string;
 }
 
 /** Geçmiş temizleme sonucu. */
@@ -87,6 +103,8 @@ export interface CompleteTaskRunRequest {
   cacheReadTokens?: number | null;
   /** Tahmini maliyet. */
   costUsd?: number | null;
+  /** Serbest biçimli ek veri. */
+  metadata?: Record<string, string> | null;
   /** Bildirim gönderilsin mi. Varsayılan: evet. */
   notify?: boolean | null;
 }
@@ -153,6 +171,18 @@ export interface CreateTaskRunRequest {
   notify: boolean;
 }
 
+/** Oturum açmış kullanıcı. */
+export interface CurrentUserResponse {
+  /** Kullanıcı kimliği. */
+  id: string;
+  /** Giriş kimliği. */
+  email: string;
+  /** Panelde gösterilen ad. */
+  displayName: string;
+  /** Bir önceki giriş anı (UTC). */
+  lastLoginAt?: string | null;
+}
+
 /** Dashboard ekranının tek istekte ihtiyaç duyduğu her şey. */
 export interface DashboardStatsResponse {
   /** Çalışan görev sayısı. */
@@ -189,6 +219,14 @@ export interface DashboardStatsResponse {
   tokenUsage: TokenUsageSummary;
   /** İstatistiğin üretildiği an. */
   generatedAt: string;
+}
+
+/** Giriş isteği. */
+export interface LoginRequest {
+  /** Giriş kimliği. */
+  email: string;
+  /** Parola. */
+  password: string;
 }
 
 /** Sistem bilgisi yanıtı. */

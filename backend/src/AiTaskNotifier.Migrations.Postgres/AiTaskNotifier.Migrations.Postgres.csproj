@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    PostgreSQL migration'ları neden ayrı bir derlemede:
+    EF Core bir derlemede tek bir model anlık görüntüsü (ModelSnapshot) bekler. SQLite ve
+    PostgreSQL migration'ları aynı derlemede dursaydı `dotnet ef` hangi görüntüyü baz
+    alacağını ayırt edemez, üretilen migration'lar birbirinin üstüne yazardı. SQLite seti
+    Infrastructure içinde kalıyor, PostgreSQL seti burada.
+  -->
+
+  <PropertyGroup>
+    <!-- Üretilen migration kodu belgelenmiyor; XML dokümanı bu projede anlamsız. -->
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AiTaskNotifier.Infrastructure\AiTaskNotifier.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>
