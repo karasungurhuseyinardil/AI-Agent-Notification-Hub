@@ -123,6 +123,19 @@ backend'e yönlendiriyordu (`'^/api/'` oldu).
 **Bilinen sınır:** tek kullanıcı varsayımı. İkinci kullanıcı tanımlanırsa aynı görevleri
 görür; kayıt başına sahiplik alanı eklenmedi.
 
+**Sprint 5 sonrası eklendi — kesinti gözcüsü:** Claude Code, yanıt kullanıcı tarafından
+durdurulduğunda hiçbir hook çalıştırmıyor (`Stop` belgelerinde "kullanıcı kesintisinde
+çalışmaz" yazıyor, ayrı bir kesinti olayı da yok). Görev sonsuza dek "çalışıyor" kalıyor ve
+bildirim düşmüyordu. `scripts/claude/atn-watch.ps1` oturum kayıtlarını izleyip
+`[Request interrupted by user]` satırını görünce görevi **"Kullanıcı durdurdu."** özetiyle
+kapatıyor; ölçülen gecikme ~1 saniye.
+
+Bu iş sırasında bulunan hata: `Get-PromptStatePath` oturum kimliğini `-replace` ile
+temizliyordu. Bu operatör harf duyarsızdır ve eşleştirmeyi geçerli kültüre göre yapar;
+Türkçe kültürde büyük `I` küçük harfe noktasız `ı` döndüğü için `[A-Za-z]` dışında sayılıp
+alt çizgiyle değiştiriliyordu (`KESINTI` → `KES_NT_`). Büyük harf içeren bir oturum kimliği
+iki farklı dosya adına çözülür ve görev bir daha bulunamazdı. `-creplace` ile düzeltildi.
+
 ---
 
 ## Sprint 6 — Flutter Mobil

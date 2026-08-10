@@ -6,7 +6,9 @@
 |---|---|
 | `atn.ps1` / `atn.sh` | **Elle** kullandığınız CLI. `atn start` … `atn done`. |
 | `claude/atn-hook.*` | Claude Code'a takılan **otomatik** köprü. Hiçbir şey yazmanıza gerek kalmaz. |
-| `service/*.ps1` | Backend'i Windows oturum açılışında arka planda başlatır (bkz. [Backend'i sürekli açık tutmak](#backendi-sürekli-açık-tutmak)). |
+| `claude/atn-watch.ps1` | Kesinti gözcüsü — durdurma düğmesine bastığınızda görevi kapatır (bkz. [Kesintiler](#kesintiler)). |
+| `build-portable.ps1` | Taşınabilir tek dosya sürümü üretir. |
+| `service/*.ps1` | Backend'i ve gözcüyü Windows oturum açılışında arka planda başlatır. |
 
 İkisi de aynı yapılandırmayı okur.
 
@@ -227,6 +229,48 @@ macOS/Linux'ta komut yerine:
   zaman aşımı gözcüsü bunlara dokunmaz.
 - Teşhis için hook stderr'e tek satır hata yazar (`claude --debug` ile görürsünüz) ve
   `~/.atn/hook.log` dosyasına kuyruk hareketlerini yazar.
+
+### Kesintiler
+
+Yanıtı durdurma düğmesiyle (ya da Esc / Ctrl+C) kestiğinizde **Claude Code hiçbir hook
+çalıştırmaz**. `Stop` olayının belgeleri bunu açıkça söyler: *"Does not run if the stoppage
+occurred due to a user interrupt."* Kullanıcı kesintisi için ayrı bir olay da yok
+([#9516](https://github.com/anthropics/claude-code/issues/9516),
+[#45289](https://github.com/anthropics/claude-code/issues/45289) hâlâ açık istekler).
+
+Sonuç: görev sunucuda sonsuza dek "çalışıyor" görünür ve telefona bildirim düşmez.
+
+`claude/atn-watch.ps1` bu boşluğu kapatır. Kesintinin tek güvenilir izi oturum kaydına
+düşen şu satırdır:
+
+```json
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user]"}]}}
+```
+
+Gözcü `~/.claude/projects` altındaki kayıtları saniyede bir yoklar, bu satırı görür görmez
+hook'u `UserInterrupt` olayıyla çağırır; hook da görevi **"Kullanıcı durdurdu."** özetiyle
+kapatıp bildirimi gönderir. Ölçülen gecikme: ~1 saniye.
+
+```powershell
+.\scripts\service\install-watcher.ps1 -StartNow    # oturum açılışında da başlar
+```
+
+Ayrıntılar:
+
+- **Yalnızca gerçek kesinti sayılır.** Aynı metin bir araç sonucunun ya da bir istemin
+  içinde de geçebilir; gözcü satırı JSON olarak çözer ve `type=user` + tek `text` parçası
+  tam olarak imzaya eşitse tetikler. Metni içeren araç çıktıları görevi kapatmaz.
+- **Açık istem görevi yoksa hiçbir şey yapmaz.** Aksi hâlde bomboş bir "Claude Code
+  oturumu" görevi açılıp anında kapanırdı.
+- **Açılışta geçmiş kesintiler yeniden bildirilmez.** Yeni görülen dosyalar sondan
+  izlenmeye başlar.
+- Günlük: `~/.atn/watch.log`. Kaldırmak için
+  `Unregister-ScheduledTask -TaskName 'AI Task Notifier Watcher' -Confirm:$false`.
+- Gözcü çalışmıyorsa kesinti yine kaybolmaz, sadece gecikir: bir sonraki istem geldiğinde
+  hook eski görevi zaten kapatır.
+
+> Gözcü şu an yalnızca PowerShell tarafında var. `atn-hook.sh` `UserInterrupt` olayını
+> anlıyor, yani bir bash gözcüsü yazılırsa hook tarafında değişiklik gerekmez.
 
 ### Test
 

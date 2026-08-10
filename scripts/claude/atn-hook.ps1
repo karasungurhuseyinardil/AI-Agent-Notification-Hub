@@ -264,7 +264,12 @@ function Sync-AtnQueue([hashtable]$Config) {
 # Prompt kipinde açık görevin kimliği oturum başına bir dosyada tutulur; Notification ve
 # Stop olayları "hangi görev" sorusunu buradan yanıtlar.
 function Get-PromptStatePath([string]$SessionId) {
-    $safe = ($SessionId -replace '[^A-Za-z0-9._-]', '_')
+    # -creplace (harf duyarlı) şart: -replace harf duyarsızdır ve eşleştirmeyi geçerli
+    # kültüre göre yapar. Türkçe kültürde büyük 'I' küçük harfe noktasız 'ı' (U+0131)
+    # dönüştüğü için [A-Za-z] aralığının dışında sayılır ve alt çizgiyle değiştirilir:
+    # 'KESINTI' -> 'KES_NT_'. Aynı oturum kimliği iki farklı dosya adına çözülürse görev
+    # bulunamaz ve sonsuza dek açık kalır.
+    $safe = ($SessionId -creplace '[^A-Za-z0-9._-]', '_')
     $directory = Join-Path $AtnHome 'state'
 
     if (-not (Test-Path $directory)) {
@@ -671,6 +676,32 @@ try {
             Add-QuotaMetadata $complete
 
             Invoke-AtnOrQueue -Config $config -Method Post -Path "/api/tasks/$taskRef/complete" -Body $complete | Out-Null
+            Clear-PromptState $sessionId
+        }
+
+        'UserInterrupt' {
+            # Claude Code interrupt anında hiçbir hook çalıştırmıyor (Stop olayı belgelerde
+            # açıkça "kullanıcı kesintisinde çalışmaz" diyor). Bu olayı atn-watch.ps1
+            # üretiyor: transcript'e düşen "[Request interrupted by user]" satırını görür
+            # görmez bu script'i bu olay adıyla çağırır.
+            #
+            # Resolve-TaskRef bilerek kullanılmıyor: açık bir istem görevi yoksa o çağrı
+            # bomboş bir "Claude Code oturumu" görevi açar ve anında kapatırdı.
+            $taskRef = Get-PromptTaskRef $sessionId
+            if (-not $taskRef) { exit 0 }
+
+            $state = Get-PromptState $sessionId
+            $cursor = if ($state) { $state.usageLine } else { 0 }
+
+            $complete = @{ success = $true; summary = 'Kullanıcı durdurdu.' }
+            if ($null -ne $changedFileCount) { $complete.changedFileCount = $changedFileCount }
+
+            Add-UsageFields $complete (Get-TranscriptUsage $transcriptPath $cursor)
+            Add-QuotaMetadata $complete
+
+            Invoke-AtnOrQueue -Config $config -Method Post -Path "/api/tasks/$taskRef/complete" `
+                -Body $complete | Out-Null
+
             Clear-PromptState $sessionId
         }
 

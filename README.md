@@ -122,6 +122,9 @@ Hook'ları kurun, bir daha hiçbir şey yazmayın:
 - **Her istem bir görev açar** ve "Görev başladı" bildirimi düşer (prompt kipi).
 - **Claude izin isterken** telefonunuz titrer — başka odadayken en çok işe yarayan bu.
 - **İş bittiğinde** "Görev tamamlandı / Madde bitti." gelir (değişen dosya sayısı dâhil).
+- **Yanıtı siz durdurursanız** da bildirim gelir ("Kullanıcı durdurdu."). Claude Code
+  kesintide hiçbir hook çalıştırmadığı için bunu ayrı bir gözcü yakalar:
+  `.\scripts\service\install-watcher.ps1 -StartNow` · [ayrıntı](scripts/README.md#kesintiler)
 - **Token tüketimi** aynı bildirimde: o maddenin tüketimi, altında günlük ve son 7 günlük
   toplam. Ayrıntı: [Token tüketimi](#token-tüketimi).
 - Kurulum ve `settings.json` örneği: [scripts/README.md](scripts/README.md)
@@ -257,7 +260,7 @@ görevleri `TimedOut` yapar ve bildirir. Görev başına `timeoutMinutes` ile de
 backend/               ASP.NET Core 9 Web API — Clean Architecture (Domain/Application/Infrastructure/Api)
 scripts/               atn CLI (PowerShell + bash)
 scripts/build-portable.ps1  Taşınabilir tek dosya sürümü üretir      (Sprint 4)
-scripts/claude/        Claude Code hook köprüsü
+scripts/claude/        Claude Code hook köprüsü + kesinti gözcüsü
 scripts/service/       Backend'i oturum açılışında başlatan Görev Zamanlayıcı kurulumu
 docs/                  Mimari, yol haritası, API referansı, Bruno koleksiyonu
 docs/DEPLOY.md         Render + Supabase kurulumu                    (Sprint 5)

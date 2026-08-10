@@ -556,6 +556,26 @@ case "$EVENT" in
       "$(printf '{"status":"Waiting","message":%s,"notify":true}' "$(escape "$MESSAGE")")" > /dev/null
     ;;
 
+  UserInterrupt)
+    # Claude Code kullanıcı kesintisinde hiçbir hook çalıştırmaz; bu olayı atn-watch.ps1
+    # üretir (oturum kaydına düşen "[Request interrupted by user]" satırını görünce).
+    #
+    # resolve_task_ref bilerek kullanılmıyor: açık istem görevi yoksa o çağrı bomboş bir
+    # oturum görevi açar ve anında kapatırdı.
+    read_usage "$(state_usage_line)"
+
+    TASK_REF=$(state_task_ref)
+    [ -n "$TASK_REF" ] || finish
+
+    COMPLETE='{"success":true,"summary":"Kullanıcı durdurdu."'
+    [ -n "$CHANGED" ] && COMPLETE+=$(printf ',"changedFileCount":%s' "$CHANGED")
+    COMPLETE+=$(usage_fields)
+    COMPLETE+=$(quota_fields)
+    COMPLETE+='}'
+    post_or_queue "/api/tasks/${TASK_REF}/complete" "$COMPLETE" > /dev/null
+    rm -f "$STATE_FILE"
+    ;;
+
   Stop|SessionEnd)
     # İmleci görev kapanmadan önce oku. Oturum kipinde imleç yoktur (0): transcript'in
     # tamamı bu tek göreve aittir, ikinci kapanışta toplam yeniden yazılır.
