@@ -693,7 +693,10 @@ try {
             $state = Get-PromptState $sessionId
             $cursor = if ($state) { $state.usageLine } else { 0 }
 
-            $complete = @{ success = $true; summary = 'Kullanıcı durdurdu.' }
+            # interruptedByUser bildirimin rengini ve ilk satırını belirler; özet panelde
+            # okunur. Durum yine Succeeded: iş yarıda kesilse de o ana kadar yapılanlar
+            # geçerlidir, başarısız işaretlemek yanıltıcı olurdu.
+            $complete = @{ success = $true; summary = 'Kullanıcı durdurdu.'; interruptedByUser = $true }
             if ($null -ne $changedFileCount) { $complete.changedFileCount = $changedFileCount }
 
             Add-UsageFields $complete (Get-TranscriptUsage $transcriptPath $cursor)

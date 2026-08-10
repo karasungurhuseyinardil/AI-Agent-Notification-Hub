@@ -326,6 +326,9 @@ namespace AiTaskNotifier.Migrations.Postgres.Migrations
                     b.Property<long?>("InputTokens")
                         .HasColumnType("bigint");
 
+                    b.Property<bool>("InterruptedByUser")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("Kind")
                         .HasColumnType("integer");
 

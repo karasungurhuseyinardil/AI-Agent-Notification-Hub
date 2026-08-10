@@ -1495,6 +1495,10 @@
             "type": "boolean",
             "description": "Bildirim gönderilsin mi. Varsayılan: evet.",
             "nullable": true
+          },
+          "interruptedByUser": {
+            "type": "boolean",
+            "nullable": true
           }
         },
         "additionalProperties": false,
@@ -2442,6 +2446,10 @@
             "description": "Sonuç özeti.",
             "nullable": true
           },
+          "interruptedByUser": {
+            "type": "boolean",
+            "description": "Görev kullanıcı tarafından durdurulduğu için mi kapandı."
+          },
           "errorMessage": {
             "type": "string",
             "description": "Hata mesajı.",
@@ -2637,6 +2645,10 @@
           "isTerminal": {
             "type": "boolean",
             "description": "Görev bitti mi."
+          },
+          "interruptedByUser": {
+            "type": "boolean",
+            "description": "Görev kullanıcı tarafından durdurulduğu için mi kapandı."
           },
           "errorMessage": {
             "type": "string",

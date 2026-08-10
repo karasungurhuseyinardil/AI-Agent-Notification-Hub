@@ -82,6 +82,14 @@ public sealed class TaskRun : BaseEntity, IAuditableEntity
     /// <summary>Görev sonucunun kısa özeti.</summary>
     public string? Summary { get; set; }
 
+    /// <summary>
+    /// Görev, işini bitirdiği için değil kullanıcı durdurduğu için kapandı mı.
+    /// Durum yine <see cref="TaskRunStatus.Succeeded"/> kalır — iş yarıda kesilse de
+    /// o ana kadar yapılanlar geçerlidir ve panelde başarısız görünmesi yanıltıcı olurdu.
+    /// Ayrı alan olarak duruyor: özetteki metne bakarak karar vermek kırılgan olurdu.
+    /// </summary>
+    public bool InterruptedByUser { get; set; }
+
     /// <summary>Hata mesajı (varsa).</summary>
     public string? ErrorMessage { get; set; }
 

@@ -3,6 +3,14 @@
   <PropertyGroup>
     <UserSecretsId>aitasknotifier-api</UserSecretsId>
 
+    <!-- Taşınabilir sürüm Explorer'da ve görev çubuğunda kendi simgesiyle görünsün.
+         Simge scripts/build-icon.ps1 ile üretilir; dosya depoda ikili olarak durur. -->
+    <ApplicationIcon>atn.ico</ApplicationIcon>
+
+    <AssemblyTitle>AI Task Notifier</AssemblyTitle>
+    <Product>AI Task Notifier</Product>
+    <Description>AI agent görevlerini kaydeder ve durum değişimlerinde telefona bildirim gönderir.</Description>
+
     <!-- Yönetim paneli exe'nin içine gömülür. Tek dosya yayımında içerik dosyaları
          normalde exe'nin yanında ayrı kalır; gömülü kaynak yaparak çıktı gerçekten
          tek dosya oluyor. Manifest, ManifestEmbeddedFileProvider'ın klasör ağacını

@@ -45,6 +45,9 @@ varsayılan yapılandırma içindedir, hedef makinede .NET veya Node kurulu olma
 .\scripts\build-portable.ps1          # -> dist\portable\AiTaskNotifier.exe (~51 MB)
 ```
 
+Çıktıda exe'nin yanında `agent-scripts\` klasörü de gelir: Claude Code hook'ları, `atn`
+CLI'ı ve kesinti gözcüsünün kurulum script'i.
+
 Klasörü kopyalayın, exe'yi çift tıklayın, <http://localhost:5130> adresini açın. İlk açılışta
 API anahtarı ve ntfy konusu exe'nin yanındaki `ILK-CALISTIRMA.txt` dosyasına yazılır —
 paneldeki anahtar kutusuna oradaki değeri yapıştırın. Ayrıntılar çıktıdaki `BENIOKU.txt`'de.
@@ -122,8 +125,8 @@ Hook'ları kurun, bir daha hiçbir şey yazmayın:
 - **Her istem bir görev açar** ve "Görev başladı" bildirimi düşer (prompt kipi).
 - **Claude izin isterken** telefonunuz titrer — başka odadayken en çok işe yarayan bu.
 - **İş bittiğinde** "Görev tamamlandı / Madde bitti." gelir (değişen dosya sayısı dâhil).
-- **Yanıtı siz durdurursanız** da bildirim gelir ("Kullanıcı durdurdu."). Claude Code
-  kesintide hiçbir hook çalıştırmadığı için bunu ayrı bir gözcü yakalar:
+- **Yanıtı siz durdurursanız** mor renkli "Görev tamamlandı · Kullanıcı durdurdu" gelir.
+  Claude Code kesintide hiçbir hook çalıştırmadığı için bunu ayrı bir gözcü yakalar:
   `.\scripts\service\install-watcher.ps1 -StartNow` · [ayrıntı](scripts/README.md#kesintiler)
 - **Token tüketimi** aynı bildirimde: o maddenin tüketimi, altında günlük ve son 7 günlük
   toplam. Ayrıntı: [Token tüketimi](#token-tüketimi).
@@ -260,6 +263,7 @@ görevleri `TimedOut` yapar ve bildirir. Görev başına `timeoutMinutes` ile de
 backend/               ASP.NET Core 9 Web API — Clean Architecture (Domain/Application/Infrastructure/Api)
 scripts/               atn CLI (PowerShell + bash)
 scripts/build-portable.ps1  Taşınabilir tek dosya sürümü üretir      (Sprint 4)
+scripts/build-icon.ps1      Uygulama simgesini (atn.ico) üretir
 scripts/claude/        Claude Code hook köprüsü + kesinti gözcüsü
 scripts/service/       Backend'i oturum açılışında başlatan Görev Zamanlayıcı kurulumu
 docs/                  Mimari, yol haritası, API referansı, Bruno koleksiyonu

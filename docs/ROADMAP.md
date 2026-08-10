@@ -130,6 +130,15 @@ bildirim düşmüyordu. `scripts/claude/atn-watch.ps1` oturum kayıtlarını izl
 `[Request interrupted by user]` satırını görünce görevi **"Kullanıcı durdurdu."** özetiyle
 kapatıyor; ölçülen gecikme ~1 saniye.
 
+Kesinti normal bitişten görsel olarak ayrılıyor: bildirim mor (`🟣`), ilk satır
+`Görev tamamlandı · Kullanıcı durdurdu`, panelde mor **Durduruldu** rozeti. Durum yine
+`Succeeded` — iş yarıda kesilse de o ana kadar yapılanlar geçerli, başarısız işaretlemek
+istatistikleri yanıltırdı. Ayrım `TaskRun.InterruptedByUser` alanında tutuluyor; özet
+metnine bakarak karar vermek kırılgan olurdu.
+
+Taşınabilir exe de bunu kapsıyor: gözcü ve kurulum script'i `agent-scripts\` altında
+çıkıyor. Exe artık kendi simgesiyle geliyor (`scripts/build-icon.ps1` üretiyor).
+
 Bu iş sırasında bulunan hata: `Get-PromptStatePath` oturum kimliğini `-replace` ile
 temizliyordu. Bu operatör harf duyarsızdır ve eşleştirmeyi geçerli kültüre göre yapar;
 Türkçe kültürde büyük `I` küçük harfe noktasız `ı` döndüğü için `[A-Za-z]` dışında sayılıp

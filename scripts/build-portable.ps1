@@ -128,6 +128,12 @@ Copy-Item (Join-Path $repo 'scripts/atn.sh') $toolsDir -Force
 Copy-Item (Join-Path $repo 'scripts/claude') $toolsDir -Recurse -Force
 Copy-Item (Join-Path $repo 'scripts/README.md') $toolsDir -Force
 
+# Kesinti gözcüsünün kurulum script'i de gitmeli: atn-watch.ps1 scripts/claude altında
+# olduğu için zaten kopyalandı ama tek başına kurulamaz.
+$serviceDir = Join-Path $toolsDir 'service'
+New-Item -ItemType Directory -Path $serviceDir -Force | Out-Null
+Copy-Item (Join-Path $repo 'scripts/service/install-watcher.ps1') $serviceDir -Force
+
 $readme = @'
 AI Task Notifier — taşınabilir sürüm
 ====================================
@@ -143,10 +149,23 @@ AI Task Notifier — taşınabilir sürüm
 Claude Code entegrasyonu
 ------------------------
 agent-scripts\ klasöründeki hook'ları kurun; kurulum README.md içinde anlatılıyor.
-Hook'lar ATN_BASE_URL ve ATN_API_KEY ortam değişkenlerini okur:
+Hook'lar ATN_URL ve ATN_KEY ortam değişkenlerini okur:
 
-    setx ATN_BASE_URL "http://localhost:5130"
-    setx ATN_API_KEY  "<ILK-CALISTIRMA.txt icindeki anahtar>"
+    setx ATN_URL "http://localhost:5130"
+    setx ATN_KEY "<ILK-CALISTIRMA.txt icindeki anahtar>"
+
+Durdurma düğmesine bastığınızda da bildirim gelsin
+--------------------------------------------------
+Claude Code, yanıtı siz durdurduğunuzda hiçbir hook çalıştırmaz; görev sonsuza dek
+"çalışıyor" görünür ve telefona bir şey düşmez. Gözcü bu boşluğu kapatır:
+
+    powershell -ExecutionPolicy Bypass -File agent-scripts\service\install-watcher.ps1 -StartNow
+
+Oturum kayıtlarını izler, kesintiyi görünce görevi kapatıp mor renkli
+"Görev tamamlandı - Kullanıcı durdurdu" bildirimini gönderir. Gecikme ~1 saniye.
+Kaldırmak icin:
+
+    Unregister-ScheduledTask -TaskName "AI Task Notifier Watcher" -Confirm:$false
 
 Veriler nerede
 --------------

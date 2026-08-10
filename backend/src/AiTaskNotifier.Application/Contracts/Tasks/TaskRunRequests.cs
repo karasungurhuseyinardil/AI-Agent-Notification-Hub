@@ -132,7 +132,8 @@ public sealed record CompleteTaskRunRequest(
     long? CacheReadTokens = null,
     decimal? CostUsd = null,
     Dictionary<string, string>? Metadata = null,
-    bool? Notify = null);
+    bool? Notify = null,
+    bool? InterruptedByUser = null);
 
 /// <summary>Görev iptal isteği.</summary>
 /// <param name="Reason">İptal gerekçesi.</param>

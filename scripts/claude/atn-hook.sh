@@ -567,7 +567,8 @@ case "$EVENT" in
     TASK_REF=$(state_task_ref)
     [ -n "$TASK_REF" ] || finish
 
-    COMPLETE='{"success":true,"summary":"Kullanıcı durdurdu."'
+    # interruptedByUser bildirimin rengini ve ilk satırını belirler; durum yine Succeeded.
+    COMPLETE='{"success":true,"interruptedByUser":true,"summary":"Kullanıcı durdurdu."'
     [ -n "$CHANGED" ] && COMPLETE+=$(printf ',"changedFileCount":%s' "$CHANGED")
     COMPLETE+=$(usage_fields)
     COMPLETE+=$(quota_fields)

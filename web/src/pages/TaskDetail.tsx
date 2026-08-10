@@ -131,7 +131,7 @@ export const TaskDetail: React.FC = () => {
               <span className="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-300">
                 {task.kind}
               </span>
-              <StatusBadge status={task.status} />
+              <StatusBadge status={task.status} interrupted={task.interruptedByUser} />
               {task.project && (
                 <span className="text-xs text-slate-400 font-mono">
                   {task.project} / {task.branch || 'main'}

@@ -26,6 +26,7 @@ public static class TaskRunMappings
         task.CompletedAt,
         task.DurationMs,
         task.IsTerminal,
+        task.InterruptedByUser,
         task.ErrorMessage);
 
     /// <summary>Görevi ayrıntı temsiline çevirir.</summary>
@@ -59,6 +60,7 @@ public static class TaskRunMappings
             task.LastHeartbeatAt,
             task.TimeoutMinutes,
             task.Summary,
+            task.InterruptedByUser,
             task.ErrorMessage,
             task.ErrorFile,
             task.ErrorLine,

@@ -18,6 +18,7 @@ namespace AiTaskNotifier.Application.Contracts.Tasks;
 /// <param name="CompletedAt">Bitiş.</param>
 /// <param name="DurationMs">Süre (ms).</param>
 /// <param name="IsTerminal">Görev bitti mi.</param>
+/// <param name="InterruptedByUser">Görev kullanıcı tarafından durdurulduğu için mi kapandı.</param>
 /// <param name="ErrorMessage">Hata mesajı.</param>
 public sealed record TaskRunSummaryResponse(
     Guid Id,
@@ -33,6 +34,7 @@ public sealed record TaskRunSummaryResponse(
     DateTimeOffset? CompletedAt,
     long? DurationMs,
     bool IsTerminal,
+    bool InterruptedByUser,
     string? ErrorMessage);
 
 /// <summary>
@@ -58,6 +60,7 @@ public sealed record TaskRunSummaryResponse(
 /// <param name="LastHeartbeatAt">Son yaşam sinyali.</param>
 /// <param name="TimeoutMinutes">Sessizlik toleransı (dakika).</param>
 /// <param name="Summary">Sonuç özeti.</param>
+/// <param name="InterruptedByUser">Görev kullanıcı tarafından durdurulduğu için mi kapandı.</param>
 /// <param name="ErrorMessage">Hata mesajı.</param>
 /// <param name="ErrorFile">Hata dosyası.</param>
 /// <param name="ErrorLine">Hata satırı.</param>
@@ -96,6 +99,7 @@ public sealed record TaskRunDetailResponse(
     DateTimeOffset LastHeartbeatAt,
     int? TimeoutMinutes,
     string? Summary,
+    bool InterruptedByUser,
     string? ErrorMessage,
     string? ErrorFile,
     int? ErrorLine,

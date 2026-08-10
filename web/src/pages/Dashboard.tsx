@@ -443,7 +443,7 @@ export const Dashboard: React.FC = () => {
                     </Link>
                   </td>
                   <td className="py-3.5 px-4">
-                    <StatusBadge status={task.status} />
+                    <StatusBadge status={task.status} interrupted={task.interruptedByUser} />
                   </td>
                   <td className="py-3.5 px-4 text-slate-300 font-mono">
                     {task.project ? `${task.project} (${task.branch || 'main'})` : '-'}

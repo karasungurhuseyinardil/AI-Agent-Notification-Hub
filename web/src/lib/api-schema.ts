@@ -107,6 +107,7 @@ export interface CompleteTaskRunRequest {
   metadata?: Record<string, string> | null;
   /** Bildirim gönderilsin mi. Varsayılan: evet. */
   notify?: boolean | null;
+  interruptedByUser?: boolean | null;
 }
 
 /** Yeni API anahtarı isteği. */
@@ -463,6 +464,8 @@ export interface TaskRunDetailResponse {
   timeoutMinutes?: number | null;
   /** Sonuç özeti. */
   summary?: string | null;
+  /** Görev kullanıcı tarafından durdurulduğu için mi kapandı. */
+  interruptedByUser: boolean;
   /** Hata mesajı. */
   errorMessage?: string | null;
   /** Hata dosyası. */
@@ -539,6 +542,8 @@ export interface TaskRunSummaryResponse {
   durationMs?: number | null;
   /** Görev bitti mi. */
   isTerminal: boolean;
+  /** Görev kullanıcı tarafından durdurulduğu için mi kapandı. */
+  interruptedByUser: boolean;
   /** Hata mesajı. */
   errorMessage?: string | null;
 }

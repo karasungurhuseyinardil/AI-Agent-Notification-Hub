@@ -10,15 +10,34 @@ import {
   AlertTriangle,
   Loader2,
   Terminal,
-  Hammer
+  Hammer,
+  CircleStop
 } from 'lucide-react';
 
 interface StatusBadgeProps {
   status: TaskRunStatus;
+  /** Görev işini bitirdiği için değil, kullanıcı durdurduğu için mi kapandı. */
+  interrupted?: boolean;
   className?: string;
 }
 
-export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, className }) => {
+export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, interrupted, className }) => {
+  // Kullanıcı durdurduğunda durum yine Succeeded'dır ama "Başarılı" demek yanıltıcı olur:
+  // iş yarıda kesilmiştir. Bildirimdeki mor renkle aynı dili konuşuyoruz.
+  if (interrupted && status === 'Succeeded') {
+    return (
+      <span
+        className={cn(
+          'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-violet-500/10 text-violet-400 border border-violet-500/20',
+          className
+        )}
+      >
+        <CircleStop className="w-3.5 h-3.5" />
+        Durduruldu
+      </span>
+    );
+  }
+
   switch (status) {
     case 'Succeeded':
       return (

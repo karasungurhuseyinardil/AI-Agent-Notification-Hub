@@ -248,8 +248,25 @@ düşen şu satırdır:
 ```
 
 Gözcü `~/.claude/projects` altındaki kayıtları saniyede bir yoklar, bu satırı görür görmez
-hook'u `UserInterrupt` olayıyla çağırır; hook da görevi **"Kullanıcı durdurdu."** özetiyle
-kapatıp bildirimi gönderir. Ölçülen gecikme: ~1 saniye.
+hook'u `UserInterrupt` olayıyla çağırır. Ölçülen gecikme: ~1 saniye.
+
+Telefona düşen bildirim normal bitişten ayrılır:
+
+```
+🟣 Cosmalyze · Refactor auth
+Görev tamamlandı · Kullanıcı durdurdu
+Süre: 4 dk 12 sn
+Dosya: 7
+```
+
+Mor renk "yarıda kesildi" demek (yeşil "işini bitirdi", kırmızı "patladı"). Gerekçe alt
+satıra değil durum metninin yanına yazılır: telefonlar bildirimi kısa gösterirken alt
+satırları kırpıyor. Panelde de aynı ayrım var — görev listesinde mor **Durduruldu** rozeti
+çıkar.
+
+Durum yine `Succeeded` kalır. İş yarıda kesilse de o ana kadar yapılanlar geçerlidir;
+başarısız işaretlemek panel istatistiklerini yanıltırdı. Ayrım `interruptedByUser` alanında
+tutulur — özetteki metne bakarak karar vermek kırılgan olurdu.
 
 ```powershell
 .\scripts\service\install-watcher.ps1 -StartNow    # oturum açılışında da başlar

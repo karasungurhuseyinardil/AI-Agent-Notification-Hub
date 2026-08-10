@@ -268,6 +268,7 @@ public sealed class TaskRunService : ITaskRunService
         task.CacheCreationTokens = request.CacheCreationTokens ?? task.CacheCreationTokens;
         task.CacheReadTokens = request.CacheReadTokens ?? task.CacheReadTokens;
         task.CostUsd = request.CostUsd ?? task.CostUsd;
+        task.InterruptedByUser = request.InterruptedByUser ?? task.InterruptedByUser;
 
         if (request.Metadata is { Count: > 0 })
         {

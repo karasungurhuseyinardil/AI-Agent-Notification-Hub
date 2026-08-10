@@ -23,13 +23,13 @@ public sealed class TaskNotificationComposer : ITaskNotificationComposer
     {
         ArgumentNullException.ThrowIfNull(task);
 
-        var (emoji, tag) = Decorate(task.Status);
+        var (emoji, tag) = Decorate(task);
         var heading = string.IsNullOrWhiteSpace(task.Project)
             ? task.Title
             : $"{task.Project} · {task.Title}";
 
         var body = new StringBuilder();
-        Line(body, StatusHeadline(task, previousStatus));
+        Line(body, Headline(task, previousStatus));
 
         if (TaskStatusRules.IsFailure(task.Status))
         {
@@ -39,8 +39,11 @@ public sealed class TaskNotificationComposer : ITaskNotificationComposer
         AppendMetrics(body, task);
         AppendTokenUsage(body, task, tokenUsage);
 
-        // Özet en sona: sayıların altında serbest metin olarak okunur.
-        if (!string.IsNullOrWhiteSpace(task.Summary) && !TaskStatusRules.IsFailure(task.Status))
+        // Özet en sona: sayıların altında serbest metin olarak okunur. Kesintide özet
+        // atlanır — bilgi zaten ilk satırda, iki kez yazmak bildirimi uzatırdı.
+        if (!string.IsNullOrWhiteSpace(task.Summary)
+            && !TaskStatusRules.IsFailure(task.Status)
+            && !task.InterruptedByUser)
         {
             Line(body, Truncate(task.Summary, 300));
         }
@@ -51,6 +54,20 @@ public sealed class TaskNotificationComposer : ITaskNotificationComposer
             ResolvePriority(task),
             BuildTags(task, tag),
             ClickUrl: null);
+    }
+
+    /// <summary>
+    /// İlk satır. Kullanıcı durdurduysa neden bittiği durum metninin yanına eklenir:
+    /// alt satıra koymak, telefonda kısa gösterilen bildirimlerde kırpılıp kaybolmasına
+    /// yol açıyordu.
+    /// </summary>
+    private static string Headline(TaskRun task, TaskRunStatus? previousStatus)
+    {
+        var headline = StatusHeadline(task, previousStatus);
+
+        return task.InterruptedByUser && TaskStatusRules.IsTerminal(task.Status)
+            ? $"{headline} · Kullanıcı durdurdu"
+            : headline;
     }
 
     private static string StatusHeadline(TaskRun task, TaskRunStatus? previousStatus) => task.Status switch
@@ -252,7 +269,22 @@ public sealed class TaskNotificationComposer : ITaskNotificationComposer
         return task.Priority;
     }
 
-    private static (string Emoji, string Tag) Decorate(TaskRunStatus status) => status switch
+    /// <summary>
+    /// Bildirimin rengi ve etiketi. Kullanıcı durdurduğunda mor kullanılıyor: yeşil
+    /// "işini bitirdi", kırmızı "patladı", mor ise "yarıda kesildi" demek. Telefonda
+    /// metni okumadan hangisi olduğu ayırt edilebilsin diye ayrı bir renk şart.
+    /// </summary>
+    private static (string Emoji, string Tag) Decorate(TaskRun task)
+    {
+        if (task.InterruptedByUser && TaskStatusRules.IsTerminal(task.Status))
+        {
+            return ("🟣", "purple_circle");
+        }
+
+        return DecorateStatus(task.Status);
+    }
+
+    private static (string Emoji, string Tag) DecorateStatus(TaskRunStatus status) => status switch
     {
         TaskRunStatus.Pending => ("⚪", "hourglass"),
         TaskRunStatus.Running => ("🔵", "gear"),

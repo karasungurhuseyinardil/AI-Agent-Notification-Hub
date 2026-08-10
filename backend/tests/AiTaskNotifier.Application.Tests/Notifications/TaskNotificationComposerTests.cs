@@ -13,6 +13,52 @@ public sealed class TaskNotificationComposerTests
     private readonly TaskNotificationComposer _composer = new();
 
     [Fact]
+    public void Compose_kullanici_durdurdugunda_ayri_renk_ve_baslik_yani_kullanir()
+    {
+        var task = new TaskRun
+        {
+            Title = "Refactor auth",
+            Project = "Cosmalyze",
+            ChangedFileCount = 7,
+            Summary = "Kullanıcı durdurdu.",
+            InterruptedByUser = true,
+            StartedAt = Start,
+            LastHeartbeatAt = Start,
+        };
+
+        task.ApplyStatus(TaskRunStatus.Succeeded, Start.AddMinutes(4));
+
+        var draft = _composer.Compose(task, TaskRunStatus.Running);
+
+        // Renk yeşilden ayrışmalı: telefonda metni okumadan hangisi olduğu anlaşılsın.
+        draft.Title.ShouldBe("🟣 Cosmalyze · Refactor auth");
+        draft.Tags.ShouldContain("purple_circle");
+
+        // Gerekçe ilk satırda, durum metninin yanında.
+        draft.Body.ShouldStartWith("Görev tamamlandı · Kullanıcı durdurdu");
+
+        // O ana kadarki iş yine raporlanır.
+        draft.Body.ShouldContain("Dosya: 7");
+
+        // Özet en altta ikinci kez yazılmamalı.
+        draft.Body.Split('\n').Count(line => line.Contains("durdurdu", StringComparison.Ordinal))
+            .ShouldBe(1);
+    }
+
+    [Fact]
+    public void Compose_kesinti_bayragi_yokken_normal_yesil_kalir()
+    {
+        var task = new TaskRun { Title = "Build", StartedAt = Start, LastHeartbeatAt = Start };
+        task.ApplyStatus(TaskRunStatus.Succeeded, Start.AddMinutes(1));
+
+        var draft = _composer.Compose(task);
+
+        draft.Title.ShouldStartWith("🟢");
+        draft.Body.ShouldStartWith("Görev tamamlandı");
+        draft.Body.ShouldNotContain("Kullanıcı durdurdu");
+    }
+
+    [Fact]
     public void Compose_basarili_gorev_icin_ozet_metrikleri_yazar()
     {
         var task = new TaskRun

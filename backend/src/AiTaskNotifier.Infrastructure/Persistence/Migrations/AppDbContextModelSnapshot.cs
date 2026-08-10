@@ -321,6 +321,9 @@ namespace AiTaskNotifier.Infrastructure.Persistence.Migrations
                     b.Property<long?>("InputTokens")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("InterruptedByUser")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Kind")
                         .HasColumnType("INTEGER");
 
