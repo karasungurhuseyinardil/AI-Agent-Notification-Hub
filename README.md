@@ -317,7 +317,8 @@ Veritabanı: `backend/src/AiTaskNotifier.Api/data/aitasknotifier.db`
 | `Persistence:ConnectionString` | `Data Source=data/aitasknotifier.db` | Bağlantı dizesi |
 | `Security:BootstrapApiKey` | *(boş)* | Boşsa anahtar üretilir ve bir kez günlüğe yazılır |
 | `Security:AllowRegistration` | `true` | Ziyaretçiler giriş ekranından kendi hesabını açabilir mi |
-| `Email:Host` | *(boş)* | SMTP sunucusu. Boşsa parola sıfırlama e-postası kapalıdır |
+| `Email:ApiKey` | *(boş)* | Brevo API anahtarı (`xkeysib-`). Doluysa gönderim HTTPS üzerinden yapılır |
+| `Email:Host` | *(boş)* | SMTP sunucusu; yalnızca `ApiKey` boşken kullanılır |
 | `Email:FromAddress` | *(boş)* | Gönderen adresi; sağlayıcıda doğrulanmış olmalı |
 | `Email:AppBaseUrl` | *(boş)* | Sıfırlama bağlantısının adresi (ör. `https://ad.onrender.com`) |
 | `Email:ResetTokenLifetimeMinutes` | `60` | Sıfırlama bağlantısının ömrü |

@@ -203,8 +203,10 @@ eskisi gibi çalışıyor.
       yeni bağlantı istemek öncekini geçersiz kılıyor
 - [x] Bilinmeyen adres de `204` alıyor — farklı davranmak uç noktayı "bu e-posta kayıtlı mı"
       sorgusuna çevirirdi
-- [x] SMTP sağlayıcıdan bağımsız (MailKit). Yapılandırılmamışsa panel "Parolamı unuttum"
-      bağlantısını hiç göstermiyor
+- [x] İki gönderim yolu: Brevo HTTPS API (`Email:ApiKey` doluysa) ve SMTP (MailKit).
+      API yolu zorunlu oldu — Render'ın ücretsiz katmanı giden 25/465/587 portlarını
+      kapatıyor ve SMTP denemesi yanıtsız kalıp paneli "gönderiliyor"da asıyordu.
+      Yapılandırılmamışsa panel "Parolamı unuttum" bağlantısını hiç göstermiyor
 - [x] Sıfırlama bağlantısının adresi yapılandırmadan okunuyor (`Email:AppBaseUrl`), isteğin
       `Host` başlığından değil: sahte başlıkla tetiklenen bir sıfırlama, kullanıcıyı
       saldırganın adresine götürürdü

@@ -45,8 +45,14 @@ public sealed class SmtpEmailSender : IEmailSender
                 "E-posta gönderimi yapılandırılmamış. Email:Host, Email:FromAddress ve Email:AppBaseUrl gerekli.");
         }
 
+        // IsConfigured ikisinin de dolu olduğunu garanti ediyor ama derleyici bunu
+        // göremiyor; yerel değişkenler hem null uyarısını kaldırıyor hem de ayarın
+        // gönderim ortasında değişmesini engelliyor (IOptionsMonitor canlı okur).
+        var host = settings.Host!;
+        var fromAddress = settings.FromAddress!;
+
         var mail = new MimeMessage();
-        mail.From.Add(new MailboxAddress(settings.FromName, settings.FromAddress));
+        mail.From.Add(new MailboxAddress(settings.FromName, fromAddress));
         mail.To.Add(MailboxAddress.Parse(message.ToAddress));
         mail.Subject = message.Subject;
 
@@ -59,20 +65,27 @@ public sealed class SmtpEmailSender : IEmailSender
 
         mail.Body = builder.ToMessageBody();
 
-        using var client = new SmtpClient();
+        // Zaman aşımı açıkça veriliyor: varsayılan iki dakika ve gönderim kullanıcının
+        // isteği içinde yapılıyor. Giden SMTP portu kapalı bir ağda (birçok yönetilen
+        // barındırma platformu bunu yapıyor) bağlantı reddedilmiyor, yanıtsız kalıyor;
+        // varsayılanla panel dakikalarca "gönderiliyor" durumunda asılı kalırdı.
+        using var client = new SmtpClient
+        {
+            Timeout = Math.Max(5, settings.TimeoutSeconds) * 1000,
+        };
 
         // 465 örtük TLS ister; diğer portlarda STARTTLS ile şifreli kanala geçilir.
         var secureOption = settings.Port == 465
             ? SecureSocketOptions.SslOnConnect
             : SecureSocketOptions.StartTls;
 
-        await client.ConnectAsync(settings.Host, settings.Port, secureOption, cancellationToken)
+        await client.ConnectAsync(host, settings.Port, secureOption, cancellationToken)
             .ConfigureAwait(false);
 
         // Kimlik doğrulaması istemeyen (ör. yerel relay) sunucular da var.
         if (!string.IsNullOrWhiteSpace(settings.UserName))
         {
-            await client.AuthenticateAsync(settings.UserName, settings.Password, cancellationToken)
+            await client.AuthenticateAsync(settings.UserName, settings.Password ?? string.Empty, cancellationToken)
                 .ConfigureAwait(false);
         }
 

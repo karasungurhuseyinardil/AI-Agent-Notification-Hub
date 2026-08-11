@@ -34,7 +34,7 @@
     <!-- SMTP istemcisi. System.Net.Mail.SmtpClient yerine MailKit: .NET'in yerleşik
          istemcisi Microsoft tarafından yeni geliştirmeler için önerilmiyor ve modern
          sağlayıcıların beklediği STARTTLS/kimlik doğrulama akışlarını eksik uyguluyor. -->
-    <PackageVersion Include="MailKit" Version="4.8.0" />
+    <PackageVersion Include="MailKit" Version="4.17.0" />
     <PackageVersion Include="FluentValidation" Version="11.11.0" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="11.11.0" />
     <PackageVersion Include="Serilog.AspNetCore" Version="9.0.0" />

@@ -64,7 +64,7 @@ public static class DependencyInjection
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
 
         services.AddSingleton<IRegistrationGate, RegistrationGate>();
-        services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        AddEmail(services);
         services.AddSingleton<IPasswordResetNotifier, PasswordResetNotifier>();
         services.AddScoped<IAuditRecorder, AuditRecorder>();
         services.AddScoped<DatabaseInitializer>();
@@ -143,6 +143,28 @@ public static class DependencyInjection
         services.AddScoped<IApiKeyRepository, ApiKeyRepository>();
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
+    }
+
+    /// <summary>
+    /// E-posta göndericisini kaydeder.
+    /// <para>
+    /// Yol <c>Email:ApiKey</c> ile seçilir: doluysa HTTPS API, boşsa SMTP. Seçim çözüm
+    /// anında bir kez yapılır; ayarlar ortam değişkeninden geliyor ve değişmeleri zaten
+    /// yeniden başlatma gerektiriyor.
+    /// </para>
+    /// </summary>
+    private static void AddEmail(IServiceCollection services)
+    {
+        services.AddHttpClient(BrevoEmailSender.HttpClientName, client =>
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("AiTaskNotifier/1.0"));
+
+        services.AddSingleton<SmtpEmailSender>();
+        services.AddSingleton<BrevoEmailSender>();
+
+        services.AddSingleton<IEmailSender>(provider =>
+            provider.GetRequiredService<IOptions<EmailOptions>>().Value.UsesApi
+                ? provider.GetRequiredService<BrevoEmailSender>()
+                : provider.GetRequiredService<SmtpEmailSender>());
     }
 
     /// <summary>

@@ -80,32 +80,61 @@ Bu ikisi rahatsız ederse Render'ın Starter katmanı (aylık 7 USD) uyumayı ka
 Bu adımı atlarsanız her şey çalışır; yalnızca "Parolamı unuttum" bağlantısı panelde
 görünmez ve parolaları **Kullanıcılar** ekranından yönetici sıfırlar.
 
-Açmak için bir SMTP sağlayıcısı gerekir. Kod sağlayıcıdan bağımsızdır; Resend, Brevo,
-Mailgun, Gmail ya da kendi sunucunuz — hepsi çalışır. Render'da şu değişkenleri tanımlayın:
+> **SMTP kullanmayın.** Render'ın ücretsiz katmanı giden 25/465/587 portlarını
+> [kapatıyor](https://render.com/changelog/free-web-services-will-no-longer-allow-outbound-traffic-to-smtp-ports).
+> Kapalı portta bağlantı reddedilmez, yanıtsız kalır; panel zaman aşımı dolana kadar
+> "Gönderiliyor" durumunda asılı kalır. Gönderim bu yüzden HTTPS API üzerinden yapılıyor.
+
+**1. Brevo hesabı açın** (<https://www.brevo.com>, ücretsiz katman günde 300 e-posta).
+
+**2. Gönderen adresini doğrulayın.** Hesap menüsü → **Senders, Domains & Dedicated IPs** →
+**Senders** → **Add a sender**. Brevo o adrese doğrulama bağlantısı gönderir; tıklayın.
+Alan adınız varsa **Domains** sekmesinden onu doğrulamak teslim edilebilirliği artırır.
+
+**3. API anahtarı üretin.** Hesap menüsü → **SMTP & API** → **API Keys** sekmesi →
+**Generate a new API key**. Anahtar `xkeysib-` ile başlar.
+
+> SMTP sekmesindeki `xsmtpsib-` anahtarı **başka bir şeydir** ve burada çalışmaz.
+
+**4. Render'da üç değişken tanımlayın:**
 
 | Değişken | Örnek |
 |---|---|
-| `Email__Host` | `smtp.resend.com` |
-| `Email__Port` | `587` |
-| `Email__UserName` | `resend` |
-| `Email__Password` | sağlayıcının verdiği API anahtarı |
-| `Email__FromAddress` | `bildirim@alanadiniz.com` |
+| `Email__ApiKey` | `xkeysib-...` |
+| `Email__FromAddress` | doğruladığınız gönderen adresi |
 | `Email__AppBaseUrl` | `https://<ad>.onrender.com` |
 
-Üçü zorunlu: `Host`, `FromAddress`, `AppBaseUrl`. Biri eksikse sıfırlama akışı kapalı sayılır.
+Üçü de zorunlu; biri eksikse sıfırlama akışı kapalı sayılır.
+
+<details>
+<summary>Kendi sunucunuzda SMTP kullanmak isterseniz</summary>
+
+Giden portların açık olduğu bir ortamda `Email__ApiKey` yerine SMTP alanlarını doldurun;
+kod `ApiKey` boşsa otomatik olarak SMTP yoluna geçer.
+
+| Değişken | Örnek |
+|---|---|
+| `Email__Host` | `smtp-relay.brevo.com` |
+| `Email__Port` | `587` |
+| `Email__UserName` | `xxxxxx@smtp-brevo.com` |
+| `Email__Password` | `xsmtpsib-...` |
+
+Brevo SMTP'de ayrıca **Authorized IPs** listesine gönderim yapacak IP'leri eklemeniz
+gerekir; API yolunda böyle bir kısıt yoktur.
+
+</details>
 
 > **`AppBaseUrl` neden yapılandırmadan okunuyor?** Bağlantı isteğin `Host` başlığından
 > üretilseydi, saldırgan sahte bir başlıkla sıfırlama tetikleyip e-postadaki bağlantının
 > kendi alan adını göstermesini sağlayabilirdi; gerçek kullanıcı tıkladığında belirtecini
 > saldırgana vermiş olurdu.
 
-**Gönderen adresi doğrulanmış olmalı.** Sağlayıcılar rastgele bir alan adından e-posta
-göndermenize izin vermez; DNS'te SPF/DKIM kaydı isterler. Kendi alan adınız yoksa
-sağlayıcının test alan adını kullanın (Resend'de `onboarding@resend.dev`), ama üretimde
-bu adres genelde yalnızca kendi hesabınıza gönderim yapabilir.
+Doğrulama: `GET /api/auth/status` yanıtında `"passwordResetEnabled": true` görünmeli ve
+giriş ekranında **Parolamı unuttum** bağlantısı çıkmalı. Çıkmıyorsa üç zorunlu alandan
+biri boştur.
 
-Doğrulama: giriş ekranında **Parolamı unuttum** bağlantısı görünüyorsa yapılandırma
-okunmuş demektir. Bağlantı çıkmıyorsa üç zorunlu alandan biri boştur.
+Gönderim başarısız olursa hata Render günlüğüne Brevo'nun yanıtıyla birlikte yazılır —
+en sık sebepler doğrulanmamış gönderen adresi, yanlış anahtar türü ve dolan kota.
 
 ---
 
