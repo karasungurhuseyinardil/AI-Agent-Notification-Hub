@@ -9,6 +9,7 @@ import { TaskList } from './pages/TaskList';
 import { TaskDetail } from './pages/TaskDetail';
 import { NotificationChannels } from './pages/NotificationChannels';
 import { ApiKeys } from './pages/ApiKeys';
+import { Users } from './pages/Users';
 import { SettingsPage } from './pages/Settings';
 
 const queryClient = new QueryClient({
@@ -48,6 +49,7 @@ function AuthenticatedApp() {
           <Route path="tasks/:id" element={<TaskDetail />} />
           <Route path="notifications" element={<NotificationChannels />} />
           <Route path="api-keys" element={<ApiKeys />} />
+          <Route path="users" element={<Users />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<Dashboard />} />
         </Route>

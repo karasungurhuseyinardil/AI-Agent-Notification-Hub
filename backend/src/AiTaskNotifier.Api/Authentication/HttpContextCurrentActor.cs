@@ -15,18 +15,20 @@ public sealed class HttpContextCurrentActor : ICurrentActor
     public HttpContextCurrentActor(IHttpContextAccessor accessor) => _accessor = accessor;
 
     /// <inheritdoc />
-    public Guid? ApiKeyId
-    {
-        get
-        {
-            var value = _accessor.HttpContext?.User.FindFirstValue(ApiKeyAuthenticationDefaults.ApiKeyIdClaimType);
-            return Guid.TryParse(value, out var id) ? id : null;
-        }
-    }
+    public Guid? UserId => ReadGuidClaim(ApiKeyAuthenticationDefaults.UserIdClaimType);
+
+    /// <inheritdoc />
+    public Guid? ApiKeyId => ReadGuidClaim(ApiKeyAuthenticationDefaults.ApiKeyIdClaimType);
 
     /// <inheritdoc />
     public string? ApiKeyName => _accessor.HttpContext?.User.FindFirstValue(ClaimTypes.Name);
 
     /// <inheritdoc />
     public string? IpAddress => _accessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
+
+    private Guid? ReadGuidClaim(string claimType)
+    {
+        var value = _accessor.HttpContext?.User.FindFirstValue(claimType);
+        return Guid.TryParse(value, out var id) ? id : null;
+    }
 }

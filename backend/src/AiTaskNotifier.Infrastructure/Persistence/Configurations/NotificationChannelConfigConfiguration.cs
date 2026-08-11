@@ -25,5 +25,11 @@ public sealed class NotificationChannelConfigConfiguration : IEntityTypeConfigur
         builder.Property(config => config.MinimumPriority).HasConversion<int>();
 
         builder.HasIndex(config => new { config.Channel, config.IsEnabled });
+        builder.HasIndex(config => config.OwnerUserId);
+
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(config => config.OwnerUserId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

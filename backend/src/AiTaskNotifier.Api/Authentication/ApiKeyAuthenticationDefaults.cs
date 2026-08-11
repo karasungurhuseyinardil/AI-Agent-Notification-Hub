@@ -16,4 +16,15 @@ public static class ApiKeyAuthenticationDefaults
 
     /// <summary>Anahtar kimliğini taşıyan talep türü.</summary>
     public const string ApiKeyIdClaimType = "atn:apikeyid";
+
+    /// <summary>
+    /// İsteğin ait olduğu kullanıcıyı taşıyan talep türü. İki şema da bunu yazar:
+    /// oturumda giriş yapan kişi, API anahtarında anahtarın sahibi.
+    /// <c>NameIdentifier</c> kullanılamaz — anahtar şemasında o talep anahtarın kendi
+    /// kimliğidir ve sahibiyle karıştırılırsa yalıtım filtresi hiçbir kaydı eşleştiremez.
+    /// </summary>
+    public const string UserIdClaimType = "atn:userid";
+
+    /// <summary>Kullanıcının rolünü taşıyan talep türü.</summary>
+    public const string RoleClaimType = "atn:role";
 }

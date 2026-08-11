@@ -69,9 +69,13 @@ public sealed class DatabaseInitializer
             await _context.Database.MigrateAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        await SeedApiKeyAsync(cancellationToken).ConfigureAwait(false);
-        await SeedUserAsync(cancellationToken).ConfigureAwait(false);
-        await SeedNtfyChannelAsync(cancellationToken).ConfigureAwait(false);
+        // Kullanıcı önce oluşturulur: ilk API anahtarı ve varsayılan bildirim kanalı ona
+        // bağlanacak. Ters sırada oluşsalardı sahipsiz kalır, panelde oturum açan kimse
+        // onları göremezdi.
+        var ownerUserId = await SeedUserAsync(cancellationToken).ConfigureAwait(false);
+
+        await SeedApiKeyAsync(ownerUserId, cancellationToken).ConfigureAwait(false);
+        await SeedNtfyChannelAsync(ownerUserId, cancellationToken).ConfigureAwait(false);
 
         await _context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
@@ -172,7 +176,7 @@ public sealed class DatabaseInitializer
         }
     }
 
-    private async Task SeedApiKeyAsync(CancellationToken cancellationToken)
+    private async Task SeedApiKeyAsync(Guid? ownerUserId, CancellationToken cancellationToken)
     {
         if (await _context.ApiKeys.AnyAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -185,6 +189,7 @@ public sealed class DatabaseInitializer
 
         _context.ApiKeys.Add(new ApiKey
         {
+            OwnerUserId = ownerUserId,
             Name = settings.BootstrapApiKeyName,
             KeyHash = _hasher.Hash(rawKey),
             Last4 = rawKey.Length >= 4 ? rawKey[^4..] : rawKey,
@@ -213,31 +218,52 @@ public sealed class DatabaseInitializer
     /// erişilebilir olduğu için giriş ekranı zorunlu değil. Sunucuya açılan kurulumda
     /// <c>Security__BootstrapUserEmail</c> verilir ve giriş ekranı devreye girer.
     /// </summary>
-    private async Task SeedUserAsync(CancellationToken cancellationToken)
+    /// <returns>
+    /// Yeni kayıtların bağlanacağı kullanıcı; kullanıcısız kurulumda <see langword="null"/>.
+    /// </returns>
+    private async Task<Guid?> SeedUserAsync(CancellationToken cancellationToken)
     {
         var settings = _security.Value;
 
         if (string.IsNullOrWhiteSpace(settings.BootstrapUserEmail))
         {
-            return;
+            return null;
+        }
+
+        var email = User.Normalize(settings.BootstrapUserEmail);
+
+        // Kullanıcı zaten varsa yeniden oluşturulmaz ama kimliği yine de döner: aynı
+        // açılışta üretilecek bir anahtar ya da kanal ona bağlansın.
+        var existing = await _context.Users
+            .FirstOrDefaultAsync(user => user.Email == email, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (existing is not null)
+        {
+            return existing.Id;
         }
 
         if (await _context.Users.AnyAsync(cancellationToken).ConfigureAwait(false))
         {
-            return;
+            return null;
         }
 
         var generated = string.IsNullOrWhiteSpace(settings.BootstrapUserPassword);
         var password = generated ? GeneratePassword() : settings.BootstrapUserPassword!;
 
-        _context.Users.Add(new User
+        var user = new User
         {
-            Email = User.Normalize(settings.BootstrapUserEmail),
+            Email = email,
             PasswordHash = _passwords.Hash(password),
             DisplayName = settings.BootstrapUserDisplayName,
-        });
 
-        _generatedUserEmail = User.Normalize(settings.BootstrapUserEmail);
+            // İlk kullanıcı yöneticidir; başka kullanıcıyı açabilecek tek hesap odur.
+            Role = UserRole.Admin,
+        };
+
+        _context.Users.Add(user);
+
+        _generatedUserEmail = email;
 
         if (generated)
         {
@@ -252,6 +278,8 @@ public sealed class DatabaseInitializer
         {
             _logger.LogInformation("Panel kullanıcısı yapılandırmadan oluşturuldu: {Email}", _generatedUserEmail);
         }
+
+        return user.Id;
     }
 
     /// <summary>Okunabilir ama tahmin edilemez bir başlangıç parolası üretir.</summary>
@@ -265,7 +293,7 @@ public sealed class DatabaseInitializer
             .TrimEnd('=');
     }
 
-    private async Task SeedNtfyChannelAsync(CancellationToken cancellationToken)
+    private async Task SeedNtfyChannelAsync(Guid? ownerUserId, CancellationToken cancellationToken)
     {
         var settings = _ntfy.Value;
 
@@ -295,6 +323,7 @@ public sealed class DatabaseInitializer
 
         _context.NotificationChannels.Add(new NotificationChannelConfig
         {
+            OwnerUserId = ownerUserId,
             Channel = NotificationChannel.Ntfy,
             Name = "Telefon (ntfy)",
             IsEnabled = true,

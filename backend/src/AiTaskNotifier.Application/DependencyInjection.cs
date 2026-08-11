@@ -6,6 +6,7 @@ using AiTaskNotifier.Application.Features.Auth;
 using AiTaskNotifier.Application.Features.Dashboard;
 using AiTaskNotifier.Application.Features.Notifications;
 using AiTaskNotifier.Application.Features.TaskRuns;
+using AiTaskNotifier.Application.Features.Users;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -31,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IApiKeyService, ApiKeyService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IUserService, UserService>();
         services.AddScoped<INotificationQueue, NotificationQueue>();
 
         services.AddSingleton<ITaskNotificationComposer, TaskNotificationComposer>();

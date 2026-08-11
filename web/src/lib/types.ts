@@ -20,6 +20,7 @@ import type {
   TaskRunSummaryResponsePagedResult,
   TaskStatusHistoryResponse,
   TestProviderResponse,
+  UserResponse,
 } from './api-schema';
 
 // Dikkat: `ApiKeyScope` bir [Flags] enum'u. Birden çok yetki tek metinde virgülle
@@ -28,6 +29,7 @@ import type {
 export type {
   ApiKeyScope,
   CreateTaskRunRequest,
+  UserRole,
   NotificationDeliveryStatus,
   NotificationHealth,
   NotificationPriority,
@@ -53,6 +55,7 @@ export type NotificationChannelConfig = NotificationChannelResponse;
 export type NotificationChannelType = NotificationChannel;
 export type NotificationRecord = NotificationResponse;
 export type TestNotificationResponse = TestProviderResponse;
+export type PanelUser = UserResponse;
 
 // Sayfalama zarfı backend'de her öğe tipi için ayrı bir şema olarak açılıyor
 // (`TaskRunSummaryResponsePagedResult`, `NotificationResponsePagedResult`, ...).

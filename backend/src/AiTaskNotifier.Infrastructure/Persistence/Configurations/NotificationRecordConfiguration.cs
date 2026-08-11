@@ -30,6 +30,12 @@ public sealed class NotificationRecordConfiguration : IEntityTypeConfiguration<N
 
         // Dispatcher her turda tam bu şekilde sorguluyor.
         builder.HasIndex(record => new { record.Status, record.NextAttemptAt });
+        builder.HasIndex(record => record.OwnerUserId);
+
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(record => record.OwnerUserId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(record => record.ChannelConfig)
             .WithMany()

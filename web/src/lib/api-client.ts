@@ -11,7 +11,9 @@ import type {
   NotificationChannelConfig,
   NotificationRecord,
   TestNotificationResponse,
-  CreateTaskRunRequest
+  CreateTaskRunRequest,
+  PanelUser,
+  UserRole
 } from './types';
 
 const STORAGE_KEY = 'atn_api_key';
@@ -188,6 +190,27 @@ export const api = {
     request<void>('/api/auth/change-password', {
       method: 'POST',
       body: JSON.stringify({ currentPassword, newPassword }),
+    }),
+
+  // Users — yalnızca yönetici rolü erişir, istekler oturum çereziyle gider.
+  getUsers: () => request<PanelUser[]>('/api/users'),
+
+  createUser: (data: { email: string; password: string; displayName?: string; role?: UserRole }) =>
+    request<PanelUser>('/api/users', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  updateUser: (id: string, data: { displayName?: string; role?: UserRole; isActive?: boolean }) =>
+    request<PanelUser>(`/api/users/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  resetUserPassword: (id: string, newPassword: string) =>
+    request<void>(`/api/users/${id}/password`, {
+      method: 'POST',
+      body: JSON.stringify({ newPassword }),
     }),
 
   // Dashboard

@@ -1,4 +1,5 @@
 using AiTaskNotifier.Domain.Common;
+using AiTaskNotifier.Domain.Enums;
 
 namespace AiTaskNotifier.Domain.Entities;
 
@@ -20,6 +21,12 @@ public sealed class User : BaseEntity, IAuditableEntity
 
     /// <summary>Panelde gösterilen ad.</summary>
     public required string DisplayName { get; set; }
+
+    /// <summary>
+    /// Rolü. Yalnızca kullanıcı yönetimine erişimi belirler; görev ve anahtar verisi
+    /// her rolde sahibine kilitlidir.
+    /// </summary>
+    public UserRole Role { get; set; } = UserRole.Member;
 
     /// <summary>Hesap giriş yapabilir durumda mı.</summary>
     public bool IsActive { get; set; } = true;

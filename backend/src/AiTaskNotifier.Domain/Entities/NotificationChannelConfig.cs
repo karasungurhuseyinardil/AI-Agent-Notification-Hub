@@ -7,8 +7,15 @@ namespace AiTaskNotifier.Domain.Entities;
 /// Bir bildirim kanalının yapılandırması. Kanala özgü ayarlar <see cref="SettingsJson"/>
 /// içinde tutulur; böylece yeni kanal eklemek şema değişikliği gerektirmez.
 /// </summary>
-public sealed class NotificationChannelConfig : BaseEntity, IAuditableEntity
+public sealed class NotificationChannelConfig : BaseEntity, IAuditableEntity, IOwnedEntity
 {
+    /// <summary>
+    /// Kanalın sahibi. Bildirim metni görev başlığını taşıdığı için kanal sahipliği
+    /// veri sahipliği kadar kritiktir: sahipsiz bırakılırsa bir kullanıcının görev
+    /// başlıkları başka kullanıcının telefonuna düşer.
+    /// </summary>
+    public Guid? OwnerUserId { get; set; }
+
     /// <summary>Yapılandırmanın hedeflediği kanal.</summary>
     public NotificationChannel Channel { get; set; }
 

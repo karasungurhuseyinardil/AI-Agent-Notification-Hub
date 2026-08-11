@@ -105,7 +105,7 @@ public sealed class AuthService : IAuthService
 
         _logger.LogInformation("Giriş yapıldı: {Email} ({UserId}).", user.Email, user.Id);
 
-        return new CurrentUserResponse(user.Id, user.Email, user.DisplayName, previousLogin);
+        return new CurrentUserResponse(user.Id, user.Email, user.DisplayName, user.Role, previousLogin);
     }
 
     /// <inheritdoc />
@@ -119,7 +119,7 @@ public sealed class AuthService : IAuthService
 
         return user is null || !user.CanSignInAt(_clock.UtcNow)
             ? null
-            : new CurrentUserResponse(user.Id, user.Email, user.DisplayName, user.LastLoginAt);
+            : new CurrentUserResponse(user.Id, user.Email, user.DisplayName, user.Role, user.LastLoginAt);
     }
 
     /// <inheritdoc />

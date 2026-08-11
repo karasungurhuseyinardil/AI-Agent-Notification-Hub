@@ -49,7 +49,11 @@ aynı use-case SignalR hub'ından, bir gRPC endpoint'inden veya bir CLI'dan da �
 | `NotificationRecord` | Outbox + gönderim kaydı. Retry sayacı, hata mesajı, durum. |
 | `NotificationChannelConfig` | Provider yapılandırması (ntfy topic, server URL, auth). |
 | `ApiKey` | Hash'lenmiş API anahtarı, scope, son kullanım, revoke. |
+| `User` | Panel hesabı: e-posta, PBKDF2 türetmesi, rol, kilit sayacı. |
 | `AuditLog` | Kim, ne zaman, neyi değiştirdi. |
+
+`TaskRun`, `ApiKey`, `NotificationChannelConfig` ve `NotificationRecord` ayrıca
+`IOwnedEntity` uygular — sahiplik yalıtımının dayandığı alan budur (bkz. §5).
 
 ### TaskStatus state machine
 
@@ -143,6 +147,39 @@ provider'ları `Channel`'a göre indeksler. Telegram/Discord/Slack Sprint 4'te t
 
 Bootstrap sorunu: ilk API key nasıl gelir? `appsettings`'teki `Security:BootstrapApiKey` ilk
 migration'da seed edilir; boşsa uygulama üretir ve **bir kez** console'a Serilog ile basar.
+
+### Veri yalıtımı (sahiplik)
+
+Kayıtlar `IOwnedEntity.OwnerUserId` taşır ve **filtre depo sorgularına değil modele**
+bağlıdır: `AppDbContext.OnModelCreating` her sahipli varlığa global sorgu filtresi kurar.
+Depoya yeni bir sorgu eklerken yalıtımı hatırlamak gerekmez — unutmak mümkün değildir.
+
+```
+İstek → şema (anahtar | çerez) → atn:userid talebi
+      → ICurrentActor.UserId → AppDbContext.CurrentUserId
+      → her sorguya: OwnerUserId = @currentUser
+```
+
+Sahip, yeni kayıtlara `SaveChanges` içinde merkezî olarak damgalanır (`StampOwner`),
+tıpkı zaman damgaları gibi.
+
+Filtreyi bilinçli olarak atlayan üç yer var, üçü de `IgnoreQueryFilters` ile açık:
+
+| Yer | Neden |
+|---|---|
+| `ApiKeyRepository.GetByHashAsync` | Sorgunun kendisi kimlik doğrulaması; kullanıcı henüz belli değil. |
+| `GetEnabledForOwnerAsync` | Sahibi çağıran değil, görevin kendisi verir — arka plan servisleri için. |
+| Arka plan servisleri | HTTP bağlamı yok, `UserId` null; filtre zaten devre dışı. |
+
+`TaskLog` ve `TaskStatusHistory` filtre almaz: onlara yalnızca görev kimliğiyle erişilir
+ve görev sorgusu zaten filtrelidir, yani başkasının görev kimliği hiç ele geçmez.
+
+**Kullanıcısız kip:** `UserId` null ise filtre uygulanmaz. Yerel ve taşınabilir kurulum
+budur; panel zaten yalnızca localhost'tan erişilir.
+
+**Rol** (`Admin` / `Member`) yalnızca `/api/users` erişimini belirler; veri her rolde
+sahibine kilitlidir. Rol her istekte veritabanından okunur (`AdminOnlyFilter`) — çerez
+14 gün yaşıyor, rolü elinden alınan kullanıcı oturumu düşene kadar yönetici kalmasın.
 
 ## 6. Veri Erişimi
 

@@ -7,8 +7,14 @@ namespace AiTaskNotifier.Domain.Entities;
 /// API anahtarı. Ham değer hiçbir zaman saklanmaz; yalnızca hash'i ve gösterim için
 /// son dört karakteri tutulur.
 /// </summary>
-public sealed class ApiKey : BaseEntity, IAuditableEntity
+public sealed class ApiKey : BaseEntity, IAuditableEntity, IOwnedEntity
 {
+    /// <summary>
+    /// Anahtarın sahibi. Anahtarla açılan görevler bu kullanıcıya yazılır — agent'ın
+    /// hangi hesaba ait olduğu başka hiçbir yerden anlaşılamaz.
+    /// </summary>
+    public Guid? OwnerUserId { get; set; }
+
     /// <summary>Anahtarın insan tarafından okunabilir adı.</summary>
     public required string Name { get; set; }
 

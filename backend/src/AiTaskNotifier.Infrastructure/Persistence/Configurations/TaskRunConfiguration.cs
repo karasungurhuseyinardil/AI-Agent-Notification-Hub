@@ -39,8 +39,28 @@ public sealed class TaskRunConfiguration : IEntityTypeConfiguration<TaskRun>
         builder.HasIndex(task => task.Status);
         builder.HasIndex(task => task.StartedAt);
         builder.HasIndex(task => task.Project);
+
+        // Her sorgu sahiplik filtresinden geçiyor; sütun indekssiz kalırsa filtre tam
+        // tablo taramasına dönerdi.
+        builder.HasIndex(task => task.OwnerUserId);
+
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(task => task.OwnerUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Benzersizlik sahip başına: iki kullanıcının agent'ı aynı dış kimliği üretirse
+        // (aynı depoda aynı oturum kimliği) biri diğerinin görevine bağlanmamalı.
+        //
+        // Sütun sırası bilinçli olarak ExternalId ile başlıyor. Ters sırada EF bunu
+        // yukarıdaki tek sütunluk OwnerUserId indeksini "kapsıyor" sayıp o indeksi hiç
+        // üretmez — oysa bu indeks kısmi (ExternalId dolu satırlar), yani sahiplik
+        // filtresinin sorgularına hizmet edemez ve filtre tam tablo taramasına düşerdi.
+        //
         // Çift tırnak hem SQLite hem PostgreSQL'de geçerli tanımlayıcı sözdizimidir.
-        builder.HasIndex(task => task.ExternalId).IsUnique().HasFilter("\"ExternalId\" IS NOT NULL");
+        builder.HasIndex(task => new { task.ExternalId, task.OwnerUserId })
+            .IsUnique()
+            .HasFilter("\"ExternalId\" IS NOT NULL");
 
         builder.HasMany(task => task.Logs)
             .WithOne(log => log.TaskRun!)

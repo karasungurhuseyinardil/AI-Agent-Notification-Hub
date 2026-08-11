@@ -80,6 +80,8 @@ public static class AuthEndpoints
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Name, user.DisplayName),
             new(ClaimTypes.Email, user.Email),
+            new(ApiKeyAuthenticationDefaults.UserIdClaimType, user.Id.ToString()),
+            new(ApiKeyAuthenticationDefaults.RoleClaimType, user.Role.ToString()),
         };
 
         // Panel kullanıcısı tüm yetkilere sahiptir; yetki politikaları API anahtarı

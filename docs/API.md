@@ -15,6 +15,11 @@ Sunucu hangisinin kullanılacağına isteğe bakarak karar verir: `X-Api-Key` va
 Enum'lar metin olarak gönderilip alınır. Durum adları **harf büyüklüğü ve ayırıcı toleranslıdır**:
 `tests_running`, `TestsRunning`, `TESTS RUNNING` aynı değere çözülür.
 
+**Veri yalıtımı:** her kayıt bir kullanıcıya aittir ve yanıtlar yalnızca isteğin sahibine
+ait satırları içerir. Anahtarla gelen isteklerde sahip, anahtarın sahibidir. Başkasının
+kaydına kimliğiyle erişmeye çalışmak `404` döner — `403` dönmek, kaydın var olduğunu
+söylerdi. Kullanıcı tanımlanmamış kurulumda (yerel, taşınabilir) yalıtım uygulanmaz.
+
 ---
 
 ## Yetkiler
@@ -65,7 +70,8 @@ Yalnızca oturum çerezi kabul edilir; API anahtarı `401` alır.
 ```jsonc
 {
   "id": "…", "email": "siz@ornek.com",
-  "displayName": "Yönetici", "lastLoginAt": "2026-08-09T17:00:00+00:00"
+  "displayName": "Yönetici", "role": "Admin",
+  "lastLoginAt": "2026-08-09T17:00:00+00:00"
 }
 ```
 
@@ -292,6 +298,38 @@ Kayıtlı sağlayıcıların kanal listesi: `["Ntfy"]`
 | `DELETE /api/api-keys/{id}` | İptal et |
 
 `{ "name": "claude-code", "scopes": "Agent", "expiresAt": null }`
+
+Anahtar, onu üreten kullanıcıya bağlanır. Bu anahtarla açılan görevler o kullanıcının
+panelinde çıkar; hesap pasife alınırsa anahtar da doğrulamayı geçemez.
+
+---
+
+## Kullanıcılar — yalnızca oturum + `Admin` rolü
+
+API anahtarı bu uç noktaları **açamaz** (`401`): sızan bir anahtarla hesap açılamamalı.
+Rol her istekte veritabanından okunur, çerezdeki eski talebe güvenilmez.
+
+| Uç nokta | İş |
+|---|---|
+| `GET /api/users` | Listele |
+| `POST /api/users` | Hesap aç |
+| `PATCH /api/users/{id}` | Ad, rol veya etkinlik değiştir |
+| `POST /api/users/{id}/password` | Parolayı sıfırla ve kilidi kaldır |
+
+```jsonc
+// POST /api/users
+{ "email": "kisi@ornek.com", "password": "en az 12 karakter",
+  "displayName": null, "role": "Member" }   // role verilmezse Member
+```
+
+```jsonc
+// PATCH — verilmeyen alanlar değişmez
+{ "displayName": "Yeni Ad", "role": "Admin", "isActive": false }
+```
+
+Hesap **silme yoktur**; erişim kesme yolu `isActive: false`. Yönetici kendi hesabını
+pasife alamaz ve kendi rolünü kaldıramaz (`400`) — tek yöneticili kurulum kilitlenmesin.
+Aynı e-posta ile ikinci hesap `400` döner (karşılaştırma harf duyarsızdır).
 
 ---
 

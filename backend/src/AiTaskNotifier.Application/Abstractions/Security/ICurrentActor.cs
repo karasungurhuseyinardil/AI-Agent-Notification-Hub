@@ -6,6 +6,13 @@ namespace AiTaskNotifier.Application.Abstractions.Security;
 /// </summary>
 public interface ICurrentActor
 {
+    /// <summary>
+    /// İsteğin ait olduğu kullanıcı. Panel oturumunda giriş yapan kişi, API anahtarıyla
+    /// gelen isteklerde anahtarın sahibi. Kullanıcı tanımlanmamış kurulumda ve arka plan
+    /// servislerinde <see langword="null"/> olur; veri yalıtımı bu değere dayanır.
+    /// </summary>
+    Guid? UserId { get; }
+
     /// <summary>İsteği yapan API anahtarının kimliği.</summary>
     Guid? ApiKeyId { get; }
 

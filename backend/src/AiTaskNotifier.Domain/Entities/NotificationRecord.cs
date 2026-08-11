@@ -7,8 +7,14 @@ namespace AiTaskNotifier.Domain.Entities;
 /// Outbox kaydı. İstek yolunda oluşturulur, arka plan dispatcher'ı tarafından gönderilir.
 /// Uygulama yeniden başlasa da kayıt kaybolmaz.
 /// </summary>
-public sealed class NotificationRecord : BaseEntity, IAuditableEntity
+public sealed class NotificationRecord : BaseEntity, IAuditableEntity, IOwnedEntity
 {
+    /// <summary>
+    /// Kaydın sahibi. Bildirim geçmişi ekranı görev başlığını gösterdiği için sahiplik
+    /// burada da gerekli; kaydı üreten görevin ya da kanalın sahibiyle aynıdır.
+    /// </summary>
+    public Guid? OwnerUserId { get; set; }
+
     /// <summary>Bildirimi tetikleyen görev (varsa).</summary>
     public Guid? TaskRunId { get; set; }
 

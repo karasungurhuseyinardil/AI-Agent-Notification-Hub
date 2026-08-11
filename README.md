@@ -4,9 +4,9 @@ Claude Code (ve diğer AI agent'lar) uzun süren görevler çalıştırırken bi
 beklemeyi bırakın. Görev bittiğinde, hata aldığında veya belirli bir aşamaya geldiğinde
 telefonunuza bildirim düşer.
 
-**Sprint 1–5 tamamlandı** — backend çekirdeği, ntfy bildirimi, `atn` CLI'ı, Claude Code
-hook entegrasyonu, React yönetim paneli, taşınabilir tek dosya sürüm ve kullanıcı girişli
-bulut dağıtımı çalışıyor.
+**Sprint 1–5 ve 8 tamamlandı** — backend çekirdeği, ntfy bildirimi, `atn` CLI'ı, Claude Code
+hook entegrasyonu, React yönetim paneli, taşınabilir tek dosya sürüm, kullanıcı girişli
+bulut dağıtımı ve çok kullanıcılı veri yalıtımı çalışıyor.
 
 Yol haritası: [docs/ROADMAP.md](docs/ROADMAP.md) · Mimari: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
 API: [docs/API.md](docs/API.md) · Canlıya alma: [docs/DEPLOY.md](docs/DEPLOY.md) ·
@@ -335,9 +335,10 @@ Ortam değişkeni olarak da verilebilir: `Notifications__Ntfy__Topic=...`
 
 - **Panel oturumu** — e-posta + parola ile giriş, httpOnly `SameSite=Strict` çerez.
   Parolalar PBKDF2-HMAC-SHA256 ile 600.000 turda türetilir; 10 hatalı denemede hesap
-  15 dakika kilitlenir. Kayıt (register) uç noktası yoktur; kullanıcı yalnızca
-  `Security:BootstrapUserEmail` ile oluşturulur.
+  15 dakika kilitlenir. Açık kayıt (register) uç noktası yoktur; ilk kullanıcı
+  `Security:BootstrapUserEmail` ile, sonrakiler panelden yönetici tarafından açılır.
 - **API anahtarı** — `X-Api-Key` başlığı. Hook'lar ve `atn` CLI'ı bunu kullanır.
+  Her anahtar bir kullanıcıya aittir; anahtarla açılan görev o kullanıcının panelinde çıkar.
 
 `Security:BootstrapUserEmail` boşsa hiç kullanıcı oluşturulmaz ve panel eski davranışına
 döner: tarayıcıda saklanan API anahtarıyla çalışır. Yerel ve taşınabilir kurulum bu kipte
@@ -346,6 +347,30 @@ gereksiz sürtünme olurdu.
 
 Oturum çerezini imzalayan Data Protection anahtarları veritabanında saklanır; kapsayıcı
 yeniden başladığında oturumlar düşmez.
+
+## Çok kullanıcı
+
+Aynı kurulumu birden fazla kişi kullanabilir. **Görevler, API anahtarları ve bildirim
+kanalları yalnızca sahibine görünür** — yönetici dâhil kimse başkasının verisini göremez.
+Yalıtım depo sorgularına tek tek yazılmamış, EF Core global sorgu filtresiyle veri
+modeline bağlanmıştır; yeni bir sorgu eklerken unutulması mümkün değildir.
+
+| Rol | Yapabildiği |
+|---|---|
+| **Üye** (`Member`) | Kendi görevleri, anahtarları, kanalları |
+| **Yönetici** (`Admin`) | Aynısı + hesap açma/kapatma, rol değiştirme, parola sıfırlama |
+
+- İlk kullanıcı yöneticidir. Yeni hesaplar panelde **Kullanıcılar** ekranından açılır.
+- Yönetici kendi hesabını pasife alamaz ve kendi rolünü kaldıramaz; tek yöneticili bir
+  kurulum yanlış bir tıklamayla kilitlenemesin.
+- Hesap silme yoktur: kullanıcı silinseydi görevleri ya birlikte giderdi ya da sahipsiz
+  kalıp hiçbir hesaba görünmezdi. Erişimi kesmek için hesap pasife alınır — bu, o hesabın
+  **API anahtarlarını da** geçersiz kılar, agent'lar da durur.
+- Yeni açılan hesabın bildirim kanalı yoktur; kendi ntfy konusunu panelden tanımlar.
+
+Yükseltme: mevcut kayıtlar migration sırasında var olan ilk kullanıcıya bağlanır ve o
+kullanıcı yönetici yapılır. Kullanıcısız kurulumda (yerel, taşınabilir) hiçbir şey
+değişmez; sahiplik alanı boş kalır ve filtre uygulanmaz.
 
 ## Güvenlik Notları
 

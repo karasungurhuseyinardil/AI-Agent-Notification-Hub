@@ -172,6 +172,18 @@ export interface CreateTaskRunRequest {
   notify: boolean;
 }
 
+/** Yeni kullanıcı isteği. Yalnızca AiTaskNotifier.Domain.Enums.UserRole.Admin çağırabilir. */
+export interface CreateUserRequest {
+  /** Giriş kimliği. */
+  email: string;
+  /** Başlangıç parolası. */
+  password: string;
+  /** Panelde gösterilen ad; boşsa e-postanın kullanıcı adı kısmı kullanılır. */
+  displayName?: string | null;
+  /** Rolü; verilmezse AiTaskNotifier.Domain.Enums.UserRole.Member. */
+  role?: UserRole | null;
+}
+
 /** Oturum açmış kullanıcı. */
 export interface CurrentUserResponse {
   /** Kullanıcı kimliği. */
@@ -180,6 +192,8 @@ export interface CurrentUserResponse {
   email: string;
   /** Panelde gösterilen ad. */
   displayName: string;
+  /** Panel kullanıcısının rolü. Rol yalnızca kullanıcı yönetimine erişimi belirler; görev, anahtar ve bildirim verisi her iki rolde de yalnızca kendi sahibine görünür. */
+  role: UserRole;
   /** Bir önceki giriş anı (UTC). */
   lastLoginAt?: string | null;
 }
@@ -350,6 +364,12 @@ export interface NotificationResponsePagedResult {
   hasNextPage: boolean;
   /** Önceki sayfa var mı. */
   hasPreviousPage: boolean;
+}
+
+/** Yöneticinin başka bir kullanıcının parolasını sıfırlaması. */
+export interface ResetUserPasswordRequest {
+  /** Yeni parola. */
+  newPassword: string;
 }
 
 /** Kanal yapılandırması oluşturma/güncelleme isteği. */
@@ -673,3 +693,38 @@ export interface UpdateTaskStatusRequest {
   /** Bildirim davranışı: true zorla gönder, false hiç gönderme, null varsayılan kural (yalnızca terminal durumlarda gönder). */
   notify?: boolean | null;
 }
+
+/** Kullanıcı güncelleme isteği. Verilmeyen alanlar değişmez. */
+export interface UpdateUserRequest {
+  /** Yeni görünen ad. */
+  displayName?: string | null;
+  /** Yeni rol. */
+  role?: UserRole | null;
+  /** Hesap etkin mi. */
+  isActive?: boolean | null;
+}
+
+/** Yönetim ekranında listelenen kullanıcı. */
+export interface UserResponse {
+  /** Kullanıcı kimliği. */
+  id: string;
+  /** Giriş kimliği. */
+  email: string;
+  /** Panelde gösterilen ad. */
+  displayName: string;
+  /** Panel kullanıcısının rolü. Rol yalnızca kullanıcı yönetimine erişimi belirler; görev, anahtar ve bildirim verisi her iki rolde de yalnızca kendi sahibine görünür. */
+  role: UserRole;
+  /** Hesap giriş yapabilir durumda mı. */
+  isActive: boolean;
+  /** Son başarılı giriş anı (UTC). */
+  lastLoginAt?: string | null;
+  /** Kilit bitiş anı (UTC); kilit yoksa null. */
+  lockedUntil?: string | null;
+  /** Hesabın açılma anı (UTC). */
+  createdAt: string;
+}
+
+/** Panel kullanıcısının rolü. Rol yalnızca kullanıcı yönetimine erişimi belirler; görev, anahtar ve bildirim verisi her iki rolde de yalnızca kendi sahibine görünür. */
+export type UserRole =
+  | 'Member'
+  | 'Admin';

@@ -26,6 +26,23 @@ public sealed class NotificationChannelConfigRepository
             .ConfigureAwait(false);
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<NotificationChannelConfig>> GetEnabledForOwnerAsync(
+        Guid? ownerUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var query = Set.AsNoTracking().IgnoreQueryFilters().Where(config => config.IsEnabled);
+
+        // Sahip karşılaştırması iki dala ayrılıyor: null taşıyan bir parametreyle yazılan
+        // `config.OwnerUserId == ownerUserId` ifadesi SQL'de `= NULL` olarak çevrilir ve
+        // hiçbir satır eşleşmez. Kullanıcısız kurulumda tüm kanallar bu yüzden kaybolurdu.
+        query = ownerUserId is null
+            ? query.Where(config => config.OwnerUserId == null)
+            : query.Where(config => config.OwnerUserId == ownerUserId);
+
+        return await query.ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<NotificationChannelConfig>> GetByChannelAsync(
         NotificationChannel channel,
         CancellationToken cancellationToken = default) =>

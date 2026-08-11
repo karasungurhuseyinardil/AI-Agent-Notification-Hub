@@ -63,8 +63,16 @@ public sealed class NotificationQueueTests
         return task;
     }
 
-    private void WithChannels(params NotificationChannelConfig[] configs) =>
+    // İki okuma yolu da aynı kanalları verir: görev bildirimleri sahibe göre sorar,
+    // serbest bildirimler isteğin kendi görüşüne güvenir.
+    private void WithChannels(params NotificationChannelConfig[] configs)
+    {
         _channels.GetEnabledAsync(Arg.Any<CancellationToken>()).Returns(configs);
+
+        _channels
+            .GetEnabledForOwnerAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(configs);
+    }
 
     private static NotificationChannelConfig NtfyChannel(
         string? triggers = null,

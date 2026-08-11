@@ -1252,6 +1252,182 @@
           }
         }
       }
+    },
+    "/api/users": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Kullanıcıları listeler",
+        "operationId": "ListUsers",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UserResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Yeni kullanıcı oluşturur",
+        "description": "Parolayı yönetici belirler; kullanıcı ilk girişten sonra Ayarlar'dan değiştirebilir.",
+        "operationId": "CreateUser",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateUserRequest"
+                  }
+                ],
+                "description": "Yeni kullanıcı isteği. Yalnızca AiTaskNotifier.Domain.Enums.UserRole.Admin çağırabilir."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{id}": {
+      "patch": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Kullanıcının adını, rolünü veya etkinliğini değiştirir",
+        "operationId": "UpdateUser",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UpdateUserRequest"
+                  }
+                ],
+                "description": "Kullanıcı güncelleme isteği. Verilmeyen alanlar değişmez."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{id}/password": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Kullanıcının parolasını sıfırlar ve kilidini kaldırır",
+        "operationId": "ResetUserPassword",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ResetUserPasswordRequest"
+                  }
+                ],
+                "description": "Yöneticinin başka bir kullanıcının parolasını sıfırlaması."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1631,6 +1807,35 @@
         "additionalProperties": false,
         "description": "Yeni görev açma isteği. Yalnızca AiTaskNotifier.Application.Contracts.Tasks.CreateTaskRunRequest.Title zorunludur —\r\nbir agent'ın tek satırla task açabilmesi bilinçli bir tasarım hedefidir."
       },
+      "CreateUserRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Giriş kimliği."
+          },
+          "password": {
+            "type": "string",
+            "description": "Başlangıç parolası."
+          },
+          "displayName": {
+            "type": "string",
+            "description": "Panelde gösterilen ad; boşsa e-postanın kullanıcı adı kısmı kullanılır.",
+            "nullable": true
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserRole"
+              }
+            ],
+            "description": "Rolü; verilmezse AiTaskNotifier.Domain.Enums.UserRole.Member.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Yeni kullanıcı isteği. Yalnızca AiTaskNotifier.Domain.Enums.UserRole.Admin çağırabilir."
+      },
       "CreatedApiKeyResponse": {
         "type": "object",
         "properties": {
@@ -1685,6 +1890,14 @@
           "displayName": {
             "type": "string",
             "description": "Panelde gösterilen ad."
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserRole"
+              }
+            ],
+            "description": "Panel kullanıcısının rolü. Rol yalnızca kullanıcı yönetimine erişimi belirler;\r\ngörev, anahtar ve bildirim verisi her iki rolde de yalnızca kendi sahibine görünür."
           },
           "lastLoginAt": {
             "type": "string",
@@ -2169,6 +2382,17 @@
           }
         },
         "additionalProperties": { }
+      },
+      "ResetUserPasswordRequest": {
+        "type": "object",
+        "properties": {
+          "newPassword": {
+            "type": "string",
+            "description": "Yeni parola."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Yöneticinin başka bir kullanıcının parolasını sıfırlaması."
       },
       "SaveNotificationChannelRequest": {
         "type": "object",
@@ -2989,6 +3213,89 @@
         },
         "additionalProperties": false,
         "description": "Durum güncelleme isteği. Durum adı büyük/küçük harf ve ayırıcı toleranslı çözülür\r\n(\"tests_running\", \"TestsRunning\", \"tests running\" hepsi geçerlidir)."
+      },
+      "UpdateUserRequest": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "description": "Yeni görünen ad.",
+            "nullable": true
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserRole"
+              }
+            ],
+            "description": "Yeni rol.",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Hesap etkin mi.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Kullanıcı güncelleme isteği. Verilmeyen alanlar değişmez."
+      },
+      "UserResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Kullanıcı kimliği.",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "description": "Giriş kimliği."
+          },
+          "displayName": {
+            "type": "string",
+            "description": "Panelde gösterilen ad."
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserRole"
+              }
+            ],
+            "description": "Panel kullanıcısının rolü. Rol yalnızca kullanıcı yönetimine erişimi belirler;\r\ngörev, anahtar ve bildirim verisi her iki rolde de yalnızca kendi sahibine görünür."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Hesap giriş yapabilir durumda mı."
+          },
+          "lastLoginAt": {
+            "type": "string",
+            "description": "Son başarılı giriş anı (UTC).",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lockedUntil": {
+            "type": "string",
+            "description": "Kilit bitiş anı (UTC); kilit yoksa null.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Hesabın açılma anı (UTC).",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Yönetim ekranında listelenen kullanıcı."
+      },
+      "UserRole": {
+        "enum": [
+          "Member",
+          "Admin"
+        ],
+        "type": "string",
+        "description": "Panel kullanıcısının rolü. Rol yalnızca kullanıcı yönetimine erişimi belirler;\r\ngörev, anahtar ve bildirim verisi her iki rolde de yalnızca kendi sahibine görünür."
       }
     },
     "securitySchemes": {

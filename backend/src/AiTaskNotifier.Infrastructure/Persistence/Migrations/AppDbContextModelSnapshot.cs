@@ -50,6 +50,9 @@ namespace AiTaskNotifier.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("TEXT");
+
                     b.Property<long?>("RevokedAt")
                         .HasColumnType("INTEGER");
 
@@ -63,6 +66,8 @@ namespace AiTaskNotifier.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("KeyHash")
                         .IsUnique();
+
+                    b.HasIndex("OwnerUserId");
 
                     b.ToTable("ApiKeys", (string)null);
                 });
@@ -133,6 +138,9 @@ namespace AiTaskNotifier.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("SettingsJson")
                         .IsRequired()
                         .HasMaxLength(4000)
@@ -146,6 +154,8 @@ namespace AiTaskNotifier.Infrastructure.Persistence.Migrations
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OwnerUserId");
 
                     b.HasIndex("Channel", "IsEnabled");
 
@@ -186,6 +196,9 @@ namespace AiTaskNotifier.Infrastructure.Persistence.Migrations
                     b.Property<long?>("NextAttemptAt")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Priority")
                         .HasColumnType("INTEGER");
 
@@ -217,6 +230,8 @@ namespace AiTaskNotifier.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ChannelConfigId");
+
+                    b.HasIndex("OwnerUserId");
 
                     b.HasIndex("TaskRunId");
 
@@ -340,6 +355,9 @@ namespace AiTaskNotifier.Infrastructure.Persistence.Migrations
                     b.Property<long?>("OutputTokens")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Priority")
                         .HasColumnType("INTEGER");
 
@@ -380,15 +398,17 @@ namespace AiTaskNotifier.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ExternalId")
-                        .IsUnique()
-                        .HasFilter("\"ExternalId\" IS NOT NULL");
+                    b.HasIndex("OwnerUserId");
 
                     b.HasIndex("Project");
 
                     b.HasIndex("StartedAt");
 
                     b.HasIndex("Status");
+
+                    b.HasIndex("ExternalId", "OwnerUserId")
+                        .IsUnique()
+                        .HasFilter("\"ExternalId\" IS NOT NULL");
 
                     b.ToTable("TaskRuns", (string)null);
                 });
@@ -461,6 +481,9 @@ namespace AiTaskNotifier.Infrastructure.Persistence.Migrations
                         .HasMaxLength(400)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Role")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long?>("UpdatedAt")
                         .HasColumnType("INTEGER");
 
@@ -489,12 +512,33 @@ namespace AiTaskNotifier.Infrastructure.Persistence.Migrations
                     b.ToTable("DataProtectionKeys");
                 });
 
+            modelBuilder.Entity("AiTaskNotifier.Domain.Entities.ApiKey", b =>
+                {
+                    b.HasOne("AiTaskNotifier.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("AiTaskNotifier.Domain.Entities.NotificationChannelConfig", b =>
+                {
+                    b.HasOne("AiTaskNotifier.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("AiTaskNotifier.Domain.Entities.NotificationRecord", b =>
                 {
                     b.HasOne("AiTaskNotifier.Domain.Entities.NotificationChannelConfig", "ChannelConfig")
                         .WithMany()
                         .HasForeignKey("ChannelConfigId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AiTaskNotifier.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("AiTaskNotifier.Domain.Entities.TaskRun", "TaskRun")
                         .WithMany("Notifications")
@@ -515,6 +559,14 @@ namespace AiTaskNotifier.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("TaskRun");
+                });
+
+            modelBuilder.Entity("AiTaskNotifier.Domain.Entities.TaskRun", b =>
+                {
+                    b.HasOne("AiTaskNotifier.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("AiTaskNotifier.Domain.Entities.TaskStatusHistory", b =>

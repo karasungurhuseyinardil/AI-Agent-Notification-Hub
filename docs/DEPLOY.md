@@ -135,19 +135,22 @@ dağıttığı sürüme güvenmeyin.
   sınırı vardır.
 - **API anahtarları ayrı bir yol.** Hook'lar ve `atn` CLI'ı `X-Api-Key` ile gelir, panel
   oturumuyla ilgileri yoktur. Anahtar sızarsa panelden iptal edilir; oturumunuz etkilenmez.
-- **Kayıt (register) yoktur.** Kullanıcı yalnızca `Security__BootstrapUserEmail` ile
-  oluşturulur. Panel adresini bilen biri giriş ekranını görür ama hesap açamaz.
+- **Açık kayıt (register) yoktur.** İlk kullanıcı `Security__BootstrapUserEmail` ile
+  oluşturulur; sonrakileri panelden yalnızca yönetici açar. Panel adresini bilen biri
+  giriş ekranını görür ama kendi kendine hesap açamaz.
 - **ntfy konu adı hâlâ bir paroladır.** Konuyu bilen herkes bildirimlerinizi okuyabilir.
   Bu, uygulamanın kimlik doğrulamasından bağımsızdır.
 - **Swagger üretimde kapalı** (`Swagger__AlwaysOn=false`). Yerelde ve taşınabilir sürümde
   açık kalır.
 
-### Bilinen sınır
+### Birden fazla kişi
 
-Sistem tek kullanıcı varsayımıyla çalışır: ikinci bir kullanıcı tanımlanırsa aynı
-görevleri görür. Kişi başına veri ayrımı (her kaydın sahibi) yapılmadı — tek kişilik
-kullanımda gereksiz karmaşa olurdu. Gerekirse görev, bildirim ve anahtar tablolarına
-sahip alanı eklenerek genişletilir.
+Kurulum çok kullanıcılıdır: görevler, API anahtarları ve bildirim kanalları yalnızca
+sahibine görünür, yönetici dâhil kimse başkasının verisini göremez. Hesapları panelin
+**Kullanıcılar** ekranından yönetici açar; ayrıntı: [README](../README.md#çok-kullanıcı).
+
+Yükseltme yapıyorsanız migration mevcut kayıtları var olan ilk kullanıcıya bağlar ve o
+hesabı yönetici yapar — panelde bir şey kaybolmaz.
 
 ---
 

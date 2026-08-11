@@ -1,14 +1,24 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, ListTodo, Bell, Key, Settings, Sparkles } from 'lucide-react';
+import { LayoutDashboard, ListTodo, Bell, Key, Settings, Sparkles, UsersRound } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/lib/auth-context';
 
 export const Sidebar: React.FC = () => {
+  const { user } = useAuth();
+
   const navItems = [
     { to: '/', label: 'Kontrol Paneli', icon: LayoutDashboard },
     { to: '/tasks', label: 'Görevler', icon: ListTodo },
     { to: '/notifications', label: 'Bildirimler', icon: Bell },
     { to: '/api-keys', label: 'API Anahtarları', icon: Key },
+
+    // Anahtar kipinde (yerel ve taşınabilir kurulum) hiç kullanıcı yoktur; menü
+    // gösterilseydi açılan sayfa yalnızca 401 üretirdi.
+    ...(user?.role === 'Admin'
+      ? [{ to: '/users', label: 'Kullanıcılar', icon: UsersRound }]
+      : []),
+
     { to: '/settings', label: 'Ayarlar', icon: Settings },
   ];
 

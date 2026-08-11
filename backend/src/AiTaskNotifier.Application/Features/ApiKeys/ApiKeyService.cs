@@ -17,6 +17,7 @@ namespace AiTaskNotifier.Application.Features.ApiKeys;
 public sealed class ApiKeyService : IApiKeyService
 {
     private readonly IApiKeyRepository _apiKeys;
+    private readonly IUserRepository _users;
     private readonly IApiKeyHasher _hasher;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _clock;
@@ -24,18 +25,21 @@ public sealed class ApiKeyService : IApiKeyService
 
     /// <summary>Yeni bir <see cref="ApiKeyService"/> oluşturur.</summary>
     /// <param name="apiKeys">Anahtar deposu.</param>
+    /// <param name="users">Kullanıcı deposu; anahtar sahibinin hâlâ etkin olduğu doğrulanır.</param>
     /// <param name="hasher">Anahtar üretici/hash'leyici.</param>
     /// <param name="unitOfWork">İş birimi.</param>
     /// <param name="clock">Zaman kaynağı.</param>
     /// <param name="logger">Günlükçü.</param>
     public ApiKeyService(
         IApiKeyRepository apiKeys,
+        IUserRepository users,
         IApiKeyHasher hasher,
         IUnitOfWork unitOfWork,
         IDateTimeProvider clock,
         ILogger<ApiKeyService> logger)
     {
         _apiKeys = apiKeys;
+        _users = users;
         _hasher = hasher;
         _unitOfWork = unitOfWork;
         _clock = clock;
@@ -110,6 +114,26 @@ public sealed class ApiKeyService : IApiKeyService
         if (apiKey is null || !apiKey.IsUsableAt(_clock.UtcNow))
         {
             return null;
+        }
+
+        // Pasife alınmış hesabın anahtarı da geçersizdir. Aksi hâlde erişimi kesilen
+        // kullanıcının agent'ı görev açmaya ve bildirim göndermeye devam ederdi;
+        // hesabı kapatmak yalnızca panel girişini engellemiş olurdu.
+        if (apiKey.OwnerUserId is { } ownerId)
+        {
+            var owner = await _users.GetByIdAsync(ownerId, cancellationToken).ConfigureAwait(false);
+
+            // Yalnızca hesabın etkin olup olmadığına bakılır, kilidine değil: kilit
+            // hatalı parola denemelerinin sayacıdır ve panel girişini korur. Anahtarı da
+            // düşürseydi, birinin parolayı yanlış girmesi çalışan agent'ları durdururdu.
+            if (owner is null || !owner.IsActive)
+            {
+                _logger.LogWarning(
+                    "Pasif hesabın anahtarıyla istek reddedildi: {ApiKeyId}.",
+                    apiKey.Id);
+
+                return null;
+            }
         }
 
         // Her istekte yazmamak için son kullanım bilgisi dakikada bir tazelenir.

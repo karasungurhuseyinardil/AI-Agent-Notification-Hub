@@ -17,4 +17,14 @@ public static class EndpointFilterExtensions
             .AddEndpointFilter<ValidationFilter<TRequest>>()
             .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
     }
+
+    /// <summary>Endpoint grubunu yönetici rolüyle sınırlar.</summary>
+    /// <param name="builder">Grup kurucusu.</param>
+    public static RouteGroupBuilder RequireAdminRole(this RouteGroupBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.AddEndpointFilter<AdminOnlyFilter>();
+        return builder;
+    }
 }

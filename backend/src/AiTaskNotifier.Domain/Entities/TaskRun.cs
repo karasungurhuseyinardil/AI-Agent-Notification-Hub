@@ -8,8 +8,11 @@ namespace AiTaskNotifier.Domain.Entities;
 /// <summary>
 /// Bir AI agent görevinin tam kaydı. Sistemin aggregate root'u.
 /// </summary>
-public sealed class TaskRun : BaseEntity, IAuditableEntity
+public sealed class TaskRun : BaseEntity, IAuditableEntity, IOwnedEntity
 {
+    /// <inheritdoc />
+    public Guid? OwnerUserId { get; set; }
+
     /// <summary>Görevin insan tarafından okunabilir başlığı.</summary>
     public required string Title { get; set; }
 

@@ -91,6 +91,29 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public HttpClient CreateCookieClient() =>
         CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
 
+    /// <summary>Verilen kimlikle giriş yapmış, çerezini taşıyan bir istemci üretir.</summary>
+    /// <param name="email">Giriş kimliği; verilmezse bootstrap yöneticisi.</param>
+    /// <param name="password">Parola; verilmezse bootstrap parolası.</param>
+    /// <exception cref="InvalidOperationException">Giriş başarısızsa.</exception>
+    public async Task<HttpClient> CreateSignedInClientAsync(string? email = null, string? password = null)
+    {
+        var client = CreateCookieClient();
+
+        var response = await client.PostJsonAsync("/api/auth/login", new
+        {
+            email = email ?? UserEmail,
+            password = password ?? UserPassword,
+        });
+
+        if (!response.IsSuccessStatusCode)
+        {
+            client.Dispose();
+            throw new InvalidOperationException($"Giriş başarısız: {response.StatusCode} ({email ?? UserEmail}).");
+        }
+
+        return client;
+    }
+
     /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {

@@ -65,6 +65,13 @@ public sealed class ApiKeyAuthenticationHandler : AuthenticationHandler<ApiKeyAu
             new(ApiKeyAuthenticationDefaults.ApiKeyIdClaimType, apiKey.Id.ToString()),
         };
 
+        // Anahtarla gelen istek sahibinin verisine yazar. Bu talep yoksa görev sahipsiz
+        // açılır ve panelde oturum açan kullanıcı kendi agent'ının görevini göremez.
+        if (apiKey.OwnerUserId is { } ownerUserId)
+        {
+            claims.Add(new Claim(ApiKeyAuthenticationDefaults.UserIdClaimType, ownerUserId.ToString()));
+        }
+
         foreach (var scope in Enum.GetValues<ApiKeyScope>())
         {
             if (scope != ApiKeyScope.None && apiKey.HasScope(scope))

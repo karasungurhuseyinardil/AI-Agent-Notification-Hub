@@ -159,6 +159,7 @@ try
     // Panel servis ediliyorsa kök adres panele aittir; Swagger yönlendirmesi kurulmaz.
     app.MapMetaEndpoints(redirectRootToSwagger: !panelServed);
     app.MapAuthEndpoints();
+    app.MapUserEndpoints();
     app.MapTaskEndpoints();
     app.MapDashboardEndpoints();
     app.MapNotificationEndpoints();

@@ -68,7 +68,13 @@ public sealed class NotificationQueue : INotificationQueue
             : null;
 
         var draft = _composer.Compose(task, previousStatus, tokenUsage);
-        var configs = await _channels.GetEnabledAsync(cancellationToken).ConfigureAwait(false);
+
+        // Kanallar görevin sahibinden okunur, isteği yapandan değil: bu yol arka plandaki
+        // zaman aşımı gözcüsünden de geçiyor ve orada hiçbir kullanıcı bağlamı yok.
+        var configs = await _channels
+            .GetEnabledForOwnerAsync(task.OwnerUserId, cancellationToken)
+            .ConfigureAwait(false);
+
         var created = new List<NotificationRecord>();
 
         foreach (var config in configs)
@@ -78,7 +84,8 @@ public sealed class NotificationQueue : INotificationQueue
                 continue;
             }
 
-            created.Add(await CreateRecordAsync(config, draft, task.Id, cancellationToken).ConfigureAwait(false));
+            created.Add(await CreateRecordAsync(config, draft, task.Id, task.OwnerUserId, cancellationToken)
+                .ConfigureAwait(false));
         }
 
         if (created.Count == 0)
@@ -116,7 +123,8 @@ public sealed class NotificationQueue : INotificationQueue
                 continue;
             }
 
-            created.Add(await CreateRecordAsync(config, draft, taskRunId, cancellationToken).ConfigureAwait(false));
+            created.Add(await CreateRecordAsync(config, draft, taskRunId, config.OwnerUserId, cancellationToken)
+                .ConfigureAwait(false));
         }
 
         return created;
@@ -126,10 +134,14 @@ public sealed class NotificationQueue : INotificationQueue
         NotificationChannelConfig config,
         NotificationDraft draft,
         Guid? taskRunId,
+        Guid? ownerUserId,
         CancellationToken cancellationToken)
     {
         var record = new NotificationRecord
         {
+            // Sahip açıkça yazılır: kayıt arka planda da üretilebiliyor ve orada
+            // SaveChanges'in damgalayacağı bir kullanıcı bağlamı yok.
+            OwnerUserId = ownerUserId,
             TaskRunId = taskRunId,
             Channel = config.Channel,
             ChannelConfigId = config.Id,

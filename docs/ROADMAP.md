@@ -120,8 +120,7 @@ backend'e yönlendiriyordu (`'^/api/'` oldu).
 - [x] Hook'lar uzak adreste zaman aşımını 60 saniyeye çıkarıyor — ücretsiz katmanın
       uyandırma gecikmesi bildirimi düşürmesin
 
-**Bilinen sınır:** tek kullanıcı varsayımı. İkinci kullanıcı tanımlanırsa aynı görevleri
-görür; kayıt başına sahiplik alanı eklenmedi.
+**Sprint 5'in bilinen sınırı** — tek kullanıcı varsayımı — Sprint 8'de kapatıldı.
 
 **Sprint 5 sonrası eklendi — kesinti gözcüsü:** Claude Code, yanıt kullanıcı tarafından
 durdurulduğunda hiçbir hook çalıştırmıyor (`Stop` belgelerinde "kullanıcı kesintisinde
@@ -168,18 +167,56 @@ iki farklı dosya adına çözülür ve görev bir daha bulunamazdı. `-creplace
 
 ---
 
-## Sprint 8 — Çok Kullanıcı + Veri Yönetimi
+## Sprint 8 — Çok Kullanıcı  ✅ TAMAMLANDI
 
-Sprint 5'te kimlik doğrulama, PostgreSQL ve dağıtım geldi; kalanlar:
+Çıktı: aynı kurulumu birden fazla kişi kullanabilir ve kimse kimsenin verisini göremez.
 
-- Kayıt başına sahiplik alanı ve kullanıcı/rol modeli — şu an tek kullanıcı varsayımı var
-- Kullanıcı başına bildirim kanalı ayarı
+- [x] `IOwnedEntity` + `OwnerUserId`: görev, API anahtarı, bildirim kanalı ve bildirim
+      kaydı sahibini taşıyor
+- [x] Yalıtım EF Core global sorgu filtresiyle modele bağlandı, depolara tek tek
+      yazılmadı — bir sorguda unutulması mümkün değil. Filtreyi atlaması gereken üç yer
+      (`GetByHashAsync`, kanal okuması, arka plan servisleri) `IgnoreQueryFilters` ile
+      açıkça işaretli
+- [x] Sahip damgası `SaveChanges` içinde merkezî: yeni kayıt isteğin kullanıcısına yazılır
+- [x] API anahtarı bir kullanıcıya bağlı; anahtarla açılan görev sahibinin panelinde çıkar
+- [x] Kullanıcı/rol modeli (`Admin` / `Member`) + `/api/users` uç noktaları ve panel ekranı.
+      Rol her istekte veritabanından okunuyor — çerezdeki eski talep yönetici bırakmıyor
+- [x] Yönetici kendi hesabını pasife alamaz ve kendi rolünü kaldıramaz; tek yöneticili
+      kurulum kilitlenemesin
+- [x] Pasife alınan hesabın API anahtarları da doğrulamayı geçemez
+- [x] `ExternalId` benzersizliği sahip başına: iki kullanıcının agent'ı aynı oturum
+      kimliğini üretirse birbirinin görevini devralmıyor
+- [x] Migration mevcut kayıtları ilk kullanıcıya bağlıyor ve onu yönetici yapıyor
+- [x] Dokuz tümleşik yalıtım testi (`OwnershipTests`)
+
+**Kullanıcısız kip korundu:** yerel ve taşınabilir kurulumda hiç kullanıcı tanımlanmaz,
+`OwnerUserId` boş kalır ve filtre hiç uygulanmaz. Taşınabilir exe giriş ekranı görmeden
+eskisi gibi çalışıyor.
+
+**Kayıt (register) uç noktası hâlâ yok.** Hesapları yönetici açar: adres halka açık
+olduğu için serbest kayıt, e-posta doğrulaması olmayan bir formu tek savunma hattı
+hâline getirirdi.
+
+**Hesap silme de yok.** Kullanıcı silinseydi ona ait görevler ya birlikte gider ya da
+sahipsiz kalıp hiçbir hesaba görünmezdi. Erişim kesme yolu hesabı pasife almaktır.
+
+**Bilinen sınır:** rol yalnızca kullanıcı yönetimine erişimi belirliyor; yönetici de
+başkasının görevlerini göremiyor. Ortak (takım) görünümü istenirse ayrı bir iş.
+
+---
+
+## Sprint 9 — Veri Yönetimi
+
+Sprint 8'in kapsam dışında bıraktıkları:
+
+- Kullanıcı başına bildirim kanalı ayarı — kanal artık sahipli, kalan iş yeni kullanıcının
+  kendi ntfy konusunu panelden kurabilmesi
 - Yedekleme ve veri saklama politikası (N günden eski task purge)
 - Yerel geliştirme için docker-compose (api + postgres)
 
 ---
 
-## Sprint 9 — Metrik ve Analitik
+## Sprint 10 — Metrik ve Analitik
 
 - Prometheus exporter, Grafana dashboard
 - [x] **Token takibi öne alındı (Sprint 3 sonrası):** Claude Code hook'u oturum kaydından

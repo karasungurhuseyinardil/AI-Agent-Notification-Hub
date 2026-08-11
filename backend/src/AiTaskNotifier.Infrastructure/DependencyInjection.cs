@@ -11,6 +11,7 @@ using AiTaskNotifier.Infrastructure.Security;
 using AiTaskNotifier.Infrastructure.Time;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -112,6 +113,14 @@ public static class DependencyInjection
                     throw new NotSupportedException(
                         $"'{options.Provider}' veritabanı sağlayıcısı desteklenmiyor. Desteklenen: Sqlite, Postgres.");
             }
+
+            // TaskLog ve TaskStatusHistory zorunlu bir gezinme ile filtreli TaskRun'a
+            // bağlı ama kendileri filtre taşımıyor; EF bunu olası bir yalıtım boşluğu
+            // sayıp her açılışta uyarı basıyor. Burada boşluk yok: bu satırlara yalnızca
+            // görev kimliği üzerinden erişiliyor ve o kimlik zaten filtreli bir sorgudan
+            // geçiyor. Uyarı bilinçli olarak susturuluyor ki gerçek uyarılar kaybolmasın.
+            builder.ConfigureWarnings(warnings => warnings.Ignore(
+                CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning));
 
             if (options.EnableDetailedErrors)
             {

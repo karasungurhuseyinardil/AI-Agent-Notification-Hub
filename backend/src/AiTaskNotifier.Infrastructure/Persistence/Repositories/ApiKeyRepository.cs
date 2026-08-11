@@ -16,10 +16,16 @@ public sealed class ApiKeyRepository : Repository<ApiKey>, IApiKeyRepository
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Sahiplik filtresini bilerek atlar: bu sorgu kimlik doğrulamanın kendisidir ve o
+    /// anda isteğin hangi kullanıcıya ait olduğu henüz bilinmiyor. Filtre uygulansaydı
+    /// anahtar hiçbir zaman bulunamaz, doğrulama kalıcı olarak başarısız olurdu.
+    /// </remarks>
     public Task<ApiKey?> GetByHashAsync(string keyHash, CancellationToken cancellationToken = default) =>
-        Set.FirstOrDefaultAsync(apiKey => apiKey.KeyHash == keyHash, cancellationToken);
+        Set.IgnoreQueryFilters().FirstOrDefaultAsync(apiKey => apiKey.KeyHash == keyHash, cancellationToken);
 
     /// <inheritdoc />
+    /// <remarks>Açılış kontrolü; herhangi bir kullanıcının anahtarı yeterlidir.</remarks>
     public Task<bool> AnyAsync(CancellationToken cancellationToken = default) =>
-        Set.AnyAsync(cancellationToken);
+        Set.IgnoreQueryFilters().AnyAsync(cancellationToken);
 }

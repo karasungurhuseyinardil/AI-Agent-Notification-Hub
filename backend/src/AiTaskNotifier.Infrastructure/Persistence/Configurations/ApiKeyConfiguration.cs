@@ -24,5 +24,13 @@ public sealed class ApiKeyConfiguration : IEntityTypeConfiguration<ApiKey>
 
         // Kimlik doğrulama her istekte bu indeksi kullanıyor.
         builder.HasIndex(apiKey => apiKey.KeyHash).IsUnique();
+        builder.HasIndex(apiKey => apiKey.OwnerUserId);
+
+        // Restrict: sahibi olan bir anahtar, kullanıcı kaydı silinerek sessizce
+        // sahipsizleştirilemesin. Erişim kesme yolu hesabı pasife almaktır.
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(apiKey => apiKey.OwnerUserId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
