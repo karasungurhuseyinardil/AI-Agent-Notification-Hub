@@ -13,7 +13,8 @@ import type {
   TestNotificationResponse,
   CreateTaskRunRequest,
   PanelUser,
-  UserRole
+  UserRole,
+  SaveNotificationChannelRequest
 } from './types';
 
 const STORAGE_KEY = 'atn_api_key';
@@ -320,6 +321,23 @@ export const api = {
     }),
 
   getNotificationChannels: () => request<NotificationChannelConfig[]>('/api/notifications/channels'),
+
+  createNotificationChannel: (payload: SaveNotificationChannelRequest) =>
+    request<NotificationChannelConfig>('/api/notifications/channels', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateNotificationChannel: (id: string, payload: SaveNotificationChannelRequest) =>
+    request<NotificationChannelConfig>(`/api/notifications/channels/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteNotificationChannel: (id: string) =>
+    request<void>(`/api/notifications/channels/${id}`, {
+      method: 'DELETE',
+    }),
 
   // Settings gönderilmez: backend yalnızca dolu gelirse birleştirir, boşken mevcut
   // ayarları (ntfy topic dâhil) olduğu gibi korur.

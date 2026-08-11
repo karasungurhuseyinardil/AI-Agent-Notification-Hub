@@ -1,0 +1,285 @@
+import React, { useState } from 'react';
+import { AlertCircle, Loader2, X } from 'lucide-react';
+import { api } from '@/lib/api-client';
+import { cn } from '@/lib/utils';
+import type {
+  NotificationChannelConfig,
+  NotificationChannelType,
+  NotificationPriority,
+  TaskRunStatus,
+} from '@/lib/types';
+
+/** Sağlayıcısı yazılmış tek kanal. Diğerleri seçilebilir ama bildirim üretmez. */
+const ImplementedChannel: NotificationChannelType = 'Ntfy';
+
+const Channels: NotificationChannelType[] = [
+  'Ntfy',
+  'Telegram',
+  'Discord',
+  'Slack',
+  'Email',
+  'WhatsApp',
+  'Webhook',
+];
+
+const Priorities: NotificationPriority[] = ['Min', 'Low', 'Default', 'High', 'Urgent'];
+
+const Statuses: TaskRunStatus[] = [
+  'Pending',
+  'Running',
+  'Waiting',
+  'BuildRunning',
+  'TestsRunning',
+  'Succeeded',
+  'Failed',
+  'Cancelled',
+  'TimedOut',
+];
+
+/** Sunucunun sır sayıp maskelediği ayar anahtarları. */
+const SecretKeys = ['token', 'secret', 'password', 'apikey', 'key'];
+
+const isSecretKey = (key: string) =>
+  SecretKeys.some((fragment) => key.toLowerCase().includes(fragment));
+
+interface ChannelFormModalProps {
+  /** Düzenlenecek kanal; yoksa yeni kayıt açılır. */
+  channel?: NotificationChannelConfig;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+/**
+ * Bildirim kanalı ekleme ve düzenleme kutusu.
+ *
+ * Sır içeren ayarlar (token gibi) sunucudan maskelenmiş geliyor. Bu yüzden düzenlemede
+ * boş başlarlar ve yalnızca kullanıcı yeni bir değer yazarsa gönderilirler — maskeli
+ * metni geri göndermek, gerçek değerin üzerine `****abcd` yazmak olurdu.
+ */
+export const ChannelFormModal: React.FC<ChannelFormModalProps> = ({ channel, onClose, onSaved }) => {
+  const isEditing = channel !== undefined;
+
+  const [type, setType] = useState<NotificationChannelType>(channel?.channel ?? 'Ntfy');
+  const [name, setName] = useState(channel?.name ?? 'Telefon (ntfy)');
+  const [isEnabled, setIsEnabled] = useState(channel?.isEnabled ?? true);
+  const [server, setServer] = useState(channel?.settings['server'] ?? 'https://ntfy.sh');
+  const [topic, setTopic] = useState(channel?.settings['topic'] ?? '');
+  const [token, setToken] = useState('');
+  const [priority, setPriority] = useState<NotificationPriority>(channel?.minimumPriority ?? 'Min');
+  const [triggers, setTriggers] = useState<TaskRunStatus[]>(channel?.triggerStatuses ?? []);
+  const [error, setError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const hasStoredToken = Object.keys(channel?.settings ?? {}).some(isSecretKey);
+
+  const toggleTrigger = (status: TaskRunStatus) =>
+    setTriggers((current) =>
+      current.includes(status) ? current.filter((item) => item !== status) : [...current, status],
+    );
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    setIsSaving(true);
+
+    const settings: Record<string, string> = {
+      server: server.trim() || 'https://ntfy.sh',
+      topic: topic.trim(),
+    };
+
+    if (token.trim().length > 0) {
+      settings['token'] = token.trim();
+    }
+
+    try {
+      const payload = {
+        channel: type,
+        name: name.trim(),
+        isEnabled,
+        settings,
+        triggerStatuses: triggers,
+        minimumPriority: priority,
+      };
+
+      if (isEditing) {
+        await api.updateNotificationChannel(channel.id, payload);
+      } else {
+        await api.createNotificationChannel(payload);
+      }
+
+      onSaved();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Kanal kaydedilemedi.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm overflow-y-auto">
+      <div className="relative w-full max-w-lg my-8 p-6 glass-panel rounded-2xl border border-white/10 shadow-2xl">
+        <button onClick={onClose} className="absolute top-4 right-4 text-slate-400 hover:text-white">
+          <X className="w-5 h-5" />
+        </button>
+
+        <h2 className="text-lg font-bold text-white mb-4">
+          {isEditing ? 'Kanalı Düzenle' : 'Yeni Bildirim Kanalı'}
+        </h2>
+
+        <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-300 mb-1">Kanal Türü</label>
+              <select
+                value={type}
+                onChange={(event) => setType(event.target.value as NotificationChannelType)}
+                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-blue-500"
+              >
+                {Channels.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-slate-300 mb-1">Ad</label>
+              <input
+                type="text"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="Telefon (ntfy)"
+                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-blue-500"
+                required
+              />
+            </div>
+          </div>
+
+          {type !== ImplementedChannel && (
+            <p className="flex items-start gap-2 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-300">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-px" />
+              <span>
+                {type} için henüz bir sağlayıcı yazılmadı. Kayıt oluşur ama bildirim üretmez.
+              </span>
+            </p>
+          )}
+
+          <div>
+            <label className="block text-slate-300 mb-1">Sunucu</label>
+            <input
+              type="url"
+              value={server}
+              onChange={(event) => setServer(event.target.value)}
+              placeholder="https://ntfy.sh"
+              className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-blue-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-slate-300 mb-1">Konu (topic)</label>
+            <input
+              type="text"
+              value={topic}
+              onChange={(event) => setTopic(event.target.value)}
+              placeholder="atn-gizli-konunuz"
+              className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-blue-500"
+              required
+            />
+            <p className="text-[11px] text-slate-500 mt-1">
+              Konu adı bir paroladır: bilen herkes bildirimlerinizi okuyabilir ve o konuya mesaj
+              gönderebilir. Tahmin edilebilir bir ad vermeyin.
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-slate-300 mb-1">
+              Erişim belirteci <span className="text-slate-500 font-normal">(isteğe bağlı)</span>
+            </label>
+            <input
+              type="password"
+              value={token}
+              onChange={(event) => setToken(event.target.value)}
+              placeholder={hasStoredToken ? 'Değiştirmemek için boş bırakın' : 'Korumalı ntfy sunucuları için'}
+              className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-blue-500"
+              autoComplete="off"
+            />
+          </div>
+
+          <div>
+            <label className="block text-slate-300 mb-1">En düşük öncelik</label>
+            <select
+              value={priority}
+              onChange={(event) => setPriority(event.target.value as NotificationPriority)}
+              className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-blue-500"
+            >
+              {Priorities.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+            <p className="text-[11px] text-slate-500 mt-1">
+              Bu eşiğin altındaki bildirimler bu kanala gönderilmez.
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-slate-300 mb-1.5">Tetikleyici durumlar</label>
+            <div className="grid grid-cols-3 gap-1.5">
+              {Statuses.map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => toggleTrigger(status)}
+                  className={cn(
+                    'px-2 py-1.5 rounded-lg border text-[11px] font-medium transition-colors',
+                    triggers.includes(status)
+                      ? 'bg-blue-600/20 border-blue-500/40 text-blue-300'
+                      : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200',
+                  )}
+                >
+                  {status}
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] text-slate-500 mt-1">
+              Hiçbiri seçilmezse varsayılan kural geçerlidir: yalnızca görev bittiğinde bildirim
+              gider (başarılı, başarısız, iptal, zaman aşımı).
+            </p>
+          </div>
+
+          <label className="flex items-center gap-2 text-slate-300">
+            <input
+              type="checkbox"
+              checked={isEnabled}
+              onChange={(event) => setIsEnabled(event.target.checked)}
+              className="w-4 h-4 rounded border-slate-700 bg-slate-900"
+            />
+            Kanal etkin
+          </label>
+
+          {error && (
+            <p role="alert" className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300">
+              {error}
+            </p>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-slate-400 hover:text-white">
+              İptal
+            </button>
+            <button
+              type="submit"
+              disabled={isSaving}
+              className="flex items-center gap-2 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white font-semibold shadow-lg shadow-blue-600/30"
+            >
+              {isSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {isEditing ? 'Kaydet' : 'Oluştur'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};

@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { formatRelativeTime } from '@/lib/utils';
 import type { NotificationChannelConfig } from '@/lib/types';
+import { ChannelFormModal } from '@/components/shared/ChannelFormModal';
 import {
   Send,
   CheckCircle2,
@@ -11,13 +12,19 @@ import {
   BellOff,
   Bell,
   Trash2,
-  Eraser
+  Eraser,
+  Pencil,
+  Plus
 } from 'lucide-react';
 
 export const NotificationChannels: React.FC = () => {
   const [testingChannel, setTestingChannel] = useState<string | null>(null);
   const [testResponse, setTestResponse] = useState<{ channel: string; isSuccess: boolean; error?: string } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+
+  // `null` kutunun kapalı olduğunu, `undefined` yeni kayıt açıldığını söyler.
+  const [editing, setEditing] = useState<NotificationChannelConfig | undefined | null>(null);
+
   const queryClient = useQueryClient();
 
   const { data: channels, isLoading: channelsLoading } = useQuery({
@@ -47,6 +54,19 @@ export const NotificationChannels: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['notification-channels'] });
     },
   });
+
+  const deleteChannel = useMutation({
+    mutationFn: (id: string) => api.deleteNotificationChannel(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notification-channels'] });
+    },
+  });
+
+  const handleDeleteChannel = (channel: NotificationChannelConfig) => {
+    if (confirm(`"${channel.name}" kanalı silinsin mi? Bu kanala artık bildirim gitmez.`)) {
+      deleteChannel.mutate(channel.id);
+    }
+  };
 
   const { data: history } = useQuery({
     queryKey: ['notification-history'],
@@ -83,6 +103,13 @@ export const NotificationChannels: React.FC = () => {
           <h1 className="text-2xl font-black text-white tracking-tight">Bildirim Sağlayıcıları</h1>
           <p className="text-xs text-slate-400 mt-1">Mobil push ve dış kanal entegrasyon ayarları</p>
         </div>
+
+        <button
+          onClick={() => setEditing(undefined)}
+          className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-lg shadow-blue-600/25 transition-all"
+        >
+          <Plus className="w-4 h-4" /> Yeni Kanal
+        </button>
       </div>
 
       {/* Test Feedback Toast */}
@@ -157,25 +184,51 @@ export const NotificationChannels: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-white/5 flex items-center justify-between">
+                <div className="pt-2 border-t border-white/5 flex items-center justify-between gap-2">
                   <span className="text-[11px] text-slate-400">
                     Tetikleyiciler: {ch.triggerStatuses.length === 0 ? 'Terminal Durumlar' : ch.triggerStatuses.join(', ')}
                   </span>
-                  <button
-                    onClick={() => handleTest(ch.channel)}
-                    disabled={testingChannel === ch.channel}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-all disabled:opacity-50"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    {testingChannel === ch.channel ? 'Test Ediliyor...' : 'Canlı Test Et'}
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      onClick={() => setEditing(ch)}
+                      title="Kanalı düzenle"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-blue-400 hover:bg-blue-500/10 transition-colors"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => handleDeleteChannel(ch)}
+                      disabled={deleteChannel.isPending}
+                      title="Kanalı sil"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-40"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => handleTest(ch.channel)}
+                      disabled={testingChannel === ch.channel}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-all disabled:opacity-50"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      {testingChannel === ch.channel ? 'Test Ediliyor...' : 'Canlı Test Et'}
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
 
             {channels?.length === 0 && (
-              <div className="col-span-2 p-8 glass-panel text-center text-slate-400 text-xs">
-                Kayıtlı özel kanal yok. Varsayılan ntfy kanalı aktif.
+              <div className="col-span-2 p-8 glass-panel text-center text-slate-400 text-xs space-y-3">
+                <p>
+                  Henüz bildirim kanalınız yok. Telefonunuza bildirim düşmesi için bir ntfy konusu
+                  tanımlayın.
+                </p>
+                <button
+                  onClick={() => setEditing(undefined)}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold"
+                >
+                  <Plus className="w-4 h-4" /> Kanal ekle
+                </button>
               </div>
             )}
           </div>
@@ -277,6 +330,17 @@ export const NotificationChannels: React.FC = () => {
           </table>
         </div>
       </div>
+
+      {editing !== null && (
+        <ChannelFormModal
+          channel={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            queryClient.invalidateQueries({ queryKey: ['notification-channels'] });
+          }}
+        />
+      )}
     </div>
   );
 };
