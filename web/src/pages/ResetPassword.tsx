@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { AlertCircle, Bell, CheckCircle2, Loader2, Lock } from 'lucide-react';
+import { AlertCircle, Bell, CheckCircle2, Loader2 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api-client';
+import { PasswordInput } from '@/components/shared/PasswordInput';
 
 /** Parolanın sunucudaki en kısa geçerli uzunluğu. */
 const MinimumPasswordLength = 12;
@@ -93,21 +94,18 @@ export const ResetPassword: React.FC = () => {
                 <label htmlFor="password" className="text-xs font-semibold text-slate-300">
                   Yeni parola
                 </label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                  <input
-                    id="password"
-                    type="password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    autoComplete="new-password"
-                    minLength={MinimumPasswordLength}
-                    autoFocus
-                    required
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-900/80 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                    placeholder="••••••••••••"
-                  />
-                </div>
+                <PasswordInput
+                  id="password"
+                  value={password}
+                  onChange={setPassword}
+                  autoComplete="new-password"
+                  minLength={MinimumPasswordLength}
+                  autoFocus
+                  required
+                  leadingIcon
+                  className="text-sm"
+                  placeholder="••••••••••••"
+                />
                 <p className="text-[11px] text-slate-500">En az {MinimumPasswordLength} karakter.</p>
               </div>
 
@@ -115,19 +113,16 @@ export const ResetPassword: React.FC = () => {
                 <label htmlFor="confirmation" className="text-xs font-semibold text-slate-300">
                   Yeni parola (tekrar)
                 </label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                  <input
-                    id="confirmation"
-                    type="password"
-                    value={confirmation}
-                    onChange={(event) => setConfirmation(event.target.value)}
-                    autoComplete="new-password"
-                    required
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-900/80 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                    placeholder="••••••••••••"
-                  />
-                </div>
+                <PasswordInput
+                  id="confirmation"
+                  value={confirmation}
+                  onChange={setConfirmation}
+                  autoComplete="new-password"
+                  required
+                  leadingIcon
+                  className="text-sm"
+                  placeholder="••••••••••••"
+                />
               </div>
 
               {error && (

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { formatRelativeTime } from '@/lib/utils';
+import { PasswordInput } from '@/components/shared/PasswordInput';
 import type { PanelUser, UserRole } from '@/lib/types';
 import { KeyRound, Plus, ShieldCheck, User as UserIcon, X } from 'lucide-react';
 
@@ -251,13 +252,13 @@ export const Users: React.FC = () => {
 
               <div>
                 <label className="block text-slate-300 mb-1">Başlangıç Parolası (en az 12 karakter)</label>
-                <input
-                  type="text"
+                <PasswordInput
                   value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-blue-500"
+                  onChange={setPassword}
                   minLength={12}
                   required
+                  autoComplete="new-password"
+                  className="text-xs font-mono"
                 />
                 <p className="text-[11px] text-slate-500 mt-1">
                   Parolayı kullanıcıya güvenli bir kanaldan iletin; ilk girişten sonra Ayarlar'dan değiştirebilir.

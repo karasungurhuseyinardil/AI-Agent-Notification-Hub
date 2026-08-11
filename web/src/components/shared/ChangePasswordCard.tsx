@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AlertCircle, Check, Loader2, ShieldCheck } from 'lucide-react';
 import { api, ApiError } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
+import { PasswordInput } from '@/components/shared/PasswordInput';
 
 /** Parola kuralı backend'deki ChangePasswordRequestValidator ile aynı olmalı. */
 const MIN_PASSWORD_LENGTH = 12;
@@ -72,34 +73,31 @@ export const ChangePasswordCard: React.FC = () => {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-3">
-        <input
-          type="password"
+        <PasswordInput
           value={currentPassword}
-          onChange={(event) => setCurrentPassword(event.target.value)}
+          onChange={setCurrentPassword}
           placeholder="Mevcut parola"
           autoComplete="current-password"
           required
-          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/80 border border-slate-700 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+          className="text-xs"
         />
 
-        <input
-          type="password"
+        <PasswordInput
           value={newPassword}
-          onChange={(event) => setNewPassword(event.target.value)}
+          onChange={setNewPassword}
           placeholder={`Yeni parola (en az ${MIN_PASSWORD_LENGTH} karakter)`}
           autoComplete="new-password"
           required
-          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/80 border border-slate-700 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+          className="text-xs"
         />
 
-        <input
-          type="password"
+        <PasswordInput
           value={confirmPassword}
-          onChange={(event) => setConfirmPassword(event.target.value)}
+          onChange={setConfirmPassword}
           placeholder="Yeni parola (tekrar)"
           autoComplete="new-password"
           required
-          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/80 border border-slate-700 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+          className="text-xs"
         />
 
         {error && (
