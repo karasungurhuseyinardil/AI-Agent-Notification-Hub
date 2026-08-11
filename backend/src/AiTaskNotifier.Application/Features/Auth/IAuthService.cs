@@ -23,6 +23,49 @@ public interface IAuthService
     /// <param name="cancellationToken">İptal belirteci.</param>
     Task<bool> IsLoginRequiredAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Kendi kendine kayıt şu anda mümkün mü.</summary>
+    /// <param name="cancellationToken">İptal belirteci.</param>
+    Task<bool> IsRegistrationOpenAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Parola sıfırlama akışı yapılandırılmış mı.</summary>
+    bool IsPasswordResetEnabled { get; }
+
+    /// <summary>
+    /// Yeni bir hesap açar. Rol her zaman <see cref="Domain.Enums.UserRole.Member"/>'dır;
+    /// kimse kendini yönetici yapamaz.
+    /// </summary>
+    /// <param name="request">Kayıt isteği.</param>
+    /// <param name="cancellationToken">İptal belirteci.</param>
+    /// <exception cref="Common.Exceptions.BadRequestException">
+    /// Kayıt kapalıysa ya da e-posta zaten kullanılıyorsa.
+    /// </exception>
+    Task<CurrentUserResponse> RegisterAsync(
+        RegisterRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Parola sıfırlama bağlantısı gönderir.
+    /// </summary>
+    /// <remarks>
+    /// Adres kayıtlı olmasa da sessizce başarılı döner: aksi hâlde uç nokta, hangi
+    /// e-postaların sistemde kayıtlı olduğunu sorgulamaya yarayan bir araca dönerdi.
+    /// </remarks>
+    /// <param name="request">Sıfırlama isteği.</param>
+    /// <param name="cancellationToken">İptal belirteci.</param>
+    Task RequestPasswordResetAsync(
+        ForgotPasswordRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Belirteçle parolayı değiştirir.</summary>
+    /// <param name="request">Sıfırlama isteği.</param>
+    /// <param name="cancellationToken">İptal belirteci.</param>
+    /// <exception cref="Common.Exceptions.BadRequestException">
+    /// Belirteç geçersiz, kullanılmış ya da süresi dolmuşsa.
+    /// </exception>
+    Task ResetPasswordAsync(
+        ResetPasswordRequest request,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Kimliğe göre kullanıcıyı getirir; yoksa ya da pasifse <c>null</c>.</summary>
     /// <param name="userId">Kullanıcı kimliği.</param>
     /// <param name="cancellationToken">İptal belirteci.</param>

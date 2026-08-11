@@ -35,6 +35,17 @@ public sealed class SecurityOptions
     /// <summary>Panelde gösterilecek ad.</summary>
     public string BootstrapUserDisplayName { get; set; } = "Yönetici";
 
+    /// <summary>
+    /// Ziyaretçiler giriş ekranından kendi hesabını açabilsin mi.
+    /// </summary>
+    /// <remarks>
+    /// Açıkken panel adresini bilen herkes hesap açabilir. Veriler kullanıcı bazında
+    /// yalıtıldığı için kimse başkasının görevlerini göremez, ama veritabanını dolduran
+    /// kayıtların önünde bir engel kalmaz; kötüye kullanım görürsen bu anahtarı kapat.
+    /// Kayıt denemeleri ayrıca IP başına hız sınırından geçer.
+    /// </remarks>
+    public bool AllowRegistration { get; set; } = true;
+
     /// <summary>Oturum çerezinin geçerlilik süresi (gün).</summary>
     public int SessionLifetimeDays { get; set; } = 14;
 

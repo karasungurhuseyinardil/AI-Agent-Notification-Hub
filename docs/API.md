@@ -43,8 +43,10 @@ Kimlik istemez.
 
 ```jsonc
 {
-  "loginRequired": true,   // sunucuda kullanıcı tanımlı mı
-  "signedIn": false        // isteği yapanın geçerli oturumu var mı
+  "loginRequired": true,        // sunucuda kullanıcı tanımlı mı
+  "signedIn": false,            // isteği yapanın geçerli oturumu var mı
+  "registrationEnabled": true,  // panel "Kayıt ol" sekmesini gösterir
+  "passwordResetEnabled": false // panel "Parolamı unuttum" bağlantısını gösterir
 }
 ```
 
@@ -60,6 +62,38 @@ Kimlik istemez · Yanıt: `200 OK` + `Set-Cookie` · Hata: `401`
 Yanlış parola ile kayıtsız e-posta **aynı** cevabı alır — fark, kayıtlı adresleri
 taramaya yarardı. Art arda 10 hatalı denemede hesap 15 dakika kilitlenir; ayrıca IP başına
 dakikada 10 deneme sınırı vardır (`429`).
+
+### `POST /api/auth/register` — hesap aç
+Kimlik istemez · Yanıt: `200 OK` + `Set-Cookie` · Hata: `400`, `422`, `429`
+
+```jsonc
+{ "email": "siz@ornek.com", "password": "en az 12 karakter", "displayName": null }
+```
+
+Açılan hesap **her zaman `Member`** rolündedir; istekte rol alanı yoktur. Kayıt başarılıysa
+oturum da açılır, ayrıca giriş yapmak gerekmez. `Security:AllowRegistration` kapalıysa ya da
+sistemde hiç kullanıcı yoksa (yerel/taşınabilir kurulum) `400` döner.
+
+### `POST /api/auth/forgot-password` — sıfırlama bağlantısı iste
+Kimlik istemez · Yanıt: `204` · Hata: `400` (e-posta yapılandırılmamış), `429`
+
+```jsonc
+{ "email": "siz@ornek.com" }
+```
+
+Adres kayıtlı olmasa da `204` döner — farklı davranmak, uç noktayı "bu e-posta kayıtlı mı"
+sorgusuna çevirirdi. Yeni bağlantı istemek öncekini geçersiz kılar.
+
+### `POST /api/auth/reset-password` — belirteçle parolayı değiştir
+Kimlik istemez · Yanıt: `204` · Hata: `400`, `422`, `429`
+
+```jsonc
+{ "token": "e-postadaki belirteç", "newPassword": "en az 12 karakter" }
+```
+
+Belirteç tek kullanımlıktır ve varsayılan olarak 60 dakika geçerlidir
+(`Email:ResetTokenLifetimeMinutes`). Geçersiz, kullanılmış ve süresi dolmuş belirteç **aynı**
+hatayı alır. Başarılı sıfırlama hesabın giriş kilidini de kaldırır.
 
 ### `POST /api/auth/logout` — oturumu kapat
 Kimlik istemez · Yanıt: `204`

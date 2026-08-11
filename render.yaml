@@ -37,6 +37,33 @@ services:
       - key: Security__BootstrapUserPassword
         sync: false
 
+      # Ziyaretçiler giriş ekranından kendi hesabını açabilsin mi. Açılan hesap her zaman
+      # Member rolündedir ve yalnızca kendi verisini görür. Kötüye kullanım görürseniz
+      # "false" yapın; mevcut hesaplar etkilenmez.
+      - key: Security__AllowRegistration
+        value: "true"
+
+      # --- Parola sıfırlama (isteğe bağlı) ---
+      # Boş bırakılırsa "Parolamı unuttum" bağlantısı panelde hiç görünmez ve parolaları
+      # yalnızca yönetici sıfırlar. Doldurmak için bir SMTP sağlayıcısı gerekir
+      # (Resend, Brevo, Mailgun, Gmail...).
+      #
+      # AppBaseUrl zorunlu ve servisin genel adresi olmalı: bağlantı isteğin Host
+      # başlığından üretilseydi, sahte başlıkla tetiklenen bir sıfırlama e-postası
+      # kullanıcıyı saldırganın adresine götürürdü.
+      - key: Email__Host
+        sync: false
+      - key: Email__Port
+        value: "587"
+      - key: Email__UserName
+        sync: false
+      - key: Email__Password
+        sync: false
+      - key: Email__FromAddress
+        sync: false
+      - key: Email__AppBaseUrl
+        sync: false
+
       # --- Agent erişimi ---
       # Claude Code hook'larının ve atn CLI'ının kullanacağı anahtar. Boş bırakılırsa
       # açılışta rastgele üretilir ve Render günlüklerine bir kez yazılır.

@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { AuthProvider, useAuth } from './lib/auth-context';
 import { Login } from './pages/Login';
+import { ResetPassword } from './pages/ResetPassword';
 import { Layout } from './components/layout/Layout';
 import { Dashboard } from './pages/Dashboard';
 import { TaskList } from './pages/TaskList';
@@ -34,6 +35,13 @@ function AuthenticatedApp() {
         <Loader2 className="w-6 h-6 animate-spin" />
       </div>
     );
+  }
+
+  // Sıfırlama sayfası oturum kapısının önünde duruyor: e-postadaki bağlantıya tıklayan
+  // kişinin tanımı gereği çalışan bir parolası yok, giriş ekranına düşürmek onu çıkmaza
+  // sokardı. Yol yönlendiriciden önce okunuyor, çünkü yönlendirici bu dalda hiç kurulmuyor.
+  if (window.location.pathname === '/reset-password') {
+    return <ResetPassword />;
   }
 
   if (loginRequired && !user) {

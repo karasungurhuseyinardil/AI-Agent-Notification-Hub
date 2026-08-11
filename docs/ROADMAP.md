@@ -193,11 +193,23 @@ iki farklı dosya adına çözülür ve görev bir daha bulunamazdı. `-creplace
 `OwnerUserId` boş kalır ve filtre hiç uygulanmaz. Taşınabilir exe giriş ekranı görmeden
 eskisi gibi çalışıyor.
 
-**Kayıt (register) uç noktası hâlâ yok.** Hesapları yönetici açar: adres halka açık
-olduğu için serbest kayıt, e-posta doğrulaması olmayan bir formu tek savunma hattı
-hâline getirirdi.
+**Sprint 8 sonrası eklendi — açık kayıt ve e-posta ile parola sıfırlama:**
 
-**Hesap silme de yok.** Kullanıcı silinseydi ona ait görevler ya birlikte gider ya da
+- [x] `POST /api/auth/register`: giriş ekranındaki **Kayıt ol** sekmesi. Açılan hesap her
+      zaman `Member`; istekte rol alanı yok, kimse kendini yönetici yapamıyor.
+      `Security:AllowRegistration` ile kapatılabilir, IP başına dakikada 10 deneme sınırı var
+- [x] `PasswordResetToken` + `forgot-password` / `reset-password`. Belirteç veritabanına
+      yalnızca SHA-256 özetiyle giriyor, tek kullanımlık ve varsayılan 60 dakika geçerli;
+      yeni bağlantı istemek öncekini geçersiz kılıyor
+- [x] Bilinmeyen adres de `204` alıyor — farklı davranmak uç noktayı "bu e-posta kayıtlı mı"
+      sorgusuna çevirirdi
+- [x] SMTP sağlayıcıdan bağımsız (MailKit). Yapılandırılmamışsa panel "Parolamı unuttum"
+      bağlantısını hiç göstermiyor
+- [x] Sıfırlama bağlantısının adresi yapılandırmadan okunuyor (`Email:AppBaseUrl`), isteğin
+      `Host` başlığından değil: sahte başlıkla tetiklenen bir sıfırlama, kullanıcıyı
+      saldırganın adresine götürürdü
+
+**Hesap silme yok.** Kullanıcı silinseydi ona ait görevler ya birlikte gider ya da
 sahipsiz kalıp hiçbir hesaba görünmezdi. Erişim kesme yolu hesabı pasife almaktır.
 
 **Bilinen sınır:** rol yalnızca kullanıcı yönetimine erişimi belirliyor; yönetici de

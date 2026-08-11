@@ -83,7 +83,14 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
 
 // Oturum uç noktalarının kendi 401'i normaldir (yanlış parola, oturum yok); bunlar
 // "oturumun düştü" sinyali sayılmaz, yoksa giriş ekranı kendi kendini tetiklerdi.
-const SESSION_ENDPOINTS = ['/api/auth/login', '/api/auth/status', '/api/auth/me'];
+const SESSION_ENDPOINTS = [
+  '/api/auth/login',
+  '/api/auth/status',
+  '/api/auth/me',
+  '/api/auth/register',
+  '/api/auth/forgot-password',
+  '/api/auth/reset-password',
+];
 
 async function request<T>(
   endpoint: string,
@@ -180,6 +187,24 @@ export const api = {
     request<CurrentUser>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
+    }),
+
+  register: (email: string, password: string, displayName?: string) =>
+    request<CurrentUser>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ email, password, displayName }),
+    }),
+
+  forgotPassword: (email: string) =>
+    request<void>('/api/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+
+  resetPassword: (token: string, newPassword: string) =>
+    request<void>('/api/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ token, newPassword }),
     }),
 
   logout: () => request<void>('/api/auth/logout', { method: 'POST' }),

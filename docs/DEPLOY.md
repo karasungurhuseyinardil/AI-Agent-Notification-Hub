@@ -75,7 +75,41 @@ Bu ikisi rahatsız ederse Render'ın Starter katmanı (aylık 7 USD) uyumayı ka
 
 ---
 
-## 3. Claude Code hook'larını sunucuya bağlama
+## 3. Parola sıfırlama e-postası (isteğe bağlı)
+
+Bu adımı atlarsanız her şey çalışır; yalnızca "Parolamı unuttum" bağlantısı panelde
+görünmez ve parolaları **Kullanıcılar** ekranından yönetici sıfırlar.
+
+Açmak için bir SMTP sağlayıcısı gerekir. Kod sağlayıcıdan bağımsızdır; Resend, Brevo,
+Mailgun, Gmail ya da kendi sunucunuz — hepsi çalışır. Render'da şu değişkenleri tanımlayın:
+
+| Değişken | Örnek |
+|---|---|
+| `Email__Host` | `smtp.resend.com` |
+| `Email__Port` | `587` |
+| `Email__UserName` | `resend` |
+| `Email__Password` | sağlayıcının verdiği API anahtarı |
+| `Email__FromAddress` | `bildirim@alanadiniz.com` |
+| `Email__AppBaseUrl` | `https://<ad>.onrender.com` |
+
+Üçü zorunlu: `Host`, `FromAddress`, `AppBaseUrl`. Biri eksikse sıfırlama akışı kapalı sayılır.
+
+> **`AppBaseUrl` neden yapılandırmadan okunuyor?** Bağlantı isteğin `Host` başlığından
+> üretilseydi, saldırgan sahte bir başlıkla sıfırlama tetikleyip e-postadaki bağlantının
+> kendi alan adını göstermesini sağlayabilirdi; gerçek kullanıcı tıkladığında belirtecini
+> saldırgana vermiş olurdu.
+
+**Gönderen adresi doğrulanmış olmalı.** Sağlayıcılar rastgele bir alan adından e-posta
+göndermenize izin vermez; DNS'te SPF/DKIM kaydı isterler. Kendi alan adınız yoksa
+sağlayıcının test alan adını kullanın (Resend'de `onboarding@resend.dev`), ama üretimde
+bu adres genelde yalnızca kendi hesabınıza gönderim yapabilir.
+
+Doğrulama: giriş ekranında **Parolamı unuttum** bağlantısı görünüyorsa yapılandırma
+okunmuş demektir. Bağlantı çıkmıyorsa üç zorunlu alandan biri boştur.
+
+---
+
+## 4. Claude Code hook'larını sunucuya bağlama
 
 Hook'lar iki değer okur. Yerel makinenizde bunları güncelleyin:
 
@@ -117,7 +151,7 @@ Unregister-ScheduledTask -TaskName 'AI Task Notifier Backend' -Confirm:$false
 
 ---
 
-## 4. Sonraki dağıtımlar
+## 5. Sonraki dağıtımlar
 
 `main` dalına her push Render'da yeni bir dağıtım tetikler. GitHub Actions aynı push'ta
 testleri, panel derlemesini ve Docker imajını koşturur — CI kırmızıysa Render'ın
@@ -135,9 +169,10 @@ dağıttığı sürüme güvenmeyin.
   sınırı vardır.
 - **API anahtarları ayrı bir yol.** Hook'lar ve `atn` CLI'ı `X-Api-Key` ile gelir, panel
   oturumuyla ilgileri yoktur. Anahtar sızarsa panelden iptal edilir; oturumunuz etkilenmez.
-- **Açık kayıt (register) yoktur.** İlk kullanıcı `Security__BootstrapUserEmail` ile
-  oluşturulur; sonrakileri panelden yalnızca yönetici açar. Panel adresini bilen biri
-  giriş ekranını görür ama kendi kendine hesap açamaz.
+- **Kayıt açıktır.** Panel adresini bilen herkes hesap açabilir. Açılan hesap her zaman
+  üye rolündedir ve yalnızca kendi verisini görür; kimse başkasının görevlerine
+  erişemez. Kötüye kullanım görürseniz `Security__AllowRegistration=false` yapın —
+  mevcut hesaplar etkilenmez. Kayıt denemeleri IP başına dakikada 10 istekle sınırlıdır.
 - **ntfy konu adı hâlâ bir paroladır.** Konuyu bilen herkes bildirimlerinizi okuyabilir.
   Bu, uygulamanın kimlik doğrulamasından bağımsızdır.
 - **Swagger üretimde kapalı** (`Swagger__AlwaysOn=false`). Yerelde ve taşınabilir sürümde

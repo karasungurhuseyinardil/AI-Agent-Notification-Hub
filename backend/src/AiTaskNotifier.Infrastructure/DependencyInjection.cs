@@ -1,7 +1,9 @@
+using AiTaskNotifier.Application.Abstractions.Email;
 using AiTaskNotifier.Application.Abstractions.Notifications;
 using AiTaskNotifier.Application.Abstractions.Persistence;
 using AiTaskNotifier.Application.Abstractions.Security;
 using AiTaskNotifier.Application.Abstractions.Time;
+using AiTaskNotifier.Infrastructure.Email;
 using AiTaskNotifier.Infrastructure.Monitoring;
 using AiTaskNotifier.Infrastructure.Notifications;
 using AiTaskNotifier.Infrastructure.Notifications.Ntfy;
@@ -59,6 +61,11 @@ public static class DependencyInjection
             .SetApplicationName("AiTaskNotifier")
             .PersistKeysToDbContext<AppDbContext>();
 
+        services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
+
+        services.AddSingleton<IRegistrationGate, RegistrationGate>();
+        services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        services.AddSingleton<IPasswordResetNotifier, PasswordResetNotifier>();
         services.AddScoped<IAuditRecorder, AuditRecorder>();
         services.AddScoped<DatabaseInitializer>();
         services.AddHostedService<TaskTimeoutWatcherService>();

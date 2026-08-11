@@ -35,6 +35,36 @@ public static class AuthEndpoints
             .Produces<CurrentUserResponse>()
             .Produces(StatusCodes.Status401Unauthorized);
 
+        group.MapPost("/register", RegisterAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.Login)
+            .WithName("Register")
+            .WithSummary("Yeni hesap açar ve oturumu başlatır")
+            .WithDescription(
+                "Kayıt açıkken herkes hesap açabilir. Açılan hesap her zaman Member rolündedir " +
+                "ve yalnızca kendi verisini görür.")
+            .WithValidation<RegisterRequest>()
+            .Produces<CurrentUserResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
+        group.MapPost("/forgot-password", ForgotPasswordAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.Login)
+            .WithName("ForgotPassword")
+            .WithSummary("Parola sıfırlama bağlantısı gönderir")
+            .WithDescription(
+                "Adres kayıtlı olmasa da 204 döner; farklı davranmak kayıtlı e-postaları " +
+                "sorgulamaya yarardı.")
+            .WithValidation<ForgotPasswordRequest>();
+
+        group.MapPost("/reset-password", ResetPasswordAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.Login)
+            .WithName("ResetPassword")
+            .WithSummary("Sıfırlama belirteciyle yeni parolayı ayarlar")
+            .WithValidation<ResetPasswordRequest>()
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
         group.MapGet("/status", GetStatusAsync)
             .AllowAnonymous()
             .WithName("GetAuthStatus")
@@ -75,6 +105,46 @@ public static class AuthEndpoints
             return TypedResults.Unauthorized();
         }
 
+        await IssueSessionAsync(context, user).ConfigureAwait(false);
+
+        return TypedResults.Ok(user);
+    }
+
+    private static async Task<Ok<CurrentUserResponse>> RegisterAsync(
+        RegisterRequest request,
+        IAuthService service,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        var user = await service.RegisterAsync(request, cancellationToken).ConfigureAwait(false);
+
+        // Kayıttan sonra ayrıca giriş yaptırmıyoruz; kullanıcı doğrudan panele düşer.
+        await IssueSessionAsync(context, user).ConfigureAwait(false);
+
+        return TypedResults.Ok(user);
+    }
+
+    private static async Task<NoContent> ForgotPasswordAsync(
+        ForgotPasswordRequest request,
+        IAuthService service,
+        CancellationToken cancellationToken)
+    {
+        await service.RequestPasswordResetAsync(request, cancellationToken).ConfigureAwait(false);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<NoContent> ResetPasswordAsync(
+        ResetPasswordRequest request,
+        IAuthService service,
+        CancellationToken cancellationToken)
+    {
+        await service.ResetPasswordAsync(request, cancellationToken).ConfigureAwait(false);
+        return TypedResults.NoContent();
+    }
+
+    /// <summary>Oturum çerezini yazar. Giriş ve kayıt aynı talep kümesini üretir.</summary>
+    private static Task IssueSessionAsync(HttpContext context, CurrentUserResponse user)
+    {
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
@@ -96,12 +166,10 @@ public static class AuthEndpoints
 
         var identity = new ClaimsIdentity(claims, SessionAuthenticationDefaults.SchemeName);
 
-        await context.SignInAsync(
+        return context.SignInAsync(
             SessionAuthenticationDefaults.SchemeName,
             new ClaimsPrincipal(identity),
-            new AuthenticationProperties { IsPersistent = true }).ConfigureAwait(false);
-
-        return TypedResults.Ok(user);
+            new AuthenticationProperties { IsPersistent = true });
     }
 
     private static async Task<Ok<AuthStatusResponse>> GetStatusAsync(
@@ -110,12 +178,17 @@ public static class AuthEndpoints
         CancellationToken cancellationToken)
     {
         var loginRequired = await service.IsLoginRequiredAsync(cancellationToken).ConfigureAwait(false);
+        var registrationOpen = await service.IsRegistrationOpenAsync(cancellationToken).ConfigureAwait(false);
 
         var signedIn = loginRequired
                        && principal.Identity?.IsAuthenticated == true
                        && TryGetUserId(principal, out _);
 
-        return TypedResults.Ok(new AuthStatusResponse(loginRequired, signedIn));
+        return TypedResults.Ok(new AuthStatusResponse(
+            loginRequired,
+            signedIn,
+            registrationOpen,
+            service.IsPasswordResetEnabled));
     }
 
     private static async Task LogoutAsync(HttpContext context)

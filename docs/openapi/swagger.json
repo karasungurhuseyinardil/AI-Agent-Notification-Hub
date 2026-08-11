@@ -150,6 +150,152 @@
         }
       }
     },
+    "/api/auth/register": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Yeni hesap açar ve oturumu başlatır",
+        "description": "Kayıt açıkken herkes hesap açabilir. Açılan hesap her zaman Member rolündedir ve yalnızca kendi verisini görür.",
+        "operationId": "Register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RegisterRequest"
+                  }
+                ],
+                "description": "Kendi kendine kayıt isteği."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUserResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/forgot-password": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Parola sıfırlama bağlantısı gönderir",
+        "description": "Adres kayıtlı olmasa da 204 döner; farklı davranmak kayıtlı e-postaları sorgulamaya yarardı.",
+        "operationId": "ForgotPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ForgotPasswordRequest"
+                  }
+                ],
+                "description": "Parola sıfırlama bağlantısı isteği."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/reset-password": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sıfırlama belirteciyle yeni parolayı ayarlar",
+        "operationId": "ResetPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ResetPasswordRequest"
+                  }
+                ],
+                "description": "Sıfırlama bağlantısındaki belirteçle parolayı değiştirme isteği."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/status": {
       "get": {
         "tags": [
@@ -1534,6 +1680,14 @@
           "signedIn": {
             "type": "boolean",
             "description": "İsteği yapanın geçerli bir oturumu var mı."
+          },
+          "registrationEnabled": {
+            "type": "boolean",
+            "description": "Kendi kendine kayıt açık mı; panel \"Kayıt ol\" sekmesini buna bakarak gösterir."
+          },
+          "passwordResetEnabled": {
+            "type": "boolean",
+            "description": "E-posta gönderimi yapılandırılmış mı; panel \"Parolamı unuttum\" bağlantısını buna\r\nbakarak gösterir. SMTP tanımlı değilken bağlantı hiç çıkmaz, çünkü tıklayan kişiye\r\nasla ulaşmayacak bir e-posta vaat edilmiş olurdu."
           }
         },
         "additionalProperties": false,
@@ -2017,6 +2171,17 @@
         "additionalProperties": false,
         "description": "Dashboard ekranının tek istekte ihtiyaç duyduğu her şey."
       },
+      "ForgotPasswordRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Hesabın e-postası."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Parola sıfırlama bağlantısı isteği."
+      },
       "HttpValidationProblemDetails": {
         "type": "object",
         "properties": {
@@ -2382,6 +2547,41 @@
           }
         },
         "additionalProperties": { }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Giriş kimliği."
+          },
+          "password": {
+            "type": "string",
+            "description": "Parola."
+          },
+          "displayName": {
+            "type": "string",
+            "description": "Panelde gösterilecek ad; boşsa e-postadan üretilir.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Kendi kendine kayıt isteği."
+      },
+      "ResetPasswordRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "E-postayla gönderilen belirteç."
+          },
+          "newPassword": {
+            "type": "string",
+            "description": "Yeni parola."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Sıfırlama bağlantısındaki belirteçle parolayı değiştirme isteği."
       },
       "ResetUserPasswordRequest": {
         "type": "object",

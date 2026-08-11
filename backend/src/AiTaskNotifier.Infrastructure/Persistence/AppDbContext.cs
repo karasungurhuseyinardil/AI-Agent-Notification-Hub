@@ -68,6 +68,9 @@ public sealed class AppDbContext : DbContext, IDataProtectionKeyContext
     /// <summary>Panele giriş yapan kullanıcılar.</summary>
     public DbSet<User> Users => Set<User>();
 
+    /// <summary>Parola sıfırlama belirteçleri.</summary>
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+
     /// <summary>
     /// Oturum çerezini imzalayan anahtarlar. Veritabanında durmaları şart: yönetilen
     /// barındırmada kapsayıcı her uyandığında dosya sistemi sıfırlanır, anahtarlar orada

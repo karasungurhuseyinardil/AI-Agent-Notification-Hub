@@ -316,6 +316,11 @@ Veritabanı: `backend/src/AiTaskNotifier.Api/data/aitasknotifier.db`
 | `Persistence:Provider` | `Sqlite` | `Sqlite` ya da `Postgres` |
 | `Persistence:ConnectionString` | `Data Source=data/aitasknotifier.db` | Bağlantı dizesi |
 | `Security:BootstrapApiKey` | *(boş)* | Boşsa anahtar üretilir ve bir kez günlüğe yazılır |
+| `Security:AllowRegistration` | `true` | Ziyaretçiler giriş ekranından kendi hesabını açabilir mi |
+| `Email:Host` | *(boş)* | SMTP sunucusu. Boşsa parola sıfırlama e-postası kapalıdır |
+| `Email:FromAddress` | *(boş)* | Gönderen adresi; sağlayıcıda doğrulanmış olmalı |
+| `Email:AppBaseUrl` | *(boş)* | Sıfırlama bağlantısının adresi (ör. `https://ad.onrender.com`) |
+| `Email:ResetTokenLifetimeMinutes` | `60` | Sıfırlama bağlantısının ömrü |
 | `Security:BootstrapUserEmail` | *(boş)* | Doluysa panel giriş ekranı gösterir; boşsa API anahtarı kipinde kalır |
 | `Security:BootstrapUserPassword` | *(boş)* | Boşsa parola üretilir ve ilk çalıştırma dosyasına yazılır |
 | `Security:SessionLifetimeDays` | `14` | Oturum çerezinin ömrü |
@@ -335,8 +340,8 @@ Ortam değişkeni olarak da verilebilir: `Notifications__Ntfy__Topic=...`
 
 - **Panel oturumu** — e-posta + parola ile giriş, httpOnly `SameSite=Strict` çerez.
   Parolalar PBKDF2-HMAC-SHA256 ile 600.000 turda türetilir; 10 hatalı denemede hesap
-  15 dakika kilitlenir. Açık kayıt (register) uç noktası yoktur; ilk kullanıcı
-  `Security:BootstrapUserEmail` ile, sonrakiler panelden yönetici tarafından açılır.
+  15 dakika kilitlenir. İlk kullanıcı `Security:BootstrapUserEmail` ile açılır; sonrakiler
+  giriş ekranındaki **Kayıt ol** sekmesinden ya da yönetici tarafından eklenir.
 - **API anahtarı** — `X-Api-Key` başlığı. Hook'lar ve `atn` CLI'ı bunu kullanır.
   Her anahtar bir kullanıcıya aittir; anahtarla açılan görev o kullanıcının panelinde çıkar.
 
@@ -360,7 +365,11 @@ modeline bağlanmıştır; yeni bir sorgu eklerken unutulması mümkün değildi
 | **Üye** (`Member`) | Kendi görevleri, anahtarları, kanalları |
 | **Yönetici** (`Admin`) | Aynısı + hesap açma/kapatma, rol değiştirme, parola sıfırlama |
 
-- İlk kullanıcı yöneticidir. Yeni hesaplar panelde **Kullanıcılar** ekranından açılır.
+- İlk kullanıcı yöneticidir. Yeni hesaplar ya ziyaretçinin kendisi tarafından (giriş
+  ekranındaki **Kayıt ol** sekmesi) ya da yönetici tarafından **Kullanıcılar** ekranından
+  açılır. Kayıtla açılan hesap **her zaman üye** rolündedir; kimse kendini yönetici yapamaz.
+- Kayıt `Security:AllowRegistration` ile kapatılabilir. Kayıt denemeleri IP başına dakikada
+  10 istekle sınırlıdır.
 - Yönetici kendi hesabını pasife alamaz ve kendi rolünü kaldıramaz; tek yöneticili bir
   kurulum yanlış bir tıklamayla kilitlenemesin.
 - Hesap silme yoktur: kullanıcı silinseydi görevleri ya birlikte giderdi ya da sahipsiz

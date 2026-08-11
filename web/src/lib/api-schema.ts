@@ -51,6 +51,10 @@ export interface AuthStatusResponse {
   loginRequired: boolean;
   /** İsteği yapanın geçerli bir oturumu var mı. */
   signedIn: boolean;
+  /** Kendi kendine kayıt açık mı; panel "Kayıt ol" sekmesini buna bakarak gösterir. */
+  registrationEnabled: boolean;
+  /** E-posta gönderimi yapılandırılmış mı; panel "Parolamı unuttum" bağlantısını buna bakarak gösterir. SMTP tanımlı değilken bağlantı hiç çıkmaz, çünkü tıklayan kişiye asla ulaşmayacak bir e-posta vaat edilmiş olurdu. */
+  passwordResetEnabled: boolean;
 }
 
 /** Görev iptal isteği. */
@@ -236,6 +240,12 @@ export interface DashboardStatsResponse {
   generatedAt: string;
 }
 
+/** Parola sıfırlama bağlantısı isteği. */
+export interface ForgotPasswordRequest {
+  /** Hesabın e-postası. */
+  email: string;
+}
+
 /** Giriş isteği. */
 export interface LoginRequest {
   /** Giriş kimliği. */
@@ -364,6 +374,24 @@ export interface NotificationResponsePagedResult {
   hasNextPage: boolean;
   /** Önceki sayfa var mı. */
   hasPreviousPage: boolean;
+}
+
+/** Kendi kendine kayıt isteği. */
+export interface RegisterRequest {
+  /** Giriş kimliği. */
+  email: string;
+  /** Parola. */
+  password: string;
+  /** Panelde gösterilecek ad; boşsa e-postadan üretilir. */
+  displayName?: string | null;
+}
+
+/** Sıfırlama bağlantısındaki belirteçle parolayı değiştirme isteği. */
+export interface ResetPasswordRequest {
+  /** E-postayla gönderilen belirteç. */
+  token: string;
+  /** Yeni parola. */
+  newPassword: string;
 }
 
 /** Yöneticinin başka bir kullanıcının parolasını sıfırlaması. */

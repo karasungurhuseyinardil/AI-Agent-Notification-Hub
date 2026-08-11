@@ -1,9 +1,11 @@
+using AiTaskNotifier.Application.Abstractions.Email;
 using AiTaskNotifier.Application.Abstractions.Notifications;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace AiTaskNotifier.IntegrationTests.Infrastructure;
 
@@ -34,6 +36,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
     /// <summary>Ağ yerine belleğe yazan sahte bildirim sağlayıcısı.</summary>
     public RecordingNotificationProvider Notifications { get; } = new();
+
+    /// <summary>E-posta yerine belleğe yazan sahte sıfırlama göndericisi.</summary>
+    public RecordingPasswordResetNotifier PasswordResets { get; } = new();
 
     /// <inheritdoc />
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -73,7 +78,14 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
         // En son kaydedilen sağlayıcı kazanır; gerçek ntfy sağlayıcısını böyle geçersiz kılıyoruz.
         builder.ConfigureTestServices(services =>
-            services.AddSingleton<INotificationProvider>(Notifications));
+        {
+            services.AddSingleton<INotificationProvider>(Notifications);
+
+            // SMTP yapılandırılmadığı için gerçek gönderici kapalı rapor ederdi ve
+            // sıfırlama akışı hiç açılmazdı; testlerde yerine bunu koyuyoruz.
+            services.RemoveAll<IPasswordResetNotifier>();
+            services.AddSingleton<IPasswordResetNotifier>(PasswordResets);
+        });
     }
 
     /// <summary>Yönetici anahtarı ekli bir istemci üretir.</summary>

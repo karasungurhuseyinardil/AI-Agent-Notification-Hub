@@ -17,9 +17,14 @@ interface AuthState {
   isLoading: boolean;
   /** Sunucuda kullanıcı tanımlı mı. */
   loginRequired: boolean;
+  /** Ziyaretçi kendi hesabını açabilir mi. */
+  registrationEnabled: boolean;
+  /** E-posta ile parola sıfırlama yapılandırılmış mı. */
+  passwordResetEnabled: boolean;
   /** Oturum açmış kullanıcı; yoksa null. */
   user: CurrentUser | null;
   login: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string, displayName?: string) => Promise<void>;
   logout: () => Promise<void>;
   /** 401 alan istekler oturumun düştüğünü bu yolla bildirir. */
   onUnauthorized: () => void;
@@ -30,12 +35,16 @@ const AuthContext = createContext<AuthState | null>(null);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isLoading, setIsLoading] = useState(true);
   const [loginRequired, setLoginRequired] = useState(false);
+  const [registrationEnabled, setRegistrationEnabled] = useState(false);
+  const [passwordResetEnabled, setPasswordResetEnabled] = useState(false);
   const [user, setUser] = useState<CurrentUser | null>(null);
 
   const refresh = useCallback(async () => {
     try {
       const status = await api.getAuthStatus();
       setLoginRequired(status.loginRequired);
+      setRegistrationEnabled(status.registrationEnabled);
+      setPasswordResetEnabled(status.passwordResetEnabled);
 
       // Oturum açık görünüyorsa kullanıcıyı da çekiyoruz; çerez geçerli ama kullanıcı
       // pasife alınmış olabilir, o durumda /me 401 döner ve giriş ekranına düşeriz.
@@ -51,6 +60,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setLoginRequired(false);
       }
 
+      // Sunucuya ulaşılamıyorsa kayıt ve sıfırlama bağlantıları gizlenir: açılan form
+      // yalnızca ikinci bir hata üretirdi.
+      setRegistrationEnabled(false);
+      setPasswordResetEnabled(false);
       setUser(null);
     } finally {
       setIsLoading(false);
@@ -65,6 +78,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const signedIn = await api.login(email, password);
     setLoginRequired(true);
     setUser(signedIn);
+  }, []);
+
+  const register = useCallback(async (email: string, password: string, displayName?: string) => {
+    const created = await api.register(email, password, displayName);
+    setLoginRequired(true);
+    setUser(created);
   }, []);
 
   const logout = useCallback(async () => {
@@ -85,8 +104,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [onUnauthorized]);
 
   const value = useMemo<AuthState>(
-    () => ({ isLoading, loginRequired, user, login, logout, onUnauthorized }),
-    [isLoading, loginRequired, user, login, logout, onUnauthorized],
+    () => ({
+      isLoading,
+      loginRequired,
+      registrationEnabled,
+      passwordResetEnabled,
+      user,
+      login,
+      register,
+      logout,
+      onUnauthorized,
+    }),
+    [
+      isLoading,
+      loginRequired,
+      registrationEnabled,
+      passwordResetEnabled,
+      user,
+      login,
+      register,
+      logout,
+      onUnauthorized,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

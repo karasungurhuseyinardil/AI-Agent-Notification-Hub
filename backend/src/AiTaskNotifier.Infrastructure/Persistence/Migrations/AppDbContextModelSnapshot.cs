@@ -240,6 +240,39 @@ namespace AiTaskNotifier.Infrastructure.Persistence.Migrations
                     b.ToTable("Notifications", (string)null);
                 });
 
+            modelBuilder.Entity("AiTaskNotifier.Domain.Entities.PasswordResetToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("ExpiresAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("UsedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("PasswordResetTokens", (string)null);
+                });
+
             modelBuilder.Entity("AiTaskNotifier.Domain.Entities.TaskLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -548,6 +581,17 @@ namespace AiTaskNotifier.Infrastructure.Persistence.Migrations
                     b.Navigation("ChannelConfig");
 
                     b.Navigation("TaskRun");
+                });
+
+            modelBuilder.Entity("AiTaskNotifier.Domain.Entities.PasswordResetToken", b =>
+                {
+                    b.HasOne("AiTaskNotifier.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("AiTaskNotifier.Domain.Entities.TaskLog", b =>
