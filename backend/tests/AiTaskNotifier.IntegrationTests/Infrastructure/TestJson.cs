@@ -35,6 +35,16 @@ public static class TestJson
         return client.PostAsJsonAsync(url, payload, Json);
     }
 
+    /// <summary>JSON gövdeli PUT gönderir.</summary>
+    /// <param name="client">HTTP istemcisi.</param>
+    /// <param name="url">Hedef adres.</param>
+    /// <param name="payload">Gövde.</param>
+    public static Task<HttpResponseMessage> PutJsonAsync(this HttpClient client, string url, object payload)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        return client.PutAsJsonAsync(url, payload, Json);
+    }
+
     /// <summary>JSON gövdeli PATCH gönderir.</summary>
     /// <param name="client">HTTP istemcisi.</param>
     /// <param name="url">Hedef adres.</param>

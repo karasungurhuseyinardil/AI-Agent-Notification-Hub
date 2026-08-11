@@ -102,11 +102,19 @@ public sealed class NotificationService : INotificationService
                        ?? throw new BadRequestException($"{request.Channel} kanalı için kayıtlı sağlayıcı yok.");
 
         var configs = await _channels.GetByChannelAsync(request.Channel, cancellationToken).ConfigureAwait(false);
-        var config = configs.FirstOrDefault(item => item.IsEnabled) ?? configs.FirstOrDefault();
+
+        // Yalnızca etkin yapılandırma kabul edilir. Önceden pasif olana geri düşülüyordu
+        // ve test gönderimi kuyruğu atlayıp doğrudan sağlayıcıyı çağırdığı için
+        // dağıtıcının "kanal devre dışı" kontrolü de devreye girmiyordu: kullanıcı kanalı
+        // pasife alıyor, test düğmesi yine telefonu titretiyordu.
+        var config = configs.FirstOrDefault(item => item.IsEnabled);
 
         if (config is null)
         {
-            throw new BadRequestException($"{request.Channel} kanalı için yapılandırma bulunamadı.");
+            throw new BadRequestException(
+                configs.Count == 0
+                    ? $"{request.Channel} kanalı için yapılandırma bulunamadı."
+                    : $"{request.Channel} kanalı pasif. Test göndermek için önce etkinleştirin.");
         }
 
         var message = new NotificationMessage(

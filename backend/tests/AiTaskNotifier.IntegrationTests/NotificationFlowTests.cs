@@ -193,4 +193,82 @@ public sealed class NotificationFlowTests : IClassFixture<ApiFactory>
         ntfy.IsProviderRegistered.ShouldBeTrue();
         ntfy.Settings["topic"].ShouldBe("integration-test");
     }
+
+    /// <summary>
+    /// Kanal pasifken hiçbir yol gönderim yapmamalı. Test gönderimi kuyruğu atlayıp
+    /// doğrudan sağlayıcıyı çağırdığı için dağıtıcının "kanal devre dışı" kontrolüne
+    /// hiç uğramıyor; kontrolü kendi başına yapması gerekiyor.
+    /// </summary>
+    [Fact]
+    public async Task Pasif_kanala_test_gonderimi_yapilmaz()
+    {
+        // Kendi örneği: kanalı pasife almak sınıftaki diğer testlerin gönderimini bozardı.
+        using var factory = new ApiFactory();
+        using var client = factory.CreateAuthenticatedClient();
+
+        var channels = await (await client.GetAsync("/api/notifications/channels"))
+            .ReadAsync<IReadOnlyList<NotificationChannelResponse>>();
+
+        var ntfy = channels.ShouldHaveSingleItem();
+
+        await client.PutJsonAsync($"/api/notifications/channels/{ntfy.Id}", new
+        {
+            channel = "Ntfy",
+            name = ntfy.Name,
+            isEnabled = false,
+        });
+
+        factory.Notifications.Clear();
+
+        var response = await client.PostJsonAsync(
+            "/api/notifications/test",
+            new { channel = "Ntfy", message = "pasif kanal testi" });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        factory.Notifications.Sent.ShouldBeEmpty();
+
+        // Yeniden etkinleştirilince yol tekrar açılmalı.
+        await client.PutJsonAsync($"/api/notifications/channels/{ntfy.Id}", new
+        {
+            channel = "Ntfy",
+            name = ntfy.Name,
+            isEnabled = true,
+        });
+
+        (await client.PostJsonAsync("/api/notifications/test", new { channel = "Ntfy", message = "tekrar" }))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    /// <summary>
+    /// Pasif kanal görev bittiğinde de kuyruğa girmemeli; bu yol kanal listesini
+    /// <c>IsEnabled</c> ile süzüyor ama testi olmadan sessizce bozulabilir.
+    /// </summary>
+    [Fact]
+    public async Task Pasif_kanal_gorev_bitiminde_kuyruga_girmez()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateAuthenticatedClient();
+
+        var channels = await (await client.GetAsync("/api/notifications/channels"))
+            .ReadAsync<IReadOnlyList<NotificationChannelResponse>>();
+
+        var ntfy = channels.ShouldHaveSingleItem();
+
+        await client.PutJsonAsync($"/api/notifications/channels/{ntfy.Id}", new
+        {
+            channel = "Ntfy",
+            name = ntfy.Name,
+            isEnabled = false,
+        });
+
+        var task = await (await client.PostJsonAsync("/api/tasks", new { title = "Pasif kanal" }))
+            .ReadAsync<TaskRunDetailResponse>();
+
+        await client.PostJsonAsync($"/api/tasks/{task.Id}/complete", new { success = true });
+
+        var notifications = (await (await client.GetAsync($"/api/notifications?taskRunId={task.Id}"))
+            .ReadAsync<PagedResult<NotificationResponse>>()).Items;
+
+        notifications.ShouldBeEmpty();
+    }
 }
