@@ -51,14 +51,18 @@ COPY --from=build --chown=atn:atn /app ./
 
 USER atn
 
+# PORT'u uygulama okur ve 0.0.0.0'a bağlanır (bkz. Program.cs). Buradaki değer yalnızca
+# varsayılan: barındırma platformu kendi portunu bildirdiğinde onu ezer.
+#
+# Bağlama işi ASPNETCORE_URLS ile yapılamıyor — appsettings.json'daki "Urls" host
+# yapılandırmasının üstüne bindiği için kapsayıcı localhost'a bağlanıyor ve dışarıdan
+# erişilemiyordu.
 ENV DOTNET_RUNNING_IN_CONTAINER=true \
     ASPNETCORE_ENVIRONMENT=Production \
+    PORT=8080 \
     Persistence__Provider=Postgres \
     Hosting__UseForwardedHeaders=true
 
 EXPOSE 8080
 
-# Barındırma platformu dinlenecek portu PORT ile bildirir; sabit yazılamaz. appsettings.json
-# içindeki "Urls" localhost'a bağlıdır ve kapsayıcı dışından erişilemez, bu yüzden burada
-# 0.0.0.0 ile geçersiz kılınıyor.
-ENTRYPOINT ["/bin/sh", "-c", "ASPNETCORE_URLS=http://0.0.0.0:${PORT:-8080} exec dotnet AiTaskNotifier.Api.dll"]
+ENTRYPOINT ["dotnet", "AiTaskNotifier.Api.dll"]

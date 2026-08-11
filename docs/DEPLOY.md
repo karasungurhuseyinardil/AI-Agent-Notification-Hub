@@ -156,6 +156,14 @@ hesabı yönetici yapar — panelde bir şey kaybolmaz.
 
 ## Sorun giderme
 
+**Dağıtım "no open ports detected on 0.0.0.0" ile takılıyor.**
+Uygulama kapsayıcı dışından erişilemeyen bir adrese bağlanmış. Log'da
+`Now listening on: http://0.0.0.0:<port>` satırını arayın; `localhost` yazıyorsa
+platformun bildirdiği `PORT` okunmamış demektir. Uygulama bu değeri
+[`Program.cs`](../backend/src/AiTaskNotifier.Api/Program.cs) içinde yapılandırmanın en
+üstüne yazar; `ASPNETCORE_URLS` ile geçersiz kılmak **çalışmaz**, çünkü
+`appsettings.json`'daki `Urls` host yapılandırmasının üstüne biner.
+
 **Panel açılıyor ama giriş ekranı yerine API anahtarı kutusu çıkıyor.**
 `Security__BootstrapUserEmail` boş kalmış; uygulama kullanıcı oluşturmamış. Değeri girip
 servisi yeniden başlatın.

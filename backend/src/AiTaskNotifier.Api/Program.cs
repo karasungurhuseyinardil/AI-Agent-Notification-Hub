@@ -69,6 +69,27 @@ try
         builder.Configuration.Sources.Insert(0, new MemoryConfigurationSource { InitialData = overrides });
     }
 
+    // Barındırma platformları (Render, Fly, Cloud Run) dinlenecek portu PORT ile bildirir
+    // ve kapsayıcının dışarıdan erişilebilmesi için 0.0.0.0'a bağlanmak şarttır.
+    //
+    // Bunu ASPNETCORE_URLS ile yapmak yetmiyor: o değer *host* yapılandırmasına yazılır,
+    // appsettings.json ise onun üstüne binen *uygulama* yapılandırmasıdır. Yani
+    // appsettings.json'daki "Urls" (localhost:5130) ortam değişkenini eziyor ve kapsayıcı
+    // yalnızca kendi içinden erişilebilir hâle geliyordu — platform açık port göremediği
+    // için dağıtım "no open ports detected" ile takılıyordu.
+    //
+    // Kaynak sona eklenir; en son eklenen kaynak kazanır ve appsettings.json'ı geçersiz kılar.
+    // Satır yalnızca PORT tanımlıysa çalışır, yerel ve taşınabilir kurulum 5130'da kalır.
+    var listenPort = Environment.GetEnvironmentVariable("PORT");
+
+    if (!string.IsNullOrWhiteSpace(listenPort))
+    {
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Urls"] = $"http://0.0.0.0:{listenPort.Trim()}",
+        });
+    }
+
     // preserveStaticLogger: statik Log.Logger dondurulmaz. Tümleşik testler aynı süreçte
     // birden fazla uygulama örneği kurar; dondurulmuş günlükçü ikinci örnekte
     // "The logger is already frozen" ile patlar. Statik günlükçü yalnızca önyükleme ve
