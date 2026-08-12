@@ -6,11 +6,13 @@ import { useAuth } from '@/lib/auth-context';
 import { Key, Database, Terminal, Check, Copy, Eye, EyeOff } from 'lucide-react';
 
 export const SettingsPage: React.FC = () => {
-  const { loginRequired, user } = useAuth();
+  const { loginRequired } = useAuth();
 
-  // Tarayıcı anahtarı ve sunucu adresleri kurulum bilgisidir; sıradan üyeyi ilgilendirmez.
-  // Anahtarlı kipte hiç hesap yoktur (yerel kurulum), orada kutular herkese açık kalır.
-  const canSeeSystemInfo = !loginRequired || user?.role === 'Admin';
+  // Tarayıcı anahtarı ve sunucu bilgileri yalnızca anahtarlı kipte anlamlıdır. Oturumlu
+  // kipte istekleri çerez imzalar: anahtar hiç okunmaz, kutu boş bir değer gösterir ve
+  // kullanıcıyı agent'lar için üretilmiş bir anahtarı panele yapıştırmaya iterdi.
+  // Sunucu kutusundaki adres de sabit yazılı; oturumlu kurulum localhost'ta değildir.
+  const canSeeSystemInfo = !loginRequired;
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [apiKey, setApiKey] = useState(getStoredApiKey());
   // Anahtar bir paroladır: omuz üstünden okunmasın diye kapalı başlar.
