@@ -65,13 +65,43 @@ Servis ayağa kalkınca `https://<ad>.onrender.com` adresini açın; giriş ekra
 ### Ücretsiz katmanın iki sonucu
 
 - **Uyuma:** 15 dakika istek almayan servis uyur. Sonraki istek onu uyandırır ama
-  30–60 saniye bekler. Hook'lar bunu biliyor: uzak adres kullanıldığında zaman aşımı
-  otomatik olarak 60 saniyeye çıkıyor, yani ilk bildirim gecikir ama kaybolmaz.
+  30–60 saniye bekler ve bu sürede Render'ın kendi "service waking up" sayfası görünür.
+  Hook'lar bunu biliyor: uzak adres kullanıldığında zaman aşımı otomatik olarak
+  60 saniyeye çıkıyor, yani ilk bildirim gecikir ama kaybolmaz.
+  Uyumayı önlemek için aşağıya bakın.
 - **Zaman aşımı gözcüsü uyurken çalışmaz.** Uygulama uyuduğu sürece "sessiz kalan görevi
   `TimedOut` yap" kontrolü de durur. `render.yaml` bu yüzden toleransı 240 dakikaya
   çıkarıyor: uyanınca hâlâ süren görevler yanlışlıkla düşmesin.
 
 Bu ikisi rahatsız ederse Render'ın Starter katmanı (aylık 7 USD) uyumayı kaldırır.
+
+### Servisi uyanık tutma (ücretsiz)
+
+Dışarıdan düzenli aralıkla `/health` yoklanırsa servis hiç uyumaz. Bu uç nokta kimlik
+istemez ve veritabanına dokunmaz; yoklama boşuna sorgu üretmez.
+
+**Saat bütçesine dikkat.** Ücretsiz katman ayda **750 örnek saati** verir. 7/24 uyanık
+tutmak ≈ 730 saat eder, yani sınıra yapışırsınız ve aşarsanız Render servisi ay sonuna
+kadar askıya alır. Bu yüzden yoklamayı çalışma saatlerinizle sınırlayın: günde 18 saat
+≈ 558 saat/ay, rahat pay bırakır. Kalan saatlerde servis uyur ve ilk istek onu uyandırır.
+
+GitHub Actions bu iş için uygun değil: depo private ise Free plan ayda 2.000 Actions
+dakikası verir, 10 dakikalık yoklama ise 4.320 dakika ister.
+
+**cron-job.org ile kurulum** (ücretsiz, kart istemez):
+
+1. <https://console.cron-job.org> üzerinde hesap açın.
+2. **Create cronjob** deyin.
+3. **Title:** `AI Task Notifier — uyanık tut`
+4. **URL:** `https://<ad>.onrender.com/health`
+5. **Execution schedule → Every 10 minutes**, ardından saat aralığını daraltın
+   (ör. 07:00–01:00). Zaman dilimini `Europe/Istanbul` seçin.
+6. **Save**.
+
+Doğrulama: birkaç tur sonra işin geçmişinde `200` yanıtlarını görmelisiniz. Paneli
+açtığınızda Render'ın bekleme sayfası artık çıkmamalı.
+
+Aynısı UptimeRobot ile de yapılabilir; oradaki karşılığı 5 dakikalık HTTP(s) monitörüdür.
 
 ---
 
