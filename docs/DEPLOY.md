@@ -234,8 +234,9 @@ dağıttığı sürüme güvenmeyin.
   mevcut hesaplar etkilenmez. Kayıt denemeleri IP başına dakikada 10 istekle sınırlıdır.
 - **ntfy konu adı hâlâ bir paroladır.** Konuyu bilen herkes bildirimlerinizi okuyabilir.
   Bu, uygulamanın kimlik doğrulamasından bağımsızdır.
-- **Swagger üretimde kapalı** (`Swagger__AlwaysOn=false`). Yerelde ve taşınabilir sürümde
-  açık kalır.
+- **Swagger varsayılan olarak kapalı.** Yalnızca `ASPNETCORE_ENVIRONMENT=Development`
+  iken kendiliğinden açılır; taşınabilir sürüm ve servis `Production` çalıştığı için
+  orada da kapalıdır. Açmak isterseniz `Swagger__AlwaysOn=true`.
 
 ### Birden fazla kişi
 

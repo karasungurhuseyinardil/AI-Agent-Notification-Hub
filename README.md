@@ -277,7 +277,7 @@ render.yaml            Render Blueprint tanımı                       (Sprint 5
 
 Yayım sırasında panel derlemesi `backend/src/AiTaskNotifier.Api/wwwroot` altına kopyalanır
 ve derlemeye gömülür; bu klasör depoya girmez. `wwwroot` yoksa uygulama yalnızca API olarak
-çalışır ve kök adres Swagger'a yönlendirir.
+çalışır; Swagger açıksa kök adres `/swagger`'a yönlendirir, kapalıysa kök adres boştur.
 
 ## Geliştirme
 
@@ -331,7 +331,7 @@ Veritabanı: `backend/src/AiTaskNotifier.Api/data/aitasknotifier.db`
 | `Notifications:Dispatcher:MaxAttempts` | `5` | Bildirim yeniden deneme sayısı |
 | `Tasks:Monitoring:DefaultTimeoutMinutes` | `120` | Sessiz kalan görevin zaman aşımı; `0` kapatır |
 | `Hosting:UseForwardedHeaders` | `false` | Ters vekil arkasında gerçek istemci IP'sini `X-Forwarded-For`'dan oku |
-| `Swagger:AlwaysOn` | `true` | Üretimde kapatılabilir |
+| `Swagger:AlwaysOn` | `false` | Swagger UI ve `swagger.json`. Yalnızca `Development` ortamında kendiliğinden açılır; başka ortamda açmak için `true` verin |
 
 Ortam değişkeni olarak da verilebilir: `Notifications__Ntfy__Topic=...`
 

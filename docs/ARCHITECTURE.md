@@ -265,7 +265,8 @@ isteği yapanı göremezdi. `/api/auth/me` gibi "kim oturum açtı" soruları ya
 Panel derlemesi yayım sırasında `AiTaskNotifier.Api/wwwroot` altına kopyalanır ve
 `EmbeddedResource` olarak derlemeye girer. Uygulama açılışta önce gömülü kaynağı,
 bulamazsa exe'nin yanındaki fiziksel `wwwroot` klasörünü dener; ikisi de yoksa panel
-servis edilmez ve kök adres Swagger'a yönlenir.
+servis edilmez; Swagger açıksa kök adres `/swagger`'a yönlenir, kapalıysa yönlendirme
+kurulmaz.
 
 ### Tümleşik testlerde neden gerçek SQLite dosyası?
 

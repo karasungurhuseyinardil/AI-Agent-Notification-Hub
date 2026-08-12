@@ -6,7 +6,11 @@ import { useAuth } from '@/lib/auth-context';
 import { Key, Database, Terminal, Check, Copy, Eye, EyeOff } from 'lucide-react';
 
 export const SettingsPage: React.FC = () => {
-  const { loginRequired } = useAuth();
+  const { loginRequired, user } = useAuth();
+
+  // Tarayıcı anahtarı ve sunucu adresleri kurulum bilgisidir; sıradan üyeyi ilgilendirmez.
+  // Anahtarlı kipte hiç hesap yoktur (yerel kurulum), orada kutular herkese açık kalır.
+  const canSeeSystemInfo = !loginRequired || user?.role === 'Admin';
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [apiKey, setApiKey] = useState(getStoredApiKey());
   // Anahtar bir paroladır: omuz üstünden okunmasın diye kapalı başlar.
@@ -49,6 +53,7 @@ if [ $? -eq 0 ]; then atn done; else atn fail "Testler başarısız"; fi`;
         {loginRequired && <ChangePasswordCard />}
 
         {/* API Key Box */}
+        {canSeeSystemInfo && (
         <div className="p-6 rounded-2xl glass-panel space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -109,8 +114,10 @@ if [ $? -eq 0 ]; then atn done; else atn fail "Testler başarısız"; fi`;
             )}
           </div>
         </div>
+        )}
 
         {/* Backend Info Box */}
+        {canSeeSystemInfo && (
         <div className="p-6 rounded-2xl glass-panel space-y-4 text-xs">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
@@ -146,6 +153,7 @@ if [ $? -eq 0 ]; then atn done; else atn fail "Testler başarısız"; fi`;
             </div>
           </div>
         </div>
+        )}
       </div>
 
       {/* Integration Helper Box */}

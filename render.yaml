@@ -81,7 +81,7 @@ services:
         value: "true"
 
       # Swagger kapalı: internete açık bir kurulumda API yüzeyini olduğu gibi yayınlamak
-      # gereksiz. Yerelde ve taşınabilir sürümde açık kalmaya devam eder.
+      # gereksiz. Varsayılan da budur; burada açıkça yazılı olması niyeti belgeliyor.
       - key: Swagger__AlwaysOn
         value: "false"
 

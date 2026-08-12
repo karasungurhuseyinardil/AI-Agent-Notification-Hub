@@ -167,7 +167,12 @@ try
     app.UseAuthentication();
     app.UseAuthorization();
 
-    if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Swagger:AlwaysOn", defaultValue: true))
+    // Swagger tüm uç noktaları ve şemaları anonim olarak listeler; sunucuya açılan kurulumda
+    // kapalıdır. Ayar açıkça verilmişse ortamı ezer, verilmemişse yalnızca geliştirmede açılır.
+    var swaggerEnabled = app.Configuration.GetValue<bool?>("Swagger:AlwaysOn")
+        ?? app.Environment.IsDevelopment();
+
+    if (swaggerEnabled)
     {
         app.UseSwagger();
         app.UseSwaggerUI(options =>
@@ -178,7 +183,8 @@ try
     }
 
     // Panel servis ediliyorsa kök adres panele aittir; Swagger yönlendirmesi kurulmaz.
-    app.MapMetaEndpoints(redirectRootToSwagger: !panelServed);
+    // Swagger kapalıyken de kurulmaz: yönlendirme yalnızca 404'e çıkardı.
+    app.MapMetaEndpoints(redirectRootToSwagger: !panelServed && swaggerEnabled);
     app.MapAuthEndpoints();
     app.MapUserEndpoints();
     app.MapTaskEndpoints();
