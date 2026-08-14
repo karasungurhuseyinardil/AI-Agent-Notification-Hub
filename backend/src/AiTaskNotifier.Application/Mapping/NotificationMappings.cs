@@ -26,7 +26,8 @@ public static class NotificationMappings
         record.AttemptCount,
         record.SentAt,
         record.LastError,
-        record.CreatedAt);
+        record.CreatedAt,
+        record.ClickUrl);
 
     /// <summary>
     /// Kanal yapılandırmasını dış temsile çevirir; sır içerdiği anlaşılan ayarları maskeler.

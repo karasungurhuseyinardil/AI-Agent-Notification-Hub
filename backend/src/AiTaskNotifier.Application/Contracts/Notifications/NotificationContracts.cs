@@ -70,6 +70,7 @@ public sealed record SendNotificationRequest(
 /// <param name="SentAt">Gönderim anı.</param>
 /// <param name="LastError">Son hata.</param>
 /// <param name="CreatedAt">Kuyruğa alınma anı.</param>
+/// <param name="ClickUrl">Bildirime dokununca açılacak adres; tanımlı değilse boş.</param>
 public sealed record NotificationResponse(
     Guid Id,
     Guid? TaskRunId,
@@ -81,7 +82,8 @@ public sealed record NotificationResponse(
     int AttemptCount,
     DateTimeOffset? SentAt,
     string? LastError,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string? ClickUrl = null);
 
 /// <summary>Bir kanalın canlı testini ister.</summary>
 /// <param name="Channel">Test edilecek kanal.</param>

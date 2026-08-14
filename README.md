@@ -145,6 +145,11 @@ Hook'ları kurun, bir daha hiçbir şey yazmayın:
   `.\scripts\service\install-watcher.ps1 -StartNow` · [ayrıntı](scripts/README.md#kesintiler)
 - **Token tüketimi** aynı bildirimde: o maddenin tüketimi, altında günlük ve son 7 günlük
   toplam. Ayrıntı: [Token tüketimi](#token-tüketimi).
+- **Bildirime dokununca** panelde o görevin ayrıntısı açılır — `Panel:BaseUrl` doluysa.
+- **Başlangıç bildirimleri fazlaysa** kanalın en düşük önceliğini `Default` yapın
+  (Bildirimler → kanal → *En düşük öncelik*): "görev kuyruğa alındı" satırları düşer,
+  bekleyen ve biten görev bildirimleri gelmeye devam eder. Eşik agent'ın `notify` isteğini
+  de bağlar — kanalın sahibi neyin telefonuna düşeceğine karar verir.
 - Kurulum ve `settings.json` örneği: [scripts/README.md](scripts/README.md)
 
 Backend kapalıyken hook olayı sessizce kuyruğa yazar ve bildirim gelmez; bunu bir kez
@@ -361,6 +366,7 @@ Veritabanı: `backend/src/AiTaskNotifier.Api/data/aitasknotifier.db`
 | `Security:SessionLifetimeDays` | `14` | Oturum çerezinin ömrü |
 | `Security:UseSecureCookies` | *(ortama göre)* | Çerez yalnızca HTTPS'te gitsin mi. Development dışında açık |
 | `Security:RateLimitPerMinute` | `300` | API anahtarı başına dakikalık istek sınırı |
+| `Panel:BaseUrl` | *(boş)* | Panelin dış adresi. Doluysa bildirime dokununca görev ayrıntısı açılır; boşsa `Email:AppBaseUrl` kullanılır |
 | `Notifications:Ntfy:Topic` | *(boş)* | Boşsa gizli bir konu üretilir |
 | `Notifications:Dispatcher:MaxAttempts` | `5` | Bildirim yeniden deneme sayısı |
 | `Tasks:Monitoring:DefaultTimeoutMinutes` | `120` | Sessiz kalan görevin zaman aşımı; `0` kapatır |

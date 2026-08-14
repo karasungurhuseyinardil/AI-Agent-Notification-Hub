@@ -114,6 +114,22 @@ public sealed class NotificationQueueTests
     }
 
     [Fact]
+    public async Task EnqueueForTask_force_oncelik_esigini_asamaz()
+    {
+        // Claude Code hook'u her istemde notify ile bir "kuyruğa alındı" kaydı açıyor ve o
+        // taslak Low öncelikli. Eşiği Default yapan kullanıcı başlangıç bildirimlerinden
+        // kurtulmalı; force bunu da ezseydi ayarın hiçbir etkisi olmazdı.
+        WithChannels(NtfyChannel(minimum: NotificationPriority.Default));
+        var queue = CreateQueue();
+
+        (await queue.EnqueueForTaskAsync(CreateTask(TaskRunStatus.Pending), null, force: true))
+            .ShouldBeEmpty();
+
+        // Biten görev Default öncelikli: eşiği geçer ve düşmeye devam eder.
+        (await queue.EnqueueForTaskAsync(CreateTask(TaskRunStatus.Succeeded), null)).Count.ShouldBe(1);
+    }
+
+    [Fact]
     public async Task EnqueueForTask_kanal_tetikleyicisi_tanimliysa_ona_uyar()
     {
         WithChannels(NtfyChannel(triggers: "BuildRunning,Failed"));

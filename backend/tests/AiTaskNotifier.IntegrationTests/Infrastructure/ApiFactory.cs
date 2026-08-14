@@ -31,6 +31,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     /// <summary>Testlerin kullandığı panel parolası.</summary>
     public const string UserPassword = "integration-test-password";
 
+    /// <summary>Bildirim bağlantılarının kurulduğu panel adresi.</summary>
+    public const string PanelBaseUrl = "https://atn.test";
+
     private readonly string _databasePath =
         Path.Combine(Path.GetTempPath(), $"atn-test-{Guid.NewGuid():N}.db");
 
@@ -77,6 +80,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
                 ["Backup:Directory"] = BackupDirectory,
 
                 ["Notifications:Ntfy:Topic"] = "integration-test",
+
+                // Bildirimlerdeki "görev ayrıntısına git" bağlantısının kurulduğu adres.
+                ["Panel:BaseUrl"] = PanelBaseUrl,
                 ["Serilog:MinimumLevel:Default"] = "Warning",
 
                 // Sink adlandırılmış olduğu için yola nokta atışı müdahale edebiliyoruz.

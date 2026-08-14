@@ -51,6 +51,7 @@ public static class DependencyInjection
         services.Configure<TaskMonitoringOptions>(configuration.GetSection(TaskMonitoringOptions.SectionName));
         services.Configure<DataRetentionOptions>(configuration.GetSection(DataRetentionOptions.SectionName));
         services.Configure<BackupOptions>(configuration.GetSection(BackupOptions.SectionName));
+        services.Configure<PanelOptions>(configuration.GetSection(PanelOptions.SectionName));
         services.Configure<ModelPricingOptions>(configuration.GetSection(ModelPricingOptions.SectionName));
 
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
@@ -194,6 +195,7 @@ public static class DependencyInjection
         });
 
         services.AddSingleton<INotificationProvider, NtfyNotificationProvider>();
+        services.AddSingleton<IPanelLinkProvider, PanelLinkProvider>();
 
         services.AddSingleton<INotificationProviderResolver, NotificationProviderResolver>();
         services.AddHostedService<NotificationDispatcherService>();

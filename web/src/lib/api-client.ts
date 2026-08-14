@@ -254,6 +254,23 @@ export const api = {
 
   createBackup: () => request<BackupFile>('/api/backups', { method: 'POST' }),
 
+  /**
+   * Yedeği indirir. Düz bir bağlantı kullanılamıyor: uç nokta `X-Api-Key` başlığı istiyor,
+   * tarayıcı ise `<a href>` isteğine özel başlık koymaz. Dosya bellekte tutulup nesne
+   * adresi üzerinden kaydettiriliyor.
+   */
+  downloadBackup: async (fileName: string) => {
+    const response = await fetch(`/api/backups/${encodeURIComponent(fileName)}`, {
+      headers: { 'X-Api-Key': getStoredApiKey() },
+    });
+
+    if (!response.ok) {
+      throw new ApiError(response.status, 'Yedek indirilemedi');
+    }
+
+    return response.blob();
+  },
+
   // Tasks
   getTasks: (params: {
     status?: string;

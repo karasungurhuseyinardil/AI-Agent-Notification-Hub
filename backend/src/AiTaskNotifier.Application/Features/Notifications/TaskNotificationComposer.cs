@@ -21,6 +21,15 @@ public sealed class TaskNotificationComposer : ITaskNotificationComposer
     /// </summary>
     private const int HeadingMaxLength = 64;
 
+    private readonly IPanelLinkProvider? _links;
+
+    /// <summary>Yeni bir <see cref="TaskNotificationComposer"/> oluşturur.</summary>
+    /// <param name="links">
+    /// Panel bağlantısı üretici. Verilmezse bildirim bağlantısız kalır — metin üretimi
+    /// panel adresine bağımlı olmamalı, bu yüzden bağımlılık isteğe bağlıdır.
+    /// </param>
+    public TaskNotificationComposer(IPanelLinkProvider? links = null) => _links = links;
+
     /// <inheritdoc />
     public NotificationDraft Compose(
         TaskRun task,
@@ -54,7 +63,10 @@ public sealed class TaskNotificationComposer : ITaskNotificationComposer
             body.ToString().TrimEnd(),
             ResolvePriority(task),
             BuildTags(task),
-            ClickUrl: null);
+
+            // Bildirime dokununca panelde görevin ayrıntısı açılır. Panel adresi
+            // yapılandırılmamışsa bağlantı hiç konmaz.
+            ClickUrl: _links?.TaskUrl(task.Id));
     }
 
     /// <summary>

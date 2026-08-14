@@ -2702,6 +2702,11 @@
             "type": "string",
             "description": "Kuyruğa alınma anı.",
             "format": "date-time"
+          },
+          "clickUrl": {
+            "type": "string",
+            "description": "Bildirime dokununca açılacak adres; tanımlı değilse boş.",
+            "nullable": true
           }
         },
         "additionalProperties": false,

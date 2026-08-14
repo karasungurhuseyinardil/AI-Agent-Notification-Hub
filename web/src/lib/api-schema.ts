@@ -406,6 +406,8 @@ export interface NotificationResponse {
   lastError?: string | null;
   /** Kuyruğa alınma anı. */
   createdAt: string;
+  /** Bildirime dokununca açılacak adres; tanımlı değilse boş. */
+  clickUrl?: string | null;
 }
 
 /** Sayfalı sorgu sonucu. */

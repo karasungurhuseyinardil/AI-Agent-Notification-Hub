@@ -159,9 +159,18 @@ public sealed class NotificationQueue : INotificationQueue
     }
 
     /// <summary>
-    /// Kanal kuralı: <paramref name="force"/> her şeyi geçer; yapılandırmada tetikleyici durum
-    /// listesi varsa ona bakılır; yoksa varsayılan olarak yalnızca terminal durumlar bildirim üretir.
+    /// Kanal kuralı: öncelik eşiği her koşulda geçerlidir; <paramref name="force"/> yalnızca
+    /// tetikleyici durum listesini atlar. Liste tanımlıysa ona bakılır, yoksa varsayılan olarak
+    /// yalnızca terminal durumlar bildirim üretir.
     /// </summary>
+    /// <remarks>
+    /// Öncelik eşiğinin <c>force</c>'u da bağlaması bilinçli. Çağıran "bunu bildir" diyebilir
+    /// ama kanalın sahibi "bu kadar önemsiz şeyi telefonuma gönderme" diyebilmeli: Claude Code
+    /// hook'u her istemde <c>notify</c> ile bir "görev kuyruğa alındı" kaydı açıyor ve bu
+    /// bildirim <see cref="NotificationPriority.Low"/>. Eşiği <c>Default</c> yapan kullanıcı
+    /// başlangıç bildirimlerinden kurtulur, bekleyen ve biten görev bildirimleri düşmeye devam
+    /// eder.
+    /// </remarks>
     private bool ShouldSend(
         NotificationChannelConfig config,
         TaskRunStatus status,
@@ -176,14 +185,14 @@ public sealed class NotificationQueue : INotificationQueue
             return false;
         }
 
-        if (force)
-        {
-            return true;
-        }
-
         if (priority < config.MinimumPriority)
         {
             return false;
+        }
+
+        if (force)
+        {
+            return true;
         }
 
         var triggers = NotificationMappings.ParseTriggerStatuses(config.TriggerStatuses);

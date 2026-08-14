@@ -57,6 +57,9 @@ public sealed class NotificationFlowTests : IClassFixture<ApiFactory>
         notifications[0].Status.ShouldBe(NotificationDeliveryStatus.Pending);
         notifications[0].Title.ShouldBe("🟢 Cosmalyze · Build");
         notifications[0].Body.ShouldContain("Test 38/38");
+
+        // Bildirime dokununca panelde görevin ayrıntısı açılmalı.
+        notifications[0].ClickUrl.ShouldBe($"{ApiFactory.PanelBaseUrl}/tasks/{task.Id}");
     }
 
     [Fact]

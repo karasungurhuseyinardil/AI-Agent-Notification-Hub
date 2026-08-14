@@ -1,7 +1,9 @@
+using AiTaskNotifier.Application.Abstractions.Notifications;
 using AiTaskNotifier.Application.Contracts.Dashboard;
 using AiTaskNotifier.Application.Features.Notifications;
 using AiTaskNotifier.Domain.Entities;
 using AiTaskNotifier.Domain.Enums;
+using NSubstitute;
 using Shouldly;
 
 namespace AiTaskNotifier.Application.Tests.Notifications;
@@ -89,6 +91,28 @@ public sealed class TaskNotificationComposerTests
 
         // Satır sonu platformdan bağımsız olmalı.
         draft.Body.ShouldNotContain("\r");
+    }
+
+    [Fact]
+    public void Compose_panel_adresi_varsa_gorev_baglantisi_koyar()
+    {
+        var task = new TaskRun { Title = "Build", StartedAt = Start, LastHeartbeatAt = Start };
+        task.ApplyStatus(TaskRunStatus.Succeeded, Start.AddMinutes(1));
+
+        var links = Substitute.For<IPanelLinkProvider>();
+        links.TaskUrl(task.Id).Returns($"https://atn.example/tasks/{task.Id}");
+
+        new TaskNotificationComposer(links).Compose(task).ClickUrl
+            .ShouldBe($"https://atn.example/tasks/{task.Id}");
+    }
+
+    [Fact]
+    public void Compose_panel_adresi_yoksa_baglanti_koymaz()
+    {
+        var task = new TaskRun { Title = "Build", StartedAt = Start, LastHeartbeatAt = Start };
+        task.ApplyStatus(TaskRunStatus.Succeeded, Start.AddMinutes(1));
+
+        _composer.Compose(task).ClickUrl.ShouldBeNull();
     }
 
     [Fact]

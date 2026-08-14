@@ -14,7 +14,12 @@
 param(
     [string]$PublishDir = (Join-Path $HOME '.atn/service'),
     [string]$DatabasePath,
-    [int]$Port = 5130
+    [int]$Port = 5130,
+
+    # Bildirimdeki "görev ayrıntısına git" bağlantısının adresi. Yerel kurulumda panel
+    # backend ile aynı adreste servis edilir; uzaktan erişilen bir kurulumda burayı
+    # dışarıdan görünen adrese çevirin.
+    [string]$PanelBaseUrl
 )
 
 $ErrorActionPreference = 'Stop'
@@ -34,8 +39,11 @@ $listening = $null
 try { $listening = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction Stop } catch { }
 if ($listening) { exit 0 }
 
+if (-not $PanelBaseUrl) { $PanelBaseUrl = "http://localhost:$Port" }
+
 $env:ASPNETCORE_ENVIRONMENT = 'Production'
 $env:ASPNETCORE_URLS = "http://localhost:$Port"
 $env:Persistence__ConnectionString = "Data Source=$DatabasePath"
+$env:Panel__BaseUrl = $PanelBaseUrl
 
 Start-Process -FilePath $exe -WorkingDirectory $PublishDir -WindowStyle Hidden

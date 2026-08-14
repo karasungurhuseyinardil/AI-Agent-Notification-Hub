@@ -220,7 +220,11 @@ export const ChannelFormModal: React.FC<ChannelFormModalProps> = ({ channel, onC
               ))}
             </select>
             <p className="text-[11px] text-slate-500 mt-1">
-              Bu eşiğin altındaki bildirimler bu kanala gönderilmez.
+              Bu eşiğin altındaki bildirimler bu kanala gönderilmez — agent açıkça istese bile.
+              <br />
+              <span className="text-slate-400">Default</span> seçmek "görev başladı / kuyruğa
+              alındı" bildirimlerini susturur; bekleyen ve biten görev bildirimleri düşmeye
+              devam eder.
             </p>
           </div>
 

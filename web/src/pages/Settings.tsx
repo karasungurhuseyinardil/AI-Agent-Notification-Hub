@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { getStoredApiKey, setStoredApiKey, DEV_API_KEY } from '@/lib/api-client';
 import { ApiKeyModal } from '@/components/shared/ApiKeyModal';
 import { ChangePasswordCard } from '@/components/shared/ChangePasswordCard';
+import { BackupCard } from '@/components/shared/BackupCard';
 import { useAuth } from '@/lib/auth-context';
 import { Key, Database, Terminal, Check, Copy, Eye, EyeOff } from 'lucide-react';
 
@@ -156,6 +157,8 @@ if [ $? -eq 0 ]; then atn done; else atn fail "Testler başarısız"; fi`;
           </div>
         </div>
         )}
+
+        <BackupCard />
       </div>
 
       {/* Integration Helper Box */}

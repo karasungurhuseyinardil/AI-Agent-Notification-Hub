@@ -116,6 +116,10 @@ Prompt kipinde döngü şudur: madde yazarsınız → 🔵 "Görev başladı" �
 bekliyor") → 🟢 "Görev tamamlandı" → yeni madde. Başlangıç bildirimi düşük
 öncelikliktir (sessiz); `Waiting` ve bitiş bildirimleri telefonu titretir.
 
+Başlangıç bildirimi hiç istenmiyorsa panelden kanalın **en düşük önceliğini** `Default`
+yapın: "kuyruğa alındı" satırları düşer, bekleyen ve biten görev bildirimleri kalır.
+Eşik hook'un `notify` isteğini de bağlar — kanalın sahibi son sözü söyler.
+
 En değerlisi `Notification`: Claude izin isterken siz başka odadaysanız telefonunuz titrer.
 
 **Hangi kipi seçmeli?**
