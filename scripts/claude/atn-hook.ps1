@@ -360,13 +360,20 @@ function Clear-PromptState([string]$SessionId) {
 }
 
 # Görev listesi tek satır gösterir: istemi tek satıra indir ve makul bir yerden kes.
+#
+# Adresler alan adına indirgenir. Tam URL başlıkta iki işi birden bozuyordu: telefon
+# bildiriminde bağlantı olarak işaretlenip başlığı dört satıra sarıyor, kalan sınırlı
+# karakteri de istemin asıl cümlesinden çalıyordu. İstemin tamamı zaten description
+# alanında duruyor, başlıkta alan adı yeterli.
 function Get-PromptTitle([string]$Prompt) {
     if (-not $Prompt) { return 'Claude Code istemi' }
 
     $single = ($Prompt -replace '\s+', ' ').Trim()
+    $single = [regex]::Replace($single, 'https?://(?:www\.)?([^/\s]+)\S*', '$1')
+    $single = $single.Trim()
     if (-not $single) { return 'Claude Code istemi' }
 
-    return $(if ($single.Length -le 80) { $single } else { $single.Substring(0, 77) + '...' })
+    return $(if ($single.Length -le 60) { $single } else { $single.Substring(0, 57).TrimEnd() + '...' })
 }
 
 # Claude Code oturum kaydını (transcript, JSONL) okuyup token tüketimini toplar.
@@ -669,7 +676,9 @@ try {
             $cursor = if ($state) { $state.usageLine } else { 0 }
             $taskRef = Resolve-TaskRef
 
-            $complete = @{ success = $true; summary = 'Madde bitti.' }
+            # Özet bilerek boş: "Madde bitti." bildirimde durum satırının altına ikinci kez
+            # "tamamlandı" yazmaktan başka bir şey yapmıyordu.
+            $complete = @{ success = $true }
             if ($null -ne $changedFileCount) { $complete.changedFileCount = $changedFileCount }
 
             Add-UsageFields $complete (Get-TranscriptUsage $transcriptPath $cursor)
@@ -724,7 +733,7 @@ try {
             }
 
             if ($taskRef) {
-                $complete = @{ success = $true; summary = 'Madde bitti.' }
+                $complete = @{ success = $true }
                 if ($null -ne $changedFileCount) { $complete.changedFileCount = $changedFileCount }
 
                 Add-UsageFields $complete (Get-TranscriptUsage $transcriptPath $cursor)

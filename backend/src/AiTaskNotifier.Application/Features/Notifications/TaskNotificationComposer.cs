@@ -15,6 +15,12 @@ namespace AiTaskNotifier.Application.Features.Notifications;
 /// </summary>
 public sealed class TaskNotificationComposer : ITaskNotificationComposer
 {
+    /// <summary>
+    /// Başlığın emoji hariç üst sınırı. Telefonda bildirim başlığı yaklaşık bu uzunlukta
+    /// iki satıra sığar; ötesi gövdeyi ekrandan iter.
+    /// </summary>
+    private const int HeadingMaxLength = 64;
+
     /// <inheritdoc />
     public NotificationDraft Compose(
         TaskRun task,
@@ -22,11 +28,6 @@ public sealed class TaskNotificationComposer : ITaskNotificationComposer
         TokenUsageSummary? tokenUsage = null)
     {
         ArgumentNullException.ThrowIfNull(task);
-
-        var (emoji, tag) = Decorate(task);
-        var heading = string.IsNullOrWhiteSpace(task.Project)
-            ? task.Title
-            : $"{task.Project} · {task.Title}";
 
         var body = new StringBuilder();
         Line(body, Headline(task, previousStatus));
@@ -49,11 +50,30 @@ public sealed class TaskNotificationComposer : ITaskNotificationComposer
         }
 
         return new NotificationDraft(
-            $"{emoji} {heading}",
+            $"{Decorate(task)} {BuildHeading(task)}",
             body.ToString().TrimEnd(),
             ResolvePriority(task),
-            BuildTags(task, tag),
+            BuildTags(task),
             ClickUrl: null);
+    }
+
+    /// <summary>
+    /// Başlık: "Proje · Görev". Görev adı istemin kendisi olabildiği için uzunluk sınırı
+    /// şart — telefon bildirimi başlığı dört satıra sarınca gövdedeki sayılar ekrandan
+    /// taşıyor. Kırpma yalnızca görev adına uygulanır: proje adı hangi işin bittiğini
+    /// söyleyen kısım, o düşmemeli.
+    /// </summary>
+    private static string BuildHeading(TaskRun task)
+    {
+        if (string.IsNullOrWhiteSpace(task.Project))
+        {
+            return Truncate(task.Title, HeadingMaxLength);
+        }
+
+        var project = Truncate(task.Project, 32);
+        var remaining = Math.Max(24, HeadingMaxLength - project.Length - 3);
+
+        return $"{project} · {Truncate(task.Title, remaining)}";
     }
 
     /// <summary>
@@ -99,38 +119,61 @@ public sealed class TaskNotificationComposer : ITaskNotificationComposer
         }
     }
 
+    /// <summary>
+    /// Ölçümler iki satırda toplanır: ne kadar sürdü/ne değişti, sonra nerede çalıştı.
+    /// Her kalem ayrı satıra yazılınca bildirim telefonda sekiz satıra çıkıyor ve altta
+    /// kalan kota bloğu kırpılıyordu.
+    /// </summary>
     private static void AppendMetrics(StringBuilder body, TaskRun task)
     {
+        var work = new List<string>(3);
+
         if (task.DurationMs is { } duration)
         {
-            Line(body, $"Süre: {DurationFormatter.Humanize(duration)}");
+            work.Add($"Süre: {DurationFormatter.Humanize(duration)}");
         }
 
-        if (task.ChangedFileCount is { } files)
+        // Sıfır dosya bilgi taşımaz: değişiklik yoksa satırı hiç yazma.
+        if (task.ChangedFileCount is > 0 and var files)
         {
-            Line(body, $"Dosya: {files}");
+            work.Add($"{files} dosya");
         }
 
         if (task.TestsTotal is { } total)
         {
-            Line(body, $"Test: {task.TestsPassed ?? 0}/{total}");
+            work.Add($"Test {task.TestsPassed ?? 0}/{total}");
         }
 
-        if (!string.IsNullOrWhiteSpace(task.Branch))
-        {
-            Line(body, $"Branch: {task.Branch}");
-        }
+        Join(body, work);
 
-        if (!string.IsNullOrWhiteSpace(task.CommitSha))
+        var origin = new List<string>(2);
+
+        if (!string.IsNullOrWhiteSpace(task.Branch) || !string.IsNullOrWhiteSpace(task.CommitSha))
         {
-            var commit = task.CommitSha.Length > 7 ? task.CommitSha[..7] : task.CommitSha;
-            Line(body, $"Commit: {commit}");
+            origin.Add(FormatRevision(task));
         }
 
         if (!string.IsNullOrWhiteSpace(task.MachineName))
         {
-            Line(body, $"Makine: {task.MachineName}");
+            origin.Add(task.MachineName);
         }
+
+        Join(body, origin);
+    }
+
+    /// <summary>Dal ve commit tek parça: <c>main@75ae65f</c>. Biri eksikse var olan yazılır.</summary>
+    private static string FormatRevision(TaskRun task)
+    {
+        var commit = task.CommitSha is { Length: > 0 } sha
+            ? (sha.Length > 7 ? sha[..7] : sha)
+            : null;
+
+        if (string.IsNullOrWhiteSpace(task.Branch))
+        {
+            return commit!;
+        }
+
+        return commit is null ? task.Branch : $"{task.Branch}@{commit}";
     }
 
     /// <summary>
@@ -139,18 +182,20 @@ public sealed class TaskNotificationComposer : ITaskNotificationComposer
     /// </summary>
     private static void AppendTokenUsage(StringBuilder body, TaskRun task, TokenUsageSummary? usage)
     {
+        var parts = new List<string>(3);
+
         if (task.TotalTokens is > 0 and var tokens)
         {
-            Line(body, $"Token: {FormatTokens(tokens)}");
+            parts.Add($"Token: {FormatTokens(tokens)}");
         }
 
         if (usage is not null && (usage.Today.TotalTokens > 0 || usage.LastSevenDays.TotalTokens > 0))
         {
-            Line(
-                body,
-                $"Bugün: {FormatTokens(usage.Today.TotalTokens)} · " +
-                $"7 gün: {FormatTokens(usage.LastSevenDays.TotalTokens)}");
+            parts.Add($"Bugün {FormatTokens(usage.Today.TotalTokens)}");
+            parts.Add($"7 gün {FormatTokens(usage.LastSevenDays.TotalTokens)}");
         }
+
+        Join(body, parts);
 
         AppendUsageLimits(body, task);
     }
@@ -178,16 +223,16 @@ public sealed class TaskNotificationComposer : ITaskNotificationComposer
             return;
         }
 
-        Line(body, "Usage");
-
+        // "Usage" başlık satırı kaldırıldı: iki satırın kendisi zaten "Kota" diye başlıyor,
+        // ayrı başlık bildirimde bir satırı boşa harcıyordu.
         if (!string.IsNullOrEmpty(sessionPercentStr))
         {
-            Line(body, UsageLine("Session (5hr)", sessionPercentStr, sessionResetsAtStr));
+            Line(body, UsageLine("Kota 5 saat", sessionPercentStr, sessionResetsAtStr));
         }
 
         if (!string.IsNullOrEmpty(weeklyPercentStr))
         {
-            Line(body, UsageLine("Weekly (7 day)", weeklyPercentStr, weeklyResetsAtStr));
+            Line(body, UsageLine("Kota 7 gün", weeklyPercentStr, weeklyResetsAtStr));
         }
     }
 
@@ -197,7 +242,7 @@ public sealed class TaskNotificationComposer : ITaskNotificationComposer
     /// </summary>
     private static string UsageLine(string window, string percent, string? resetsAtStr)
     {
-        var line = $"{window} {percent}%";
+        var line = $"{window}: %{percent}";
 
         if (string.IsNullOrEmpty(resetsAtStr) || !DateTimeOffset.TryParse(
                 resetsAtStr,
@@ -209,12 +254,12 @@ public sealed class TaskNotificationComposer : ITaskNotificationComposer
         }
 
         var remaining = resetsAt - DateTimeOffset.UtcNow;
-        return remaining > TimeSpan.Zero ? $"{line} Resets in {FormatTimeSpan(remaining)}" : line;
+        return remaining > TimeSpan.Zero ? $"{line} · sıfırlanma {FormatTimeSpan(remaining)}" : line;
     }
 
     /// <summary>
     /// Kalan süreyi en anlamlı iki birimle yazar. Haftalık pencere günlerce sürebildiği
-    /// için gün birimi şart: 5 gün "120h" olarak okunmamalı.
+    /// için gün birimi şart: 5 gün "120sa" olarak okunmamalı.
     /// </summary>
     private static string FormatTimeSpan(TimeSpan ts)
     {
@@ -222,18 +267,18 @@ public sealed class TaskNotificationComposer : ITaskNotificationComposer
         {
             var days = (int)ts.TotalDays;
             var hours = ts.Hours;
-            return hours > 0 ? $"{days}d {hours}h" : $"{days}d";
+            return hours > 0 ? $"{days}g {hours}sa" : $"{days}g";
         }
 
         if (ts.TotalHours >= 1)
         {
             var hours = (int)ts.TotalHours;
             var mins = ts.Minutes;
-            return mins > 0 ? $"{hours}h {mins}m" : $"{hours}h";
+            return mins > 0 ? $"{hours}sa {mins}dk" : $"{hours}sa";
         }
 
         var minutes = Math.Max(1, (int)Math.Round(ts.TotalMinutes));
-        return $"{minutes}m";
+        return $"{minutes}dk";
     }
 
     /// <summary>
@@ -270,48 +315,49 @@ public sealed class TaskNotificationComposer : ITaskNotificationComposer
     }
 
     /// <summary>
-    /// Bildirimin rengi ve etiketi. Kullanıcı durdurduğunda mor kullanılıyor: yeşil
-    /// "işini bitirdi", kırmızı "patladı", mor ise "yarıda kesildi" demek. Telefonda
-    /// metni okumadan hangisi olduğu ayırt edilebilsin diye ayrı bir renk şart.
+    /// Bildirimin rengi. Kullanıcı durdurduğunda mor kullanılıyor: yeşil "işini bitirdi",
+    /// kırmızı "patladı", mor ise "yarıda kesildi" demek. Telefonda metni okumadan hangisi
+    /// olduğu ayırt edilebilsin diye ayrı bir renk şart.
     /// </summary>
-    private static (string Emoji, string Tag) Decorate(TaskRun task)
-    {
-        if (task.InterruptedByUser && TaskStatusRules.IsTerminal(task.Status))
-        {
-            return ("🟣", "purple_circle");
-        }
+    private static string Decorate(TaskRun task) =>
+        task.InterruptedByUser && TaskStatusRules.IsTerminal(task.Status)
+            ? "🟣"
+            : DecorateStatus(task.Status);
 
-        return DecorateStatus(task.Status);
-    }
-
-    private static (string Emoji, string Tag) DecorateStatus(TaskRunStatus status) => status switch
+    private static string DecorateStatus(TaskRunStatus status) => status switch
     {
-        TaskRunStatus.Pending => ("⚪", "hourglass"),
-        TaskRunStatus.Running => ("🔵", "gear"),
-        TaskRunStatus.Waiting => ("🟡", "hourglass_flowing_sand"),
-        TaskRunStatus.BuildRunning => ("🔨", "hammer"),
-        TaskRunStatus.TestsRunning => ("🧪", "test_tube"),
-        TaskRunStatus.Succeeded => ("🟢", "white_check_mark"),
-        TaskRunStatus.Failed => ("🔴", "rotating_light"),
-        TaskRunStatus.Cancelled => ("⚫", "no_entry"),
-        TaskRunStatus.TimedOut => ("🟠", "alarm_clock"),
-        _ => ("⚪", "grey_question"),
+        TaskRunStatus.Pending => "⚪",
+        TaskRunStatus.Running => "🔵",
+        TaskRunStatus.Waiting => "🟡",
+        TaskRunStatus.BuildRunning => "🔨",
+        TaskRunStatus.TestsRunning => "🧪",
+        TaskRunStatus.Succeeded => "🟢",
+        TaskRunStatus.Failed => "🔴",
+        TaskRunStatus.Cancelled => "⚫",
+        TaskRunStatus.TimedOut => "🟠",
+        _ => "⚪",
     };
 
-    private static IReadOnlyList<string> BuildTags(TaskRun task, string statusTag)
+    /// <summary>
+    /// Durum için ayrıca emoji etiketi üretilmez. ntfy etiket adlarını emojiye çevirip
+    /// başlığın önüne koyuyor; başlıkta zaten renk emojisi olduğu için bildirim
+    /// "✅ 🟢 Proje · Görev" diye çift emojiyle geliyordu. Renk başlıkta kalır — orası
+    /// kanaldan bağımsız; etiket listesi yalnızca görev türünü taşır.
+    /// </summary>
+    private static IReadOnlyList<string> BuildTags(TaskRun task) =>
+        task.Kind == TaskKind.Other ? [] : [task.Kind.ToString().ToLowerInvariant()];
+
+    /// <summary>Parçaları " · " ile tek satırda birleştirir; hiç parça yoksa satır yazılmaz.</summary>
+    private static void Join(StringBuilder body, List<string> parts)
     {
-        var tags = new List<string> { statusTag };
-
-        if (task.Kind != TaskKind.Other)
+        if (parts.Count > 0)
         {
-            tags.Add(task.Kind.ToString().ToLowerInvariant());
+            Line(body, string.Join(" · ", parts));
         }
-
-        return tags;
     }
 
     private static string Truncate(string value, int max) =>
-        value.Length <= max ? value : string.Concat(value.AsSpan(0, max - 1), "…");
+        value.Length <= max ? value : string.Concat(value.AsSpan(0, max - 1).TrimEnd(), "…");
 
     /// <summary>
     /// Satır sonu olarak her zaman <c>\n</c> kullanır. <c>AppendLine</c> platform bağımlı

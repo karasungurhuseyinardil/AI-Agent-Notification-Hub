@@ -109,11 +109,11 @@ Hook script'i Claude Code'un işini göreve bağlar. **İki kip vardır; hangisi
 | `UserPromptSubmit` | **Her istem kendi görevini açar**, başlık istemin kendisi olur ve **bildirim gider** (prompt kipi) |
 | `SessionStart` | Oturum başına tek görev açılır (oturum kipi) |
 | `Notification` | Görev `Waiting` olur ve **bildirim gider** — Claude izin/girdi bekliyor |
-| `Stop` | Görev başarıyla kapanır, **"Madde bitti." bildirimi gider**, değişen dosya sayısı yazılır |
+| `Stop` | Görev başarıyla kapanır, **"Görev tamamlandı" bildirimi gider**, değişen dosya sayısı yazılır |
 | `SessionEnd` | Görev hâlâ açıksa kapatılır |
 
 Prompt kipinde döngü şudur: madde yazarsınız → 🔵 "Görev başladı" → (gerekirse 🟡 "Görev
-bekliyor") → 🟢 "Görev tamamlandı / Madde bitti." → yeni madde. Başlangıç bildirimi düşük
+bekliyor") → 🟢 "Görev tamamlandı" → yeni madde. Başlangıç bildirimi düşük
 öncelikliktir (sessiz); `Waiting` ve bitiş bildirimleri telefonu titretir.
 
 En değerlisi `Notification`: Claude izin isterken siz başka odadaysanız telefonunuz titrer.
@@ -255,8 +255,8 @@ Telefona düşen bildirim normal bitişten ayrılır:
 ```
 🟣 Cosmalyze · Refactor auth
 Görev tamamlandı · Kullanıcı durdurdu
-Süre: 4 dk 12 sn
-Dosya: 7
+Süre: 4 dk 12 sn · 7 dosya
+main@abc1234 · REPZONE
 ```
 
 Mor renk "yarıda kesildi" demek (yeşil "işini bitirdi", kırmızı "patladı"). Gerekçe alt

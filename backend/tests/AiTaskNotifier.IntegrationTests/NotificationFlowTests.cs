@@ -56,7 +56,7 @@ public sealed class NotificationFlowTests : IClassFixture<ApiFactory>
         notifications[0].Channel.ShouldBe(NotificationChannel.Ntfy);
         notifications[0].Status.ShouldBe(NotificationDeliveryStatus.Pending);
         notifications[0].Title.ShouldBe("🟢 Cosmalyze · Build");
-        notifications[0].Body.ShouldContain("Test: 38/38");
+        notifications[0].Body.ShouldContain("Test 38/38");
     }
 
     [Fact]

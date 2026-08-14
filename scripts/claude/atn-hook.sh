@@ -509,9 +509,13 @@ case "$EVENT" in
     PROMPT=$(field "$PAYLOAD" prompt)
 
     # Görev listesi tek satır gösterir: istemi tek satıra indir ve makul bir yerden kes.
-    SHORT=$(printf '%s' "$PROMPT" | tr '\n\r\t' '   ' | sed 's/  */ /g; s/^ //; s/ $//')
+    # Adresler alan adına iner: tam URL telefon bildiriminde bağlantıya dönüşüp başlığı
+    # satırlarca sarıyor, kalan karakteri de istemin asıl cümlesinden çalıyordu. İstemin
+    # tamamı zaten description alanında duruyor.
+    SHORT=$(printf '%s' "$PROMPT" | tr '\n\r\t' '   ' \
+      | sed -E 's#https?://(www\.)?([^/ ]+)[^ ]*#\2#g; s/  */ /g; s/^ //; s/ $//')
     [ -n "$SHORT" ] || SHORT="Claude Code istemi"
-    [ ${#SHORT} -gt 80 ] && SHORT="$(printf '%.77s' "$SHORT")..."
+    [ ${#SHORT} -gt 60 ] && SHORT="$(printf '%.57s' "$SHORT")..."
 
     # Önceki istemin imlecinden bu yana tüketilen token, kapanan göreve yazılır.
     read_usage "$(state_usage_line)"
@@ -594,7 +598,9 @@ case "$EVENT" in
     fi
 
     if [ -z "$TASK_REF" ]; then rm -f "$STATE_FILE"; finish; fi
-    COMPLETE='{"success":true,"summary":"Madde bitti."'
+    # Özet bilerek boş: "Madde bitti." bildirimde durum satırının altına ikinci kez
+    # "tamamlandı" yazmaktan başka bir şey yapmıyordu.
+    COMPLETE='{"success":true'
     [ -n "$CHANGED" ] && COMPLETE+=$(printf ',"changedFileCount":%s' "$CHANGED")
     COMPLETE+=$(usage_fields)
     COMPLETE+=$(quota_fields)

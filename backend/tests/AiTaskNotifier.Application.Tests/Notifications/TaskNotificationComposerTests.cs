@@ -32,13 +32,12 @@ public sealed class TaskNotificationComposerTests
 
         // Renk yeşilden ayrışmalı: telefonda metni okumadan hangisi olduğu anlaşılsın.
         draft.Title.ShouldBe("🟣 Cosmalyze · Refactor auth");
-        draft.Tags.ShouldContain("purple_circle");
 
         // Gerekçe ilk satırda, durum metninin yanında.
         draft.Body.ShouldStartWith("Görev tamamlandı · Kullanıcı durdurdu");
 
         // O ana kadarki iş yine raporlanır.
-        draft.Body.ShouldContain("Dosya: 7");
+        draft.Body.ShouldContain("7 dosya");
 
         // Özet en altta ikinci kez yazılmamalı.
         draft.Body.Split('\n').Count(line => line.Contains("durdurdu", StringComparison.Ordinal))
@@ -67,6 +66,7 @@ public sealed class TaskNotificationComposerTests
             Project = "Cosmalyze",
             Branch = "main",
             CommitSha = "abc1234567",
+            MachineName = "REPZONE",
             ChangedFileCount = 12,
             TestsPassed = 38,
             TestsTotal = 38,
@@ -79,17 +79,73 @@ public sealed class TaskNotificationComposerTests
         var draft = _composer.Compose(task, TaskRunStatus.TestsRunning);
 
         draft.Title.ShouldBe("🟢 Cosmalyze · Build");
-        draft.Body.ShouldContain("Görev tamamlandı");
-        draft.Body.ShouldContain("Süre: 18 dakika");
-        draft.Body.ShouldContain("Dosya: 12");
-        draft.Body.ShouldContain("Test: 38/38");
-        draft.Body.ShouldContain("Branch: main");
-        draft.Body.ShouldContain("Commit: abc1234");
-        draft.Tags.ShouldContain("white_check_mark");
+
+        // Ölçümler tek satırda toplanır: telefon bildiriminde her kalem ayrı satır
+        // olunca alttaki kota bloğu kırpılıyordu.
+        draft.Body.ShouldBe(
+            "Görev tamamlandı\n" +
+            "Süre: 18 dakika · 12 dosya · Test 38/38\n" +
+            "main@abc1234 · REPZONE");
 
         // Satır sonu platformdan bağımsız olmalı.
         draft.Body.ShouldNotContain("\r");
-        draft.Body.ShouldStartWith("Görev tamamlandı\nSüre:");
+    }
+
+    [Fact]
+    public void Compose_durum_icin_emoji_etiketi_uretmez()
+    {
+        var task = new TaskRun
+        {
+            Title = "Build",
+            Kind = TaskKind.CodeGeneration,
+            StartedAt = Start,
+            LastHeartbeatAt = Start,
+        };
+
+        task.ApplyStatus(TaskRunStatus.Succeeded, Start.AddMinutes(1));
+
+        var draft = _composer.Compose(task);
+
+        // ntfy etiket adını emojiye çevirip başlığın önüne koyuyor; başlıkta zaten renk
+        // emojisi var. İkisi birden gönderilince bildirim "✅ 🟢 ..." diye geliyordu.
+        draft.Tags.ShouldBe(["codegeneration"]);
+    }
+
+    [Fact]
+    public void Compose_degismeyen_dosya_sayisini_yazmaz()
+    {
+        var task = new TaskRun
+        {
+            Title = "Build",
+            ChangedFileCount = 0,
+            StartedAt = Start,
+            LastHeartbeatAt = Start,
+        };
+
+        task.ApplyStatus(TaskRunStatus.Succeeded, Start.AddMinutes(1));
+
+        _composer.Compose(task).Body.ShouldNotContain("dosya");
+    }
+
+    [Fact]
+    public void Compose_uzun_istem_basligini_kirpar()
+    {
+        var task = new TaskRun
+        {
+            Title = new string('x', 200),
+            Project = "AI Agent Notification Hub",
+            StartedAt = Start,
+            LastHeartbeatAt = Start,
+        };
+
+        task.ApplyStatus(TaskRunStatus.Succeeded, Start.AddMinutes(1));
+
+        var title = _composer.Compose(task).Title;
+
+        // Proje adı korunur, kırpma yalnızca görev adına uygulanır.
+        title.ShouldStartWith("🟢 AI Agent Notification Hub · ");
+        title.ShouldEndWith("…");
+        title.Length.ShouldBeLessThanOrEqualTo(70);
     }
 
     [Fact]
@@ -114,7 +170,6 @@ public sealed class TaskNotificationComposerTests
         draft.Body.ShouldContain("Görev başarısız");
         draft.Body.ShouldContain("CustomerService.cs:284");
         draft.Body.ShouldContain("NullReferenceException");
-        draft.Tags.ShouldContain("rotating_light");
     }
 
     [Fact]
@@ -192,8 +247,7 @@ public sealed class TaskNotificationComposerTests
         var body = _composer.Compose(task, TaskRunStatus.Running, usage).Body;
 
         // 2 + 378 + 599 + 183501 = 184480
-        body.ShouldContain("Token: 184.5k");
-        body.ShouldContain("Bugün: 1.2M · 7 gün: 12.1M");
+        body.ShouldContain("Token: 184.5k · Bugün 1.2M · 7 gün 12.1M");
     }
 
     [Fact]
@@ -202,7 +256,7 @@ public sealed class TaskNotificationComposerTests
         var body = _composer.Compose(CompletedTaskWithTokens(), TaskRunStatus.Running).Body;
 
         body.ShouldContain("Token: 184.5k");
-        body.ShouldNotContain("Bugün:");
+        body.ShouldNotContain("Bugün");
     }
 
     [Fact]
@@ -258,9 +312,10 @@ public sealed class TaskNotificationComposerTests
 
         var body = _composer.Compose(task, TaskRunStatus.Running).Body;
 
-        body.ShouldContain("Usage");
-        body.ShouldContain("Session (5hr) 26% Resets in 6m");
-        body.ShouldContain("Weekly (7 day) 77% Resets in 5d 11h");
+        // Kota bloğu Türkçe ve başlıksız: ayrı "Usage" satırı bildirimde yer harcıyordu.
+        body.ShouldNotContain("Usage");
+        body.ShouldContain("Kota 5 saat: %26 · sıfırlanma 6dk");
+        body.ShouldContain("Kota 7 gün: %77 · sıfırlanma 5g 11sa");
     }
 
     [Fact]
@@ -271,9 +326,9 @@ public sealed class TaskNotificationComposerTests
 
         var body = _composer.Compose(task, TaskRunStatus.Running).Body;
 
-        body.ShouldContain("Session (5hr) 3%");
-        body.ShouldContain("Weekly (7 day) 0%");
-        body.ShouldNotContain("Resets in");
+        body.ShouldContain("Kota 5 saat: %3");
+        body.ShouldContain("Kota 7 gün: %0");
+        body.ShouldNotContain("sıfırlanma");
     }
 
     [Fact]
@@ -285,7 +340,7 @@ public sealed class TaskNotificationComposerTests
 
         var body = _composer.Compose(task, TaskRunStatus.Running).Body;
 
-        body.ShouldContain("Weekly (7 day) 12%");
-        body.ShouldNotContain("Resets in");
+        body.ShouldContain("Kota 7 gün: %12");
+        body.ShouldNotContain("sıfırlanma");
     }
 }

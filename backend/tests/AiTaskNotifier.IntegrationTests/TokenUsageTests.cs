@@ -91,7 +91,7 @@ public sealed class TokenUsageTests : IClassFixture<ApiFactory>
             .ReadAsync<PagedResult<NotificationResponse>>()).Items.ShouldHaveSingleItem();
 
         queued.Body.ShouldContain("Token: 184.5k");
-        queued.Body.ShouldContain("Bugün:");
-        queued.Body.ShouldContain("7 gün:");
+        queued.Body.ShouldContain("Bugün ");
+        queued.Body.ShouldContain("7 gün ");
     }
 }
