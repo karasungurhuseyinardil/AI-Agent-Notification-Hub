@@ -26,6 +26,13 @@ public static class DashboardEndpoints
             .RequireAuthorization(AuthorizationPolicies.TaskRead)
             .Produces<DashboardStatsResponse>();
 
+        group.MapGet("/analytics", GetAnalyticsAsync)
+            .WithName("GetDashboardAnalytics")
+            .WithSummary("Günlük başarı trendi, ortalama süre ve en sık hatalar")
+            .WithDescription("Pencere 1-90 gün arasıdır; aralık dışındaki değer kırpılır.")
+            .RequireAuthorization(AuthorizationPolicies.TaskRead)
+            .Produces<TaskAnalyticsResponse>();
+
         return app;
     }
 
@@ -34,4 +41,10 @@ public static class DashboardEndpoints
         CancellationToken cancellationToken,
         [FromQuery] int recent = 100) =>
         TypedResults.Ok(await service.GetStatsAsync(recent, cancellationToken).ConfigureAwait(false));
+
+    private static async Task<Ok<TaskAnalyticsResponse>> GetAnalyticsAsync(
+        IDashboardService service,
+        CancellationToken cancellationToken,
+        [FromQuery] int days = 14) =>
+        TypedResults.Ok(await service.GetAnalyticsAsync(days, cancellationToken).ConfigureAwait(false));
 }

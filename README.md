@@ -4,12 +4,15 @@ Claude Code (ve diğer AI agent'lar) uzun süren görevler çalıştırırken bi
 beklemeyi bırakın. Görev bittiğinde, hata aldığında veya belirli bir aşamaya geldiğinde
 telefonunuza bildirim düşer.
 
-**Sprint 1–5 ve 8 tamamlandı** — backend çekirdeği, ntfy bildirimi, `atn` CLI'ı, Claude Code
-hook entegrasyonu, React yönetim paneli, taşınabilir tek dosya sürüm, kullanıcı girişli
-bulut dağıtımı ve çok kullanıcılı veri yalıtımı çalışıyor.
+**Sprint 1–5 ve 8–10 tamamlandı** — backend çekirdeği, ntfy bildirimi, `atn` CLI'ı, Claude
+Code hook entegrasyonu, React yönetim paneli, taşınabilir tek dosya sürüm, kullanıcı girişli
+bulut dağıtımı, çok kullanıcılı veri yalıtımı, veri saklama ve yedekleme, Prometheus
+metrikleri ve trend/hata analitiği çalışıyor. Açık kalanlar: Flutter mobil (Sprint 6) ve
+canlı takip/entegrasyonlar (Sprint 7).
 
 Yol haritası: [docs/ROADMAP.md](docs/ROADMAP.md) · Mimari: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
 API: [docs/API.md](docs/API.md) · Canlıya alma: [docs/DEPLOY.md](docs/DEPLOY.md) ·
+Metrik / analitik / yedek: [docs/METRICS.md](docs/METRICS.md) ·
 Script'ler: [scripts/README.md](scripts/README.md)
 
 Üç kurulum biçimi var; hangisini seçeceğiniz nereden erişmek istediğinize bağlı:
@@ -84,6 +87,18 @@ Anahtarı ve konuyu kendiniz belirlemek isterseniz `appsettings.json`:
 "Notifications": { "Ntfy": { "Topic": "kendi-gizli-konunuz" } }
 ```
 
+### PostgreSQL ile denemek (docker compose)
+
+Canlıdaki kurulumu makinede birebir çalıştırır: API + panel tek kapsayıcıda, yanında
+PostgreSQL. SQLite'ta geçen bir sorgu Postgres'te patlayabiliyor; dağıtımdan önce görmenin
+en ucuz yolu bu.
+
+```bash
+cp .env.example .env        # isteğe bağlı; verilmeyen değerler için varsayılan kullanılır
+docker compose up --build   # http://localhost:5130
+docker compose down         # durdur (veri kalır) · -v ile veri de silinir
+```
+
 ### Çalıştığını doğrulayın
 
 ```bash
@@ -124,7 +139,7 @@ Hook'ları kurun, bir daha hiçbir şey yazmayın:
 
 - **Her istem bir görev açar** ve "Görev başladı" bildirimi düşer (prompt kipi).
 - **Claude izin isterken** telefonunuz titrer — başka odadayken en çok işe yarayan bu.
-- **İş bittiğinde** "Görev tamamlandı / Madde bitti." gelir (değişen dosya sayısı dâhil).
+- **İş bittiğinde** "Görev tamamlandı" gelir (değişen dosya sayısı dâhil).
 - **Yanıtı siz durdurursanız** mor renkli "Görev tamamlandı · Kullanıcı durdurdu" gelir.
   Claude Code kesintide hiçbir hook çalıştırmadığı için bunu ayrı bir gözcü yakalar:
   `.\scripts\service\install-watcher.ps1 -StartNow` · [ayrıntı](scripts/README.md#kesintiler)
@@ -183,10 +198,8 @@ Telefonda görünen:
 ```
 🟢 Cosmalyze · Refactor
 Görev tamamlandı
-Süre: 18 dakika
-Dosya: 12
-Test: 38/38
-Branch: main
+Süre: 18 dakika · 12 dosya · Test 38/38
+main@abc1234 · REPZONE
 ```
 
 Hata durumunda:
@@ -215,13 +228,11 @@ maddenin token tüketimini göreve yazar. Telefona düşen bildirim şöyle gör
 ```
 🟢 Cosmalyze · Refactor auth
 Görev tamamlandı
-Süre: 4 dk 12 sn
-Dosya: 7
-Token: 3.8M
-Bugün: 6.2M · 7 gün: 41.7M
-Usage
-Session (5hr) 12% Resets in 4h 37m
-Weekly (7 day) 2% Resets in 5d 15h
+Süre: 4 dk 12 sn · 7 dosya
+main@abc1234 · REPZONE
+Token: 3.8M · Bugün 6.2M · 7 gün 41.7M
+Kota 5 saat: %12 · sıfırlanma 4sa 37dk
+Kota 7 gün: %2 · sıfırlanma 5g 15sa
 ```
 
 - **Token:** yalnızca o madde. Dört kalemin toplamıdır: girdi, çıktı, önbelleğe yazılan,
@@ -231,9 +242,9 @@ Weekly (7 day) 2% Resets in 5d 15h
 - **7 gün:** takvim haftası değil, son 7 günün kayan penceresi. Pazartesi sabahı sıfırlanmaz.
 - Biten görev kendi bildirimindeki günlük toplama dâhildir.
 - Kalem kalem döküm: panelde görev ayrıntısı → "Token & Maliyet Analizi".
-- **Usage:** Claude aboneliğinizin kota doluluğu — `/usage` ekranındaki iki pencerenin
+- **Kota:** Claude aboneliğinizin doluluk oranı — `/usage` ekranındaki iki pencerenin
   aynısı. Hook, oturum kimlik bilgilerinizle `api.anthropic.com/api/oauth/usage`
-  adresini okur ve yüzdeleri göreve `metadata` olarak yazar. Yanındaki `Resets in`
+  adresini okur ve yüzdeleri göreve `metadata` olarak yazar. Yanındaki `sıfırlanma`
   o pencerenin sıfırlanmasına kalan süredir; sıfırlanma anı gelmezse yalnızca yüzde
   basılır. Kota okunamazsa (oturum kapalı, ağ yok) satırlar hiç çıkmaz.
 
@@ -245,8 +256,11 @@ Bash hook'u (`atn-hook.sh`) bunun için `jq` ya da `python3` kullanır. İkisi d
 yine açılır ve bildirim yine düşer, sadece token satırları çıkmaz — yanlış sayı göndermek
 yerine hiç göndermemek tercih edildi. PowerShell hook'unun ek bir gereksinimi yoktur.
 
-**Maliyet (USD) hesaplanmaz.** Fiyatlandırma tablosu projede yok; `costUsd` alanı API'ye
-kendiniz gönderirseniz saklanır ve panelde gösterilir.
+**Maliyet (USD)** model başına yerleşik fiyat tablosundan hesaplanır (`Pricing:Models` ile
+ezilebilir). Çağıran `costUsd` gönderirse o değer korunur; göndermezse sunucu token'lardan
+türetir. Modeli tabloda olmayan görevler toplama katılmaz ve panelde "fiyatlanmadı" olarak
+ayrıca sayılır — bilinmeyen bir modeli rastgele fiyatla toplamak raporu sessizce yanlış
+yapardı.
 
 ### Kaybolan görevler
 
@@ -254,6 +268,23 @@ Bir agent çökerse görev sonsuza dek "çalışıyor" görünmez: zaman aşım�
 `Tasks:Monitoring:DefaultTimeoutMinutes` (varsayılan 120) boyunca sinyal göndermeyen
 görevleri `TimedOut` yapar ve bildirir. Görev başına `timeoutMinutes` ile değiştirilir,
 `0` kapatır (Claude oturum görevleri bunu kullanır).
+
+---
+
+## İzleme, analitik ve yedekleme
+
+Ayrıntı: **[docs/METRICS.md](docs/METRICS.md)**. Özet:
+
+- **Trend ve hata analizi** panelde Kontrol Paneli'nin altındadır: gün gün başarı oranı,
+  ortalama süre ve en sık görülen hata sınıfları. Aynı veri
+  `GET /api/dashboard/analytics?days=14` ile alınabilir. Hatalar ham metinle değil imzayla
+  gruplanır — yol, satır ve kimlik gibi her koşuda değişen parçalar düşürülmezse liste bir
+  kez görülmüş yüz satıra dönerdi.
+- **Prometheus** `GET /metrics` adresini kazır (kimlik doğrulaması ister, `TaskRead` yeter).
+  Hazır Grafana panosu: [docs/grafana/atn-dashboard.json](docs/grafana/atn-dashboard.json).
+- **Yedek** SQLite kurulumlarında `VACUUM INTO` ile alınır: günde bir kez otomatik, ayrıca
+  `POST /api/backups` ile elle. Son 7 dosya saklanır. PostgreSQL'de yedek sağlayıcının
+  işidir; uç nokta orada 400 döner ve bunu açıkça söyler.
 
 ---
 
@@ -268,9 +299,12 @@ scripts/claude/        Claude Code hook köprüsü + kesinti gözcüsü
 scripts/service/       Backend'i oturum açılışında başlatan Görev Zamanlayıcı kurulumu
 docs/                  Mimari, yol haritası, API referansı, Bruno koleksiyonu
 docs/DEPLOY.md         Render + Supabase kurulumu                    (Sprint 5)
+docs/METRICS.md        Prometheus, analitik ve yedekleme             (Sprint 9-10)
+docs/grafana/          İçe aktarılabilir Grafana panosu              (Sprint 10)
 docs/openapi/          Üretilmiş OpenAPI sözleşmesi — web tipleri buradan çıkar
 web/                   React + Vite yönetim paneli                   (Sprint 3)
 Dockerfile             Panel + API tek kapsayıcıda                   (Sprint 5)
+docker-compose.yml     Yerel yığın: API + PostgreSQL                 (Sprint 9)
 render.yaml            Render Blueprint tanımı                       (Sprint 5)
 .github/workflows/     CI: testler, panel derlemesi, Docker imajı    (Sprint 5)
 ```
@@ -285,7 +319,7 @@ ve derlemeye gömülür; bu klasör depoya girmez. `wwwroot` yoksa uygulama yaln
 cd backend
 dotnet tool restore          # swagger CLI (sözleşme üretimi için)
 dotnet build                 # tüm çözümü derle
-dotnet test                  # 72 birim + 59 tümleşik test
+dotnet test                  # 85 birim + 105 tümleşik test
 
 # Migration'lar sağlayıcı başına ayrı derlemelerde tutulur; ikisini de eklemek gerekir.
 dotnet ef migrations add <Ad> --project src/AiTaskNotifier.Infrastructure \
@@ -333,6 +367,11 @@ Veritabanı: `backend/src/AiTaskNotifier.Api/data/aitasknotifier.db`
 | `Retention:TaskDays` | `90` | Bitmiş görevlerin saklanma süresi; `0` görev temizliğini kapatır |
 | `Retention:NotificationDays` | `30` | Bildirim kayıtlarının saklanma süresi; `0` kapatır |
 | `Retention:Enabled` | `true` | Temizlik servisi; kapalıyken hiçbir kayıt silinmez |
+| `Backup:Enabled` | `true` | Zamanlanmış yedek turu; kapalıyken yalnızca elle yedek alınır |
+| `Backup:Directory` | `backups` | Yedeklerin yazıldığı dizin (göreli yol çalışma dizinine göre) |
+| `Backup:IntervalHours` | `24` | Zamanlanmış yedekler arası süre |
+| `Backup:RetainCount` | `7` | Saklanan yedek sayısı; tavanı aşan en eskiler silinir, `0` temizliği kapatır |
+| `Backup:RunOnStartup` | `false` | Açılışta da yedek alınsın mı |
 | `Pricing:Models:<model>:InputPerMillion` | *(yerleşik tablo)* | Model fiyatını ezer. Girdi/çıktı için `OutputPerMillion` de var |
 | `Pricing:CacheWriteMultiplier` | `1.25` | Önbelleğe yazmanın girdi fiyatına oranı |
 | `Pricing:CacheReadMultiplier` | `0.10` | Önbellekten okumanın girdi fiyatına oranı |

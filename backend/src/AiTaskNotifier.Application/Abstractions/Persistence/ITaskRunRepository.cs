@@ -64,6 +64,23 @@ public interface ITaskRunRepository : IRepository<TaskRun>
         Guid? excludeTaskId = null,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Analitik penceresindeki görevleri dört alanla döner: başlangıç, durum, süre, hata.
+    /// Kovalama ve sınıflandırma uygulama katmanında yapılır — gün gruplaması ve metin
+    /// normalleştirmesi sağlayıcıya göre değişen SQL üretir, iki veritabanında farklı
+    /// sonuç veren bir rapor ise rapor değildir.
+    /// </summary>
+    /// <param name="fromUtc">Pencerenin UTC başlangıcı (dâhil).</param>
+    /// <param name="maxSamples">
+    /// Okunacak en fazla kayıt. Pencere çok yoğunsa en yeniler alınır; tavan olmadan
+    /// tek istek yüz binlerce satırı belleğe çekebilirdi.
+    /// </param>
+    /// <param name="cancellationToken">İptal belirteci.</param>
+    Task<IReadOnlyList<TaskOutcomeSample>> GetOutcomeSamplesAsync(
+        DateTimeOffset fromUtc,
+        int maxSamples,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Tamamlanmış görevler içinde en uzun süreni döner.</summary>
     /// <param name="cancellationToken">İptal belirteci.</param>
     Task<TaskRun?> GetLongestAsync(CancellationToken cancellationToken = default);

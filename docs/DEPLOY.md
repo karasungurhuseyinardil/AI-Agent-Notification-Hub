@@ -218,6 +218,23 @@ dağıttığı sürüme güvenmeyin.
 
 ---
 
+## 6. Yedek ve izleme
+
+**Yedeği uygulama almaz.** `POST /api/backups` yalnızca SQLite kurulumlarında çalışır;
+PostgreSQL'de `400` döner. Buluttaki verinin yedeği Supabase'in işidir:
+**Project Settings → Database → Backups** (ücretsiz katmanda günlük). Kendi sunucunuzdaki
+PostgreSQL için `pg_dump`'ı bir cron'a bağlayın. Ayrıntı: [METRICS.md](METRICS.md#yedekleme).
+
+Yedeğin var olduğunu sanmakla var olması arasındaki farkı kapatan tek şey geri yükleme
+denemesidir; yılda bir kez boş bir veritabanına geri yükleyip panelin açıldığını görün.
+
+**İzleme:** `GET /metrics` Prometheus biçiminde yayın yapar ve kimlik doğrulaması ister
+(`TaskRead` yeten bir anahtar). Kazıyıcı ayarı ve hazır Grafana panosu:
+[METRICS.md](METRICS.md). Ücretsiz katmanda servis uyuduğu için kazıma da o sürede boş
+döner — grafikteki boşluklar kesinti değil, uyku olabilir.
+
+---
+
 ## Güvenlik notları
 
 - **Panel giriş ister, API anahtarı istemez.** Oturum httpOnly + `SameSite=Strict` +

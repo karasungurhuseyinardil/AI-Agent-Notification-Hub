@@ -1,4 +1,5 @@
 using AiTaskNotifier.Application.Abstractions.Email;
+using AiTaskNotifier.Application.Abstractions.Maintenance;
 using AiTaskNotifier.Application.Abstractions.Notifications;
 using AiTaskNotifier.Application.Abstractions.Persistence;
 using AiTaskNotifier.Application.Abstractions.Pricing;
@@ -49,6 +50,7 @@ public static class DependencyInjection
             configuration.GetSection(NotificationDispatcherOptions.SectionName));
         services.Configure<TaskMonitoringOptions>(configuration.GetSection(TaskMonitoringOptions.SectionName));
         services.Configure<DataRetentionOptions>(configuration.GetSection(DataRetentionOptions.SectionName));
+        services.Configure<BackupOptions>(configuration.GetSection(BackupOptions.SectionName));
         services.Configure<ModelPricingOptions>(configuration.GetSection(ModelPricingOptions.SectionName));
 
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
@@ -74,8 +76,10 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordResetNotifier, PasswordResetNotifier>();
         services.AddScoped<IAuditRecorder, AuditRecorder>();
         services.AddScoped<DatabaseInitializer>();
+        services.AddSingleton<IDatabaseBackupService, DatabaseBackupService>();
         services.AddHostedService<TaskTimeoutWatcherService>();
         services.AddHostedService<DataRetentionService>();
+        services.AddHostedService<BackupSchedulerService>();
 
         services.AddHealthChecks()
             .AddDbContextCheck<AppDbContext>("database", HealthStatus.Unhealthy, ["ready"]);

@@ -57,6 +57,26 @@ export interface AuthStatusResponse {
   passwordResetEnabled: boolean;
 }
 
+/** Alınmış bir yedeğin künyesi. */
+export interface BackupFile {
+  /** Dosya adı. */
+  fileName: string;
+  /** Boyut (bayt). */
+  sizeBytes: number;
+  /** Oluşturulma anı (UTC). */
+  createdAt: string;
+}
+
+/** Yedek listesi yanıtı. */
+export interface BackupListResponse {
+  /** Bu kurulumda uygulama içinden yedek alınabiliyor mu. */
+  isSupported: boolean;
+  /** Yedeklerin yazıldığı dizin. */
+  directory: string;
+  /** Yeniden eskiye doğru yedekler. */
+  items: BackupFile[];
+}
+
 /** Görev iptal isteği. */
 export interface CancelTaskRunRequest {
   /** İptal gerekçesi. */
@@ -204,6 +224,22 @@ export interface CurrentUserResponse {
   lastLoginAt?: string | null;
 }
 
+/** Bir günün özeti. */
+export interface DailyTaskTrendPoint {
+  /** Günün UTC tarihi (`yyyy-MM-dd`). */
+  date: string;
+  /** O gün başlayan görev sayısı. */
+  totalCount: number;
+  /** Başarıyla biten görev sayısı. */
+  succeededCount: number;
+  /** Hata ve zaman aşımı sayısı. */
+  failedCount: number;
+  /** Başarı oranı (0-1); biten görev yoksa 0. */
+  successRate: number;
+  /** Süresi ölçülmüş görevlerin ortalaması. */
+  averageDurationMs: number;
+}
+
 /** Dashboard ekranının tek istekte ihtiyaç duyduğu her şey. */
 export interface DashboardStatsResponse {
   /** Çalışan görev sayısı. */
@@ -240,6 +276,18 @@ export interface DashboardStatsResponse {
   tokenUsage: TokenUsageSummary;
   /** İstatistiğin üretildiği an. */
   generatedAt: string;
+}
+
+/** Aynı imzaya düşen hataların toplamı. */
+export interface ErrorGroup {
+  /** Sınıflandırma anahtarı; genelde istisna tipi. */
+  signature: string;
+  /** Pencerede kaç kez görüldüğü. */
+  count: number;
+  /** En son ne zaman görüldüğü. */
+  lastSeenAt: string;
+  /** Örnek hata metni (kırpılmış). */
+  sampleMessage: string;
 }
 
 /** Parola sıfırlama bağlantısı isteği. */
@@ -434,6 +482,30 @@ export interface SendNotificationRequest {
   clickUrl?: string | null;
   /** İlişkilendirilecek görev. */
   taskRunId?: string | null;
+}
+
+/** Analitik ekranının tek istekte ihtiyaç duyduğu her şey. */
+export interface TaskAnalyticsResponse {
+  /** Pencerenin uzunluğu (gün). */
+  days: number;
+  /** Pencerenin başlangıcı. */
+  fromUtc: string;
+  /** Penceredeki görev sayısı. */
+  totalCount: number;
+  /** Başarılı görev sayısı. */
+  succeededCount: number;
+  /** Hata ve zaman aşımı sayısı. */
+  failedCount: number;
+  /** Pencerenin başarı oranı (0-1). */
+  successRate: number;
+  /** Pencerenin ortalama görev süresi. */
+  averageDurationMs: number;
+  /** Gün gün trend; görev olmayan günler de sıfırla yer alır. */
+  daily: DailyTaskTrendPoint[];
+  /** En sık görülen hata sınıfları. */
+  topErrors: ErrorGroup[];
+  /** İstatistiğin üretildiği an. */
+  generatedAt: string;
 }
 
 /** Görevin türü. İstatistik ve bildirim ikonu seçimi için kullanılır. */

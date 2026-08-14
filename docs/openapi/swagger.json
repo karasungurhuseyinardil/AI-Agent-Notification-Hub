@@ -375,6 +375,74 @@
         }
       }
     },
+    "/api/backups": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Alınmış yedekleri listeler",
+        "operationId": "ListBackups",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Veritabanının anlık görüntüsünü alır",
+        "description": "Yalnızca SQLite kurulumlarında çalışır. PostgreSQL'de yedek sağlayıcının anlık görüntüsüyle alınır ve bu uç nokta 400 döner.",
+        "operationId": "CreateBackup",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupFile"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backups/{fileName}": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Yedek dosyasını indirir",
+        "operationId": "DownloadBackup",
+        "parameters": [
+          {
+            "name": "fileName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Not Found"
+          },
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/dashboard/stats": {
       "get": {
         "tags": [
@@ -407,6 +475,39 @@
         }
       }
     },
+    "/api/dashboard/analytics": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Günlük başarı trendi, ortalama süre ve en sık hatalar",
+        "description": "Pencere 1-90 gün arasıdır; aralık dışındaki değer kırpılır.",
+        "operationId": "GetDashboardAnalytics",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 14
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskAnalyticsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/meta": {
       "get": {
         "tags": [
@@ -422,6 +523,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MetaResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "tags": [
+          "Metrics"
+        ],
+        "summary": "Prometheus metin biçiminde sayaçlar",
+        "operationId": "GetPrometheusMetrics",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain; version=0.0.4; charset=utf-8": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -1693,6 +1815,49 @@
         "additionalProperties": false,
         "description": "Panelin açılışta sorduğu oturum durumu."
       },
+      "BackupFile": {
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "description": "Dosya adı."
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "description": "Boyut (bayt).",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Oluşturulma anı (UTC).",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Alınmış bir yedeğin künyesi."
+      },
+      "BackupListResponse": {
+        "type": "object",
+        "properties": {
+          "isSupported": {
+            "type": "boolean",
+            "description": "Bu kurulumda uygulama içinden yedek alınabiliyor mu."
+          },
+          "directory": {
+            "type": "string",
+            "description": "Yedeklerin yazıldığı dizin."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupFile"
+            },
+            "description": "Yeniden eskiye doğru yedekler."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Yedek listesi yanıtı."
+      },
       "CancelTaskRunRequest": {
         "type": "object",
         "properties": {
@@ -2068,6 +2233,42 @@
         "additionalProperties": false,
         "description": "Oturum açmış kullanıcı."
       },
+      "DailyTaskTrendPoint": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Günün UTC tarihi (`yyyy-MM-dd`)."
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "O gün başlayan görev sayısı.",
+            "format": "int32"
+          },
+          "succeededCount": {
+            "type": "integer",
+            "description": "Başarıyla biten görev sayısı.",
+            "format": "int32"
+          },
+          "failedCount": {
+            "type": "integer",
+            "description": "Hata ve zaman aşımı sayısı.",
+            "format": "int32"
+          },
+          "successRate": {
+            "type": "number",
+            "description": "Başarı oranı (0-1); biten görev yoksa 0.",
+            "format": "double"
+          },
+          "averageDurationMs": {
+            "type": "integer",
+            "description": "Süresi ölçülmüş görevlerin ortalaması.",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Bir günün özeti."
+      },
       "DashboardStatsResponse": {
         "type": "object",
         "properties": {
@@ -2175,6 +2376,31 @@
         },
         "additionalProperties": false,
         "description": "Dashboard ekranının tek istekte ihtiyaç duyduğu her şey."
+      },
+      "ErrorGroup": {
+        "type": "object",
+        "properties": {
+          "signature": {
+            "type": "string",
+            "description": "Sınıflandırma anahtarı; genelde istisna tipi."
+          },
+          "count": {
+            "type": "integer",
+            "description": "Pencerede kaç kez görüldüğü.",
+            "format": "int32"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "description": "En son ne zaman görüldüğü.",
+            "format": "date-time"
+          },
+          "sampleMessage": {
+            "type": "string",
+            "description": "Örnek hata metni (kırpılmış)."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Aynı imzaya düşen hataların toplamı."
       },
       "ForgotPasswordRequest": {
         "type": "object",
@@ -2698,6 +2924,67 @@
         },
         "additionalProperties": false,
         "description": "Serbest içerikli bildirim gönderme isteği."
+      },
+      "TaskAnalyticsResponse": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "description": "Pencerenin uzunluğu (gün).",
+            "format": "int32"
+          },
+          "fromUtc": {
+            "type": "string",
+            "description": "Pencerenin başlangıcı.",
+            "format": "date-time"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "Penceredeki görev sayısı.",
+            "format": "int32"
+          },
+          "succeededCount": {
+            "type": "integer",
+            "description": "Başarılı görev sayısı.",
+            "format": "int32"
+          },
+          "failedCount": {
+            "type": "integer",
+            "description": "Hata ve zaman aşımı sayısı.",
+            "format": "int32"
+          },
+          "successRate": {
+            "type": "number",
+            "description": "Pencerenin başarı oranı (0-1).",
+            "format": "double"
+          },
+          "averageDurationMs": {
+            "type": "integer",
+            "description": "Pencerenin ortalama görev süresi.",
+            "format": "int64"
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyTaskTrendPoint"
+            },
+            "description": "Gün gün trend; görev olmayan günler de sıfırla yer alır."
+          },
+          "topErrors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ErrorGroup"
+            },
+            "description": "En sık görülen hata sınıfları."
+          },
+          "generatedAt": {
+            "type": "string",
+            "description": "İstatistiğin üretildiği an.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Analitik ekranının tek istekte ihtiyaç duyduğu her şey."
       },
       "TaskKind": {
         "enum": [

@@ -219,7 +219,7 @@ başkasının görevlerini göremiyor. Ortak (takım) görünümü istenirse ayr
 
 ---
 
-## Sprint 9 — Veri Yönetimi
+## Sprint 9 — Veri Yönetimi  ✅ TAMAMLANDI
 
 Sprint 8'in kapsam dışında bıraktıkları:
 
@@ -232,17 +232,36 @@ Sprint 8'in kapsam dışında bıraktıkları:
       kaydının `TaskRunId` alanı boşalıyor ve kayıt kendi süresini bekliyor. Tur başına
       `Retention:BatchSize` tavanı var: bir yılın birikmiş verisini tek işlemde silmek
       SQLite'ı uzun süre kilitlerdi
-- Yedekleme (dosya/veritabanı anlık görüntüsü) — hâlâ açık
-- Yerel geliştirme için docker-compose (api + postgres)
+- [x] Yedekleme: `DatabaseBackupService` SQLite anlık görüntüsünü `VACUUM INTO` ile alır —
+      motor kaynağı okurken kilidi kendi yönetiyor, dolayısıyla uygulama çalışırken alınan
+      yedek yarım işlem içermiyor. Dosyayı düz kopyalamak bunu vermezdi: WAL'daki henüz
+      birleşmemiş sayfalar kopyanın dışında kalır ve yedek bozuk açılırdı. Günde bir tur
+      (`Backup:IntervalHours`), son 7 dosya saklanıyor, `POST /api/backups` ile elle de
+      alınıyor. Uç noktalar `Admin` yetkisi ister — yedek, parola ve anahtar özetleri dâhil
+      veritabanının tamamıdır. İndirme adı listeden doğrulanıyor: yol birleştirmesi doğrudan
+      yapılsaydı `../` ile dizin dışındaki bir dosya okunabilirdi.
+      **PostgreSQL'de bilinçli olarak desteklenmiyor** — ağın öbür ucundaki yönetilen
+      sunucunun anlık görüntüsü sağlayıcının işi; "yedek aldım" demek olmayan bir güvenceyi
+      varmış gibi göstermek olurdu, uç nokta orada 400 döner
+- [x] Yerel geliştirme için docker-compose: API + panel tek kapsayıcıda, yanında PostgreSQL.
+      `depends_on: service_healthy` şart — veritabanı sorgu kabul etmeden başlayan API
+      migration adımında ölüyordu. Gizli değerler `.env`den, verilmezse zayıf ve tahmin
+      edilebilir geliştirme varsayılanlarından okunuyor (yığın yalnızca localhost'a bağlı)
 
 ---
 
-## Sprint 10 — Metrik ve Analitik
+## Sprint 10 — Metrik ve Analitik  ✅ TAMAMLANDI
 
-- Prometheus exporter, Grafana dashboard
+- [x] Prometheus exporter (`GET /metrics`) + içe aktarılabilir Grafana panosu
+      ([docs/grafana/atn-dashboard.json](grafana/atn-dashboard.json)). Sayaçlar panelin
+      okuduğu istatistiklerin aynısı — ikinci bir hesap yolu açılsaydı grafik ile panel
+      birbirini yalanlardı. Uç nokta anonim değil: sayılar kurulumun iş hacmini gösteriyor,
+      kazıyıcı `X-Api-Key` ile geliyor ve dönen değerler anahtarın sahibine ait
+      (kayıt yalıtımı burada da geçerli). Sayı biçimi her zaman değişmez kültürle yazılıyor;
+      Türkçe yerelde virgüllü ondalık Prometheus'a satırı çöp olarak okuturdu
 - [x] **Token takibi öne alındı (Sprint 3 sonrası):** Claude Code hook'u oturum kaydından
       (`transcript_path`) tüketimi okuyup göreve yazıyor; her görev bitiminde bildirime
-      `Token: <görev>` ve `Bugün: <x> · 7 gün: <y>` satırları düşüyor. Panelde de kutu var
+      `Token: <görev> · Bugün <x> · 7 gün <y>` satırı düşüyor. Panelde de kutu var
 - [x] **Maliyet (USD) raporu:** model başına fiyat tablosu `ModelPricingOptions` içinde
       yerleşik geliyor (`Pricing:Models` ile ezilebilir). Önbellek kalemleri girdi fiyatının
       çarpanı: yazma 1.25, okuma 0.10. Fiyat model başına farklı olduğu için toplam tek
@@ -252,4 +271,12 @@ Sprint 8'in kapsam dışında bıraktıkları:
       tablosunu bilmiyor. Modeli tabloda olmayan görevler toplama katılmıyor ve panelde
       "fiyatlanmadı" olarak ayrıca sayılıyor; bilinmeyen bir modeli rastgele fiyatla
       toplamak raporu sessizce yanlış yapardı
-- Başarı oranı trendi, ortalama görev süresi, en sık hata sınıflandırması
+- [x] Başarı oranı trendi, ortalama görev süresi, en sık hata sınıflandırması:
+      `GET /api/dashboard/analytics?days=14` ve panelde **Trend ve Hata Analizi** kutusu.
+      Kovalar UTC gün başına hizalı ve görev olmayan günler de sıfırla listede — eksik kovayı
+      grafik "veri yok" diye değil, önceki günle birleşmiş bir çizgi olarak çizerdi.
+      Gruplama ve sınıflandırma uygulama katmanında yapılıyor: gün gruplaması ve metin
+      normalleştirmesi sağlayıcıya göre değişen SQL üretir, iki veritabanında farklı sonuç
+      veren bir rapor ise rapor değildir. Hata imzası ham metin değil — aynı hata her koşuda
+      farklı yol, satır ve kimlik taşıdığı için ham metinle gruplayan liste tek seferlik
+      satırlarla dolardı; imza istisna tipine (ad alanı düşürülerek) indirgeniyor

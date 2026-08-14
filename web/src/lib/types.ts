@@ -8,9 +8,11 @@
 import type {
   ApiKeyResponse,
   AuthStatusResponse,
+  BackupListResponse,
   CreatedApiKeyResponse,
   CurrentUserResponse,
   DashboardStatsResponse,
+  TaskAnalyticsResponse,
   NotificationChannel,
   NotificationChannelResponse,
   NotificationResponse,
@@ -28,7 +30,10 @@ import type {
 // tip tek bir değer gibi görünür — okurken metin muamelesi yapın, eşitlik karşılaştırmayın.
 export type {
   ApiKeyScope,
+  BackupFile,
   CreateTaskRunRequest,
+  DailyTaskTrendPoint,
+  ErrorGroup,
   UserRole,
   NotificationDeliveryStatus,
   NotificationHealth,
@@ -49,6 +54,8 @@ export type TaskRunDetail = TaskRunDetailResponse;
 export type TaskStatusHistory = TaskStatusHistoryResponse;
 export type TaskLog = TaskLogResponse;
 export type DashboardStats = DashboardStatsResponse;
+export type TaskAnalytics = TaskAnalyticsResponse;
+export type BackupList = BackupListResponse;
 export type ApiKeyItem = ApiKeyResponse;
 export type ApiKeyCreatedResponse = CreatedApiKeyResponse;
 export type NotificationChannelConfig = NotificationChannelResponse;

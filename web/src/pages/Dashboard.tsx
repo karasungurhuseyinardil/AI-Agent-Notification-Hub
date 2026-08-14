@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { StatusBadge } from '@/components/shared/StatusBadge';
+import { AnalyticsPanel } from '@/components/dashboard/AnalyticsPanel';
 import { formatCurrency, formatDuration, formatRelativeTime, formatTokens } from '@/lib/utils';
 import { Link } from 'react-router-dom';
 import {
@@ -418,6 +419,9 @@ export const Dashboard: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Günlük trend, ortalama süre ve hata sınıflandırması */}
+      <AnalyticsPanel />
 
       {/* Recent Tasks Table */}
       <div className="p-6 rounded-2xl glass-panel space-y-4">

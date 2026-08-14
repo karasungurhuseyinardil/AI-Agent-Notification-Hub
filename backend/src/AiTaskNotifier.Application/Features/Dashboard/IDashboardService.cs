@@ -11,4 +11,11 @@ public interface IDashboardService
     /// <param name="recentCount">Yanıta eklenecek son görev sayısı.</param>
     /// <param name="cancellationToken">İptal belirteci.</param>
     Task<DashboardStatsResponse> GetStatsAsync(int recentCount = 100, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Verilen gün sayısı kadar geriye giden trendi, ortalama süreyi ve en sık hataları döner.
+    /// </summary>
+    /// <param name="days">Pencere uzunluğu (gün). Sınırların dışındaki değer kırpılır.</param>
+    /// <param name="cancellationToken">İptal belirteci.</param>
+    Task<TaskAnalyticsResponse> GetAnalyticsAsync(int days = 14, CancellationToken cancellationToken = default);
 }

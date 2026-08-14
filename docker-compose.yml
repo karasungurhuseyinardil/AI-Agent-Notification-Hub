@@ -1,0 +1,81 @@
+# Yerel geliştirme yığını: API + panel tek kapsayıcıda, yanında PostgreSQL.
+#
+# Amaç, canlıdaki (Render + Supabase) kurulumu makinede birebir denemek. SQLite ile
+# geçen testler Postgres'te patlayabiliyor — sağlayıcılar tarih, sıralama ve eşzamanlı
+# yazma davranışında ayrışıyor. Bu dosya o farkı dağıtımdan önce görmeyi sağlar.
+#
+#   docker compose up --build          ayağa kaldır  → http://localhost:5130
+#   docker compose down                durdur (veri kalır)
+#   docker compose down -v             veriyi de sil
+#
+# Gizli değerler .env dosyasından okunur; yoksa aşağıdaki geliştirme varsayılanları
+# kullanılır. Bu varsayılanlar bilerek zayıf ve tahmin edilebilir — yığın localhost'a
+# bağlıdır, internete açılan kurulum için docs/DEPLOY.md izlenmeli.
+
+name: ai-task-notifier
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-atn}
+      POSTGRES_USER: ${POSTGRES_USER:-atn}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-atn-local-dev}
+    # Port yalnızca 127.0.0.1'e bağlanır: veritabanı ağdaki başka makinelere açılmasın.
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # API, veritabanı gerçekten sorgu kabul etmeden başlarsa migration adımında ölür.
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-atn} -d ${POSTGRES_DB:-atn}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      PORT: 8080
+      Persistence__Provider: Postgres
+      Persistence__ConnectionString: >-
+        Host=db;Port=5432;Database=${POSTGRES_DB:-atn};Username=${POSTGRES_USER:-atn};Password=${POSTGRES_PASSWORD:-atn-local-dev}
+      Persistence__AutoMigrate: "true"
+
+      # Panel hesabı ve hook anahtarı ilk açılışta oluşturulur. Parola 12 karakterden
+      # kısaysa kullanıcı oluşturulmaz ve panel giriş ekranını hiç göstermez.
+      Security__BootstrapUserEmail: ${ATN_ADMIN_EMAIL:-admin@localhost}
+      Security__BootstrapUserPassword: ${ATN_ADMIN_PASSWORD:-atn-local-dev-1234}
+      Security__BootstrapApiKey: ${ATN_API_KEY:-atn_local_dev_key_change_me}
+      Security__UseSecureCookies: "false"   # yığın düz HTTP; güvenli çerez saklanmazdı
+
+      # Kapsayıcıda ntfy konusu tanımlı değilse bildirim kanalı kapalı başlar; panelden
+      # Bildirimler ekranından eklenebilir.
+      Notifications__Ntfy__Topic: ${ATN_NTFY_TOPIC:-}
+
+      Swagger__AlwaysOn: "true"
+    ports:
+      - "5130:8080"
+    volumes:
+      - api-logs:/app/logs
+    healthcheck:
+      # /health hiçbir kontrol çalıştırmaz, yalnızca sürecin ayakta olduğunu söyler.
+      # wget çalışma zamanı imajındaki busybox'tan gelir, ek paket gerekmez.
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8080/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+volumes:
+  db-data:
+  api-logs:

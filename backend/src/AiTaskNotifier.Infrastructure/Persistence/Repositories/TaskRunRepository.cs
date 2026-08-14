@@ -214,6 +214,23 @@ public sealed class TaskRunRepository : Repository<TaskRun>, ITaskRunRepository
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<TaskOutcomeSample>> GetOutcomeSamplesAsync(
+        DateTimeOffset fromUtc,
+        int maxSamples,
+        CancellationToken cancellationToken = default) =>
+        await Set.AsNoTracking()
+            .Where(task => task.StartedAt >= fromUtc)
+            .OrderByDescending(task => task.StartedAt)
+            .Take(Math.Max(1, maxSamples))
+            .Select(task => new TaskOutcomeSample(
+                task.StartedAt,
+                task.Status,
+                task.DurationMs,
+                task.ErrorMessage))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+    /// <inheritdoc />
     public Task<TaskRun?> GetLongestAsync(CancellationToken cancellationToken = default) =>
         Set.AsNoTracking()
             .Where(task => task.DurationMs != null)

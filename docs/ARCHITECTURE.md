@@ -221,13 +221,14 @@ AI Agent Notification Hub/
 │  │  ├─ AiTaskNotifier.Infrastructure/
 │  │  │  ├─ Persistence/       AppDbContext, Configurations/, Repositories/, Migrations/
 │  │  │  ├─ Notifications/     NtfyNotificationProvider, Dispatcher, Resolver
+│  │  │  ├─ Maintenance/       DataRetentionService, DatabaseBackupService + zamanlayıcı
 │  │  │  ├─ Monitoring/        TaskTimeoutWatcherService
 │  │  │  ├─ Security/          ApiKeyHasher, AuditRecorder
 │  │  │  └─ Time/              SystemDateTimeProvider
 │  │  ├─ AiTaskNotifier.Migrations.Postgres/
 │  │  │  └─ Migrations/        PostgreSQL migration seti (SQLite'tan ayrı derleme)
 │  │  └─ AiTaskNotifier.Api/
-│  │     ├─ Endpoints/         TaskEndpoints, AuthEndpoints, DashboardEndpoints, ...
+│  │     ├─ Endpoints/         TaskEndpoints, DashboardEndpoints, BackupEndpoints, MetricsEndpoints, ...
 │  │     ├─ Middleware/        GlobalExceptionHandler, RequestLogging
 │  │     ├─ Authentication/    ApiKeyAuthenticationHandler, oturum çerezi şeması
 │  │     └─ Extensions/        service registration
@@ -242,6 +243,7 @@ AI Agent Notification Hub/
 │  └─ service/                 oturum açılışında başlatan Görev Zamanlayıcı kurulumu
 ├─ web/                        React + Vite (Sprint 3)
 ├─ Dockerfile                  panel + API tek kapsayıcıda (Sprint 5)
+├─ docker-compose.yml          yerel yığın: API + PostgreSQL (Sprint 9)
 └─ render.yaml                 Render Blueprint (Sprint 5)
 ```
 

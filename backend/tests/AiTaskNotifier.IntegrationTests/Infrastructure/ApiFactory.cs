@@ -34,6 +34,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     private readonly string _databasePath =
         Path.Combine(Path.GetTempPath(), $"atn-test-{Guid.NewGuid():N}.db");
 
+    /// <summary>Bu örneğin yedeklerini yazdığı geçici dizin.</summary>
+    public string BackupDirectory { get; } =
+        Path.Combine(Path.GetTempPath(), $"atn-test-backup-{Guid.NewGuid():N}");
+
     /// <summary>Ağ yerine belleğe yazan sahte bildirim sağlayıcısı.</summary>
     public RecordingNotificationProvider Notifications { get; } = new();
 
@@ -66,6 +70,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
                 ["Tasks:Monitoring:Enabled"] = "false",
                 ["Tasks:Monitoring:DefaultTimeoutMinutes"] = DefaultTimeoutMinutes.ToString(),
                 ["Retention:Enabled"] = "false",
+
+                // Zamanlanmış yedek kapalı; testler yedeği uç noktadan tetikler. Dizin her
+                // örnekte ayrı: paralel çalışan sınıflar birbirinin dosyasını saymasın.
+                ["Backup:Enabled"] = "false",
+                ["Backup:Directory"] = BackupDirectory,
 
                 ["Notifications:Ntfy:Topic"] = "integration-test",
                 ["Serilog:MinimumLevel:Default"] = "Warning",
@@ -150,6 +159,18 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             {
                 // Dosya hâlâ kilitliyse bırak; geçici klasör zaten temizlenir.
             }
+        }
+
+        try
+        {
+            if (System.IO.Directory.Exists(BackupDirectory))
+            {
+                System.IO.Directory.Delete(BackupDirectory, recursive: true);
+            }
+        }
+        catch (IOException)
+        {
+            // Aynı gerekçe: temizlik en iyi çaba.
         }
     }
 }

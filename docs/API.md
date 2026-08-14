@@ -270,6 +270,64 @@ Yetki: `TaskRead`
 }
 ```
 
+### `GET /api/dashboard/analytics?days=14`
+Yetki: `TaskRead` · `days` 1-90 arası; dışındaki değer kırpılır.
+
+```jsonc
+{
+  "days": 14,
+  "fromUtc": "2026-07-21T00:00:00+00:00",
+  "totalCount": 94, "succeededCount": 84, "failedCount": 6,
+  "successRate": 0.9333, "averageDurationMs": 64666,
+
+  // Gün başına kova. Görev olmayan gün de sıfırla listede durur; eksik kovayı grafik
+  // "veri yok" diye değil, önceki günle birleşmiş bir çizgi olarak çizerdi.
+  "daily": [
+    { "date": "2026-07-21", "totalCount": 8, "succeededCount": 7, "failedCount": 1,
+      "successRate": 0.875, "averageDurationMs": 51200 }
+  ],
+
+  // Hata sınıfları, sıklığa göre. İmza ham metin değil: yol, satır ve kimlik gibi her
+  // koşuda değişen parçalar düşürülür, varsa istisna tipi (ad alanı atılarak) kullanılır.
+  "topErrors": [
+    { "signature": "NullReferenceException", "count": 4,
+      "lastSeenAt": "2026-08-03T09:12:00+00:00",
+      "sampleMessage": "System.NullReferenceException: Object reference not set" }
+  ],
+  "generatedAt": "2026-08-03T14:30:00+00:00"
+}
+```
+
+---
+
+## Yedekler — yetki: `Admin`
+
+Yedek dosyası veritabanının tamamıdır (denetim kaydı, parola ve anahtar özetleri dâhil);
+bu yüzden `TaskRead` yetmez.
+
+| Uç nokta | Açıklama |
+|---|---|
+| `POST /api/backups` | Anlık görüntü alır. Yanıt `201` + `{ "fileName", "sizeBytes", "createdAt" }` |
+| `GET /api/backups` | `{ "isSupported", "directory", "items": [...] }` |
+| `GET /api/backups/{fileName}` | Dosyayı `application/octet-stream` olarak indirir |
+
+Yalnızca SQLite kurulumlarında çalışır. PostgreSQL'de `POST` `400` döner ve `isSupported`
+`false` gelir — yönetilen veritabanının anlık görüntüsü sağlayıcının işidir
+(bkz. [METRICS.md](METRICS.md#yedekleme)).
+
+Dosya adı listeden doğrulanır; dizin dışına çıkan bir ad `404` alır.
+
+---
+
+## Metrikler
+
+### `GET /metrics`
+Yetki: `TaskRead` · Yanıt: `text/plain; version=0.0.4`
+
+Prometheus metin biçiminde sayaçlar. Anonim değildir: kazıyıcı isteği `X-Api-Key` ile atar.
+Çok kullanıcılı kurulumda değerler anahtarın sahibine aittir. Metrik listesi ve örnek
+`prometheus.yml`: [METRICS.md](METRICS.md).
+
 ---
 
 ## Bildirimler

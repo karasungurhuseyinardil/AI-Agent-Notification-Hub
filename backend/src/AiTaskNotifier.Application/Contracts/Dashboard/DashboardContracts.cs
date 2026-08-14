@@ -20,6 +20,79 @@ public sealed record TaskRunStatistics(
     int CompletedCount);
 
 /// <summary>
+/// Analitik hesabının tek bir görevden ihtiyaç duyduğu alanlar.
+/// <para>
+/// Trend ve hata dökümü aynı pencereyi geziyor; iki ayrı sorgu atmak yerine gereken dört
+/// alan tek turda okunuyor. Tam varlık çekilmiyor: pencere binlerce görev içerebilir ve
+/// açıklama/özet alanları belleği gereksiz şişirirdi.
+/// </para>
+/// </summary>
+/// <param name="StartedAt">Görevin başlangıcı; gün kovası buna göre seçilir.</param>
+/// <param name="Status">Son durumu.</param>
+/// <param name="DurationMs">Süresi; hâlâ çalışan görevde <see langword="null"/>.</param>
+/// <param name="ErrorMessage">Hata mesajı; sınıflandırma bunu okur.</param>
+public sealed record TaskOutcomeSample(
+    DateTimeOffset StartedAt,
+    TaskRunStatus Status,
+    long? DurationMs,
+    string? ErrorMessage);
+
+/// <summary>
+/// Bir günün özeti.
+/// </summary>
+/// <param name="Date">Günün UTC tarihi (<c>yyyy-MM-dd</c>).</param>
+/// <param name="TotalCount">O gün başlayan görev sayısı.</param>
+/// <param name="SucceededCount">Başarıyla biten görev sayısı.</param>
+/// <param name="FailedCount">Hata ve zaman aşımı sayısı.</param>
+/// <param name="SuccessRate">Başarı oranı (0-1); biten görev yoksa 0.</param>
+/// <param name="AverageDurationMs">Süresi ölçülmüş görevlerin ortalaması.</param>
+public sealed record DailyTaskTrendPoint(
+    string Date,
+    int TotalCount,
+    int SucceededCount,
+    int FailedCount,
+    double SuccessRate,
+    long AverageDurationMs);
+
+/// <summary>
+/// Aynı imzaya düşen hataların toplamı.
+/// </summary>
+/// <param name="Signature">Sınıflandırma anahtarı; genelde istisna tipi.</param>
+/// <param name="Count">Pencerede kaç kez görüldüğü.</param>
+/// <param name="LastSeenAt">En son ne zaman görüldüğü.</param>
+/// <param name="SampleMessage">Örnek hata metni (kırpılmış).</param>
+public sealed record ErrorGroup(
+    string Signature,
+    int Count,
+    DateTimeOffset LastSeenAt,
+    string SampleMessage);
+
+/// <summary>
+/// Analitik ekranının tek istekte ihtiyaç duyduğu her şey.
+/// </summary>
+/// <param name="Days">Pencerenin uzunluğu (gün).</param>
+/// <param name="FromUtc">Pencerenin başlangıcı.</param>
+/// <param name="TotalCount">Penceredeki görev sayısı.</param>
+/// <param name="SucceededCount">Başarılı görev sayısı.</param>
+/// <param name="FailedCount">Hata ve zaman aşımı sayısı.</param>
+/// <param name="SuccessRate">Pencerenin başarı oranı (0-1).</param>
+/// <param name="AverageDurationMs">Pencerenin ortalama görev süresi.</param>
+/// <param name="Daily">Gün gün trend; görev olmayan günler de sıfırla yer alır.</param>
+/// <param name="TopErrors">En sık görülen hata sınıfları.</param>
+/// <param name="GeneratedAt">İstatistiğin üretildiği an.</param>
+public sealed record TaskAnalyticsResponse(
+    int Days,
+    DateTimeOffset FromUtc,
+    int TotalCount,
+    int SucceededCount,
+    int FailedCount,
+    double SuccessRate,
+    long AverageDurationMs,
+    IReadOnlyList<DailyTaskTrendPoint> Daily,
+    IReadOnlyList<ErrorGroup> TopErrors,
+    DateTimeOffset GeneratedAt);
+
+/// <summary>
 /// Bir zaman penceresindeki token tüketimi.
 /// </summary>
 /// <param name="InputTokens">Girdi token toplamı.</param>

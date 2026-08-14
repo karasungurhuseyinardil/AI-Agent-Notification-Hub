@@ -1,7 +1,10 @@
 import type {
   AuthStatus,
+  BackupFile,
+  BackupList,
   CurrentUser,
   DashboardStats,
+  TaskAnalytics,
   PagedResponse,
   TaskRunSummary,
   TaskRunDetail,
@@ -242,6 +245,14 @@ export const api = {
   // Dashboard
   getDashboardStats: (recent: number = 10) =>
     request<DashboardStats>(`/api/dashboard/stats?recent=${recent}`),
+
+  getAnalytics: (days: number = 14) =>
+    request<TaskAnalytics>(`/api/dashboard/analytics?days=${days}`),
+
+  // Yedekler — yalnızca Admin yetkisi olan anahtar/oturum erişir.
+  getBackups: () => request<BackupList>('/api/backups'),
+
+  createBackup: () => request<BackupFile>('/api/backups', { method: 'POST' }),
 
   // Tasks
   getTasks: (params: {

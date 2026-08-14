@@ -1,0 +1,172 @@
+{
+  "title": "AI Task Notifier",
+  "uid": "atn-overview",
+  "tags": ["atn", "claude-code"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": { "from": "now-24h", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {},
+        "hide": 0,
+        "label": "Prometheus"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Aktif görev",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "text", "value": null },
+              { "color": "blue", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "atn_tasks_total{status=\"active\"}",
+          "legendFormat": "aktif"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Bugünkü görev",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
+      "targets": [{ "refId": "A", "expr": "atn_tasks_today", "legendFormat": "bugün" }]
+    },
+    {
+      "id": 3,
+      "type": "gauge",
+      "title": "Başarı oranı",
+      "description": "Biten görevlerde başarılıların payı. Görev bitmemişse 0 gösterir.",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 4, "w": 5, "x": 8, "y": 0 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 0.75 },
+              { "color": "green", "value": 0.9 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [{ "refId": "A", "expr": "atn_task_success_rate", "legendFormat": "başarı" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Ortalama görev süresi",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 4, "w": 5, "x": 13, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [{ "refId": "A", "expr": "atn_task_duration_seconds_avg", "legendFormat": "ortalama" }]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Bekleyen bildirim",
+      "description": "Kuyrukta bekleyen kayıt sürekli artıyorsa dağıtıcı ya da sağlayıcı sorunludur.",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 5 },
+              { "color": "red", "value": 25 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        { "refId": "A", "expr": "atn_notifications{state=\"pending\"}", "legendFormat": "bekleyen" },
+        { "refId": "B", "expr": "atn_notifications{state=\"failed\"}", "legendFormat": "başarısız" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Görev durumları",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "fieldConfig": {
+        "defaults": { "custom": { "fillOpacity": 10, "lineWidth": 2 } },
+        "overrides": []
+      },
+      "targets": [
+        { "refId": "A", "expr": "atn_tasks_total", "legendFormat": "{{status}}" }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Görev hızı (saatlik)",
+      "description": "Kayıtlı görev sayısının artış hızı: saatte kaç yeni görev açıldığı.",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "increase(atn_tasks_recorded_total[1h])",
+          "legendFormat": "görev/saat"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Token tüketimi",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "atn_tokens{window=\"today\"}", "legendFormat": "bugün" },
+        { "refId": "B", "expr": "atn_tokens{window=\"7d\"}", "legendFormat": "7 gün" }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Maliyet (USD)",
+      "description": "Fiyatı tanımlı olmayan modellerin tüketimi bu toplamda yoktur.",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "fieldConfig": { "defaults": { "unit": "currencyUSD" }, "overrides": [] },
+      "targets": [
+        { "refId": "A", "expr": "atn_token_cost_usd{window=\"today\"}", "legendFormat": "bugün" },
+        { "refId": "B", "expr": "atn_token_cost_usd{window=\"7d\"}", "legendFormat": "7 gün" }
+      ]
+    }
+  ]
+}

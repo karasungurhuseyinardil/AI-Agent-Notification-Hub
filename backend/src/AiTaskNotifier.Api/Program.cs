@@ -191,6 +191,8 @@ try
     app.MapDashboardEndpoints();
     app.MapNotificationEndpoints();
     app.MapApiKeyEndpoints();
+    app.MapBackupEndpoints();
+    app.MapMetricsEndpoints();
 
     // Liveness: süreç ayakta mı. Hiçbir kontrol çalıştırmaz, bağımlılığa takılmaz.
     app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false })
