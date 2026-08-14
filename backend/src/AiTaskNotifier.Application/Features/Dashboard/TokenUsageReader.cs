@@ -1,5 +1,6 @@
 using AiTaskNotifier.Application.Abstractions.Dashboard;
 using AiTaskNotifier.Application.Abstractions.Persistence;
+using AiTaskNotifier.Application.Abstractions.Pricing;
 using AiTaskNotifier.Application.Abstractions.Time;
 using AiTaskNotifier.Application.Contracts.Dashboard;
 using AiTaskNotifier.Domain.Entities;
@@ -14,14 +15,17 @@ public sealed class TokenUsageReader : ITokenUsageReader
 
     private readonly ITaskRunRepository _tasks;
     private readonly IDateTimeProvider _clock;
+    private readonly ITokenCostCalculator _costs;
 
     /// <summary>Yeni bir <see cref="TokenUsageReader"/> oluşturur.</summary>
     /// <param name="tasks">Görev deposu.</param>
     /// <param name="clock">Zaman kaynağı.</param>
-    public TokenUsageReader(ITaskRunRepository tasks, IDateTimeProvider clock)
+    /// <param name="costs">Maliyet hesaplayıcı.</param>
+    public TokenUsageReader(ITaskRunRepository tasks, IDateTimeProvider clock, ITokenCostCalculator costs)
     {
         _tasks = tasks;
         _clock = clock;
+        _costs = costs;
     }
 
     /// <inheritdoc />
@@ -37,30 +41,59 @@ public sealed class TokenUsageReader : ITokenUsageReader
         var todayStart = new DateTimeOffset(now.Year, now.Month, now.Day, 0, 0, 0, TimeSpan.Zero);
         var weekStart = now.AddDays(-WeekDays);
 
-        var today = await _tasks.GetTokenUsageAsync(todayStart, pending?.Id, cancellationToken)
-            .ConfigureAwait(false);
+        var today = await BuildAsync(todayStart, pending, cancellationToken).ConfigureAwait(false);
+        var week = await BuildAsync(weekStart, pending, cancellationToken).ConfigureAwait(false);
 
-        var week = await _tasks.GetTokenUsageAsync(weekStart, pending?.Id, cancellationToken)
-            .ConfigureAwait(false);
-
-        return new TokenUsageSummary(
-            Add(today, pending, todayStart),
-            Add(week, pending, weekStart));
+        return new TokenUsageSummary(today, week);
     }
 
-    /// <summary>Kaydedilmemiş görevin tüketimini, penceresine giriyorsa toplama ekler.</summary>
-    private static TokenUsageTotals Add(TokenUsageTotals totals, TaskRun? pending, DateTimeOffset windowStart)
+    /// <summary>Bir pencerenin toplamını ve maliyetini kurar.</summary>
+    private async Task<TokenUsageTotals> BuildAsync(
+        DateTimeOffset windowStart,
+        TaskRun? pending,
+        CancellationToken cancellationToken)
     {
-        if (pending is null || pending.TotalTokens is null || pending.StartedAt < windowStart)
+        var totals = await _tasks.GetTokenUsageAsync(windowStart, pending?.Id, cancellationToken)
+            .ConfigureAwait(false);
+
+        var byModel = await _tasks.GetTokenUsageByModelAsync(windowStart, pending?.Id, cancellationToken)
+            .ConfigureAwait(false);
+
+        // Kaydedilmemiş görev iki toplama da aynı koşulla giriyor; biri eklenip diğeri
+        // atlanırsa token ile maliyet birbirini tutmaz.
+        if (Belongs(pending, windowStart))
         {
-            return totals;
+            totals = Add(totals, pending!);
+            byModel = [.. byModel, ToUsage(pending!)];
         }
 
-        return new TokenUsageTotals(
-            totals.InputTokens + (pending.InputTokens ?? 0),
-            totals.OutputTokens + (pending.OutputTokens ?? 0),
-            totals.CacheCreationTokens + (pending.CacheCreationTokens ?? 0),
-            totals.CacheReadTokens + (pending.CacheReadTokens ?? 0),
-            totals.TaskCount + 1);
+        var cost = _costs.CalculateTotal(byModel);
+
+        return totals with { CostUsd = cost.CostUsd, UnpricedTaskCount = cost.UnpricedTaskCount };
     }
+
+    /// <summary>Kaydedilmemiş görev bu pencerede sayılmalı mı.</summary>
+    private static bool Belongs(TaskRun? pending, DateTimeOffset windowStart) =>
+        pending is not null && pending.TotalTokens is not null && pending.StartedAt >= windowStart;
+
+    /// <summary>Kaydedilmemiş görevin tüketimini toplama ekler.</summary>
+    private static TokenUsageTotals Add(TokenUsageTotals totals, TaskRun pending) =>
+        totals with
+        {
+            InputTokens = totals.InputTokens + (pending.InputTokens ?? 0),
+            OutputTokens = totals.OutputTokens + (pending.OutputTokens ?? 0),
+            CacheCreationTokens = totals.CacheCreationTokens + (pending.CacheCreationTokens ?? 0),
+            CacheReadTokens = totals.CacheReadTokens + (pending.CacheReadTokens ?? 0),
+            TaskCount = totals.TaskCount + 1,
+        };
+
+    /// <summary>Kaydedilmemiş görevi model kırılımına çevirir.</summary>
+    private static ModelTokenUsage ToUsage(TaskRun pending) =>
+        new(
+            pending.AiModel,
+            pending.InputTokens ?? 0,
+            pending.OutputTokens ?? 0,
+            pending.CacheCreationTokens ?? 0,
+            pending.CacheReadTokens ?? 0,
+            1);
 }

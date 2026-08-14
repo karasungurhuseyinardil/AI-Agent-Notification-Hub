@@ -65,6 +65,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
                 ["Notifications:Dispatcher:Enabled"] = "false",
                 ["Tasks:Monitoring:Enabled"] = "false",
                 ["Tasks:Monitoring:DefaultTimeoutMinutes"] = DefaultTimeoutMinutes.ToString(),
+                ["Retention:Enabled"] = "false",
 
                 ["Notifications:Ntfy:Topic"] = "integration-test",
                 ["Serilog:MinimumLevel:Default"] = "Warning",

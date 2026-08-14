@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { StatusBadge } from '@/components/shared/StatusBadge';
-import { formatDuration, formatRelativeTime, formatTokens } from '@/lib/utils';
+import { formatCurrency, formatDuration, formatRelativeTime, formatTokens } from '@/lib/utils';
 import { Link } from 'react-router-dom';
 import {
   Activity,
@@ -31,6 +31,8 @@ const EMPTY_TOKEN_TOTALS: TokenUsageTotals = {
   cacheReadTokens: 0,
   totalTokens: 0,
   taskCount: 0,
+  costUsd: 0,
+  unpricedTaskCount: 0,
 };
 
 // Backend kapalıyken panel tamamen bloklanmasın: sıfır değerli iskelet üzerine
@@ -273,6 +275,20 @@ export const Dashboard: React.FC = () => {
             7 gün: {formatTokens(stats.tokenUsage.lastSevenDays.totalTokens)} ·{' '}
             {stats.tokenUsage.today.taskCount} görev
           </span>
+          <div className="mt-2 pt-2 border-t border-white/5 flex items-baseline justify-between">
+            <span className="text-sm font-bold text-emerald-400">
+              {formatCurrency(stats.tokenUsage.today.costUsd)}
+            </span>
+            <span className="text-[11px] text-slate-400 font-medium">
+              7 gün: {formatCurrency(stats.tokenUsage.lastSevenDays.costUsd)}
+            </span>
+          </div>
+          {/* Fiyatı tanımlı olmayan model varsa rakam eksik; sessizce göstermek yanıltırdı. */}
+          {stats.tokenUsage.lastSevenDays.unpricedTaskCount > 0 && (
+            <span className="text-[11px] text-amber-400/80 font-medium mt-1 inline-block">
+              {stats.tokenUsage.lastSevenDays.unpricedTaskCount} görevin modeli fiyatlanmadı
+            </span>
+          )}
         </div>
       </div>
 

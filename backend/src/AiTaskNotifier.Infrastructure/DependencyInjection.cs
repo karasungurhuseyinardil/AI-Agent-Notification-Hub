@@ -1,10 +1,13 @@
 using AiTaskNotifier.Application.Abstractions.Email;
 using AiTaskNotifier.Application.Abstractions.Notifications;
 using AiTaskNotifier.Application.Abstractions.Persistence;
+using AiTaskNotifier.Application.Abstractions.Pricing;
 using AiTaskNotifier.Application.Abstractions.Security;
 using AiTaskNotifier.Application.Abstractions.Time;
 using AiTaskNotifier.Infrastructure.Email;
+using AiTaskNotifier.Infrastructure.Maintenance;
 using AiTaskNotifier.Infrastructure.Monitoring;
+using AiTaskNotifier.Infrastructure.Pricing;
 using AiTaskNotifier.Infrastructure.Notifications;
 using AiTaskNotifier.Infrastructure.Notifications.Ntfy;
 using AiTaskNotifier.Infrastructure.Persistence;
@@ -45,8 +48,11 @@ public static class DependencyInjection
         services.Configure<NotificationDispatcherOptions>(
             configuration.GetSection(NotificationDispatcherOptions.SectionName));
         services.Configure<TaskMonitoringOptions>(configuration.GetSection(TaskMonitoringOptions.SectionName));
+        services.Configure<DataRetentionOptions>(configuration.GetSection(DataRetentionOptions.SectionName));
+        services.Configure<ModelPricingOptions>(configuration.GetSection(ModelPricingOptions.SectionName));
 
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
+        services.AddSingleton<ITokenCostCalculator, TokenCostCalculator>();
         services.AddSingleton<IApiKeyHasher, ApiKeyHasher>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
 
@@ -69,6 +75,7 @@ public static class DependencyInjection
         services.AddScoped<IAuditRecorder, AuditRecorder>();
         services.AddScoped<DatabaseInitializer>();
         services.AddHostedService<TaskTimeoutWatcherService>();
+        services.AddHostedService<DataRetentionService>();
 
         services.AddHealthChecks()
             .AddDbContextCheck<AppDbContext>("database", HealthStatus.Unhealthy, ["ready"]);

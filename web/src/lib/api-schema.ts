@@ -105,8 +105,10 @@ export interface CompleteTaskRunRequest {
   cacheCreationTokens?: number | null;
   /** Önbellekten okunan girdi token sayısı. */
   cacheReadTokens?: number | null;
-  /** Tahmini maliyet. */
+  /** Tahmini maliyet. Verilmezse model ve token sayılarından hesaplanır. */
   costUsd?: number | null;
+  /** Kullanılan AI modeli. Görev açılırken model çoğu zaman bilinmiyor — oturumu başlatan hook henüz hiçbir yanıt görmemiş oluyor — bu yüzden bitişte de kabul ediliyor; yoksa maliyet fiyatlandırılamazdı. */
+  aiModel?: string | null;
   /** Serbest biçimli ek veri. */
   metadata?: Record<string, string> | null;
   /** Bildirim gönderilsin mi. Varsayılan: evet. */
@@ -668,6 +670,10 @@ export interface TokenUsageTotals {
   cacheReadTokens: number;
   /** Toplama katkı veren görev sayısı. */
   taskCount: number;
+  /** Pencerenin USD maliyeti. Fiyatı tanımlı olmayan modellerin tüketimi bu toplama girmez; AiTaskNotifier.Application.Contracts.Dashboard.TokenUsageTotals.UnpricedTaskCount kaç görevin dışarıda kaldığını söyler. */
+  costUsd: number;
+  /** Modeli bilinmediği için fiyatlanamayan görev sayısı. */
+  unpricedTaskCount: number;
   /** Dört kalemin toplamı. */
   totalTokens: number;
 }
@@ -702,8 +708,10 @@ export interface UpdateTaskRunRequest {
   cacheCreationTokens?: number | null;
   /** Önbellekten okunan girdi token sayısı. */
   cacheReadTokens?: number | null;
-  /** Tahmini maliyet. */
+  /** Tahmini maliyet. Verilmezse model ve token sayılarından hesaplanır. */
   costUsd?: number | null;
+  /** Kullanılan AI modeli. Görev açıldıktan sonra da bildirilebilir. */
+  aiModel?: string | null;
   /** Serbest biçimli ek veri. */
   metadata?: Record<string, string> | null;
   /** Sessizlik toleransı (dakika). */

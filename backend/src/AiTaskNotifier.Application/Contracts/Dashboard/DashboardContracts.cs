@@ -27,12 +27,19 @@ public sealed record TaskRunStatistics(
 /// <param name="CacheCreationTokens">Önbelleğe yazılan girdi token toplamı.</param>
 /// <param name="CacheReadTokens">Önbellekten okunan girdi token toplamı.</param>
 /// <param name="TaskCount">Toplama katkı veren görev sayısı.</param>
+/// <param name="CostUsd">
+/// Pencerenin USD maliyeti. Fiyatı tanımlı olmayan modellerin tüketimi bu toplama girmez;
+/// <see cref="UnpricedTaskCount"/> kaç görevin dışarıda kaldığını söyler.
+/// </param>
+/// <param name="UnpricedTaskCount">Modeli bilinmediği için fiyatlanamayan görev sayısı.</param>
 public sealed record TokenUsageTotals(
     long InputTokens,
     long OutputTokens,
     long CacheCreationTokens,
     long CacheReadTokens,
-    int TaskCount)
+    int TaskCount,
+    decimal CostUsd = 0m,
+    int UnpricedTaskCount = 0)
 {
     /// <summary>Boş pencere.</summary>
     public static TokenUsageTotals Empty { get; } = new(0, 0, 0, 0, 0);
@@ -40,6 +47,24 @@ public sealed record TokenUsageTotals(
     /// <summary>Dört kalemin toplamı.</summary>
     public long TotalTokens => InputTokens + OutputTokens + CacheCreationTokens + CacheReadTokens;
 }
+
+/// <summary>
+/// Tek bir modelin bir penceredeki tüketimi. Maliyet model başına farklı fiyatlandığı için
+/// toplam tek kalemde hesaplanamaz; fiyatlandırma bu kırılımı gezer.
+/// </summary>
+/// <param name="Model">Modelin adı; görev modelini bildirmemişse <see langword="null"/>.</param>
+/// <param name="InputTokens">Girdi token toplamı.</param>
+/// <param name="OutputTokens">Çıktı token toplamı.</param>
+/// <param name="CacheCreationTokens">Önbelleğe yazılan girdi token toplamı.</param>
+/// <param name="CacheReadTokens">Önbellekten okunan girdi token toplamı.</param>
+/// <param name="TaskCount">Bu modele ait görev sayısı.</param>
+public sealed record ModelTokenUsage(
+    string? Model,
+    long InputTokens,
+    long OutputTokens,
+    long CacheCreationTokens,
+    long CacheReadTokens,
+    int TaskCount);
 
 /// <summary>
 /// Token tüketiminin gün ve hafta özeti. Bildirim metnine ve panele aynı kaynaktan gider.

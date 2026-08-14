@@ -184,6 +184,36 @@ public sealed class TaskRunRepository : Repository<TaskRun>, ITaskRunRepository
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<ModelTokenUsage>> GetTokenUsageByModelAsync(
+        DateTimeOffset fromUtc,
+        Guid? excludeTaskId = null,
+        CancellationToken cancellationToken = default)
+    {
+        // Pencere GetTokenUsageAsync ile birebir aynı; iki ekran birbirini yalanlamasın.
+        var window = Set.AsNoTracking()
+            .Where(task => task.StartedAt >= fromUtc)
+            .Where(task => excludeTaskId == null || task.Id != excludeTaskId)
+            .Where(task => task.InputTokens != null
+                           || task.OutputTokens != null
+                           || task.CacheCreationTokens != null
+                           || task.CacheReadTokens != null);
+
+        var rows = await window
+            .GroupBy(task => task.AiModel)
+            .Select(group => new ModelTokenUsage(
+                group.Key,
+                group.Sum(task => task.InputTokens ?? 0),
+                group.Sum(task => task.OutputTokens ?? 0),
+                group.Sum(task => task.CacheCreationTokens ?? 0),
+                group.Sum(task => task.CacheReadTokens ?? 0),
+                group.Count()))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return rows;
+    }
+
+    /// <inheritdoc />
     public Task<TaskRun?> GetLongestAsync(CancellationToken cancellationToken = default) =>
         Set.AsNoTracking()
             .Where(task => task.DurationMs != null)

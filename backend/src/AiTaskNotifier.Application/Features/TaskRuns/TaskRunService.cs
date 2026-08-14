@@ -1,10 +1,12 @@
 using AiTaskNotifier.Application.Abstractions.Notifications;
 using AiTaskNotifier.Application.Abstractions.Persistence;
+using AiTaskNotifier.Application.Abstractions.Pricing;
 using AiTaskNotifier.Application.Abstractions.Security;
 using AiTaskNotifier.Application.Abstractions.Time;
 using AiTaskNotifier.Application.Common;
 using AiTaskNotifier.Application.Common.Exceptions;
 using AiTaskNotifier.Application.Contracts.Common;
+using AiTaskNotifier.Application.Contracts.Dashboard;
 using AiTaskNotifier.Application.Contracts.Tasks;
 using AiTaskNotifier.Application.Mapping;
 using AiTaskNotifier.Domain.Entities;
@@ -29,6 +31,7 @@ public sealed class TaskRunService : ITaskRunService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _clock;
     private readonly IAuditRecorder _audit;
+    private readonly ITokenCostCalculator _costs;
     private readonly ILogger<TaskRunService> _logger;
 
     /// <summary>Yeni bir <see cref="TaskRunService"/> oluşturur.</summary>
@@ -39,6 +42,7 @@ public sealed class TaskRunService : ITaskRunService
     /// <param name="unitOfWork">İş birimi.</param>
     /// <param name="clock">Zaman kaynağı.</param>
     /// <param name="audit">Denetim kaydedici.</param>
+    /// <param name="costs">Token maliyeti hesaplayıcı.</param>
     /// <param name="logger">Günlükçü.</param>
     public TaskRunService(
         ITaskRunRepository tasks,
@@ -48,6 +52,7 @@ public sealed class TaskRunService : ITaskRunService
         IUnitOfWork unitOfWork,
         IDateTimeProvider clock,
         IAuditRecorder audit,
+        ITokenCostCalculator costs,
         ILogger<TaskRunService> logger)
     {
         _tasks = tasks;
@@ -57,7 +62,40 @@ public sealed class TaskRunService : ITaskRunService
         _unitOfWork = unitOfWork;
         _clock = clock;
         _audit = audit;
+        _costs = costs;
         _logger = logger;
+    }
+
+    /// <summary>
+    /// Görevin maliyetini tazeler. Çağıran bir rakam bildirdiyse o kazanır; bildirmediyse
+    /// maliyet token sayaçlarından türetilir — agent'ların çoğu fiyat tablosunu bilmez ve
+    /// hesabı her istemcide ayrı yapmak, aynı görevi farklı fiyatlarla gösterirdi.
+    /// Modeli fiyat tablosunda olmayan görevin maliyeti boş kalır.
+    /// </summary>
+    /// <param name="task">Güncellenen görev.</param>
+    /// <param name="reported">İstekte bildirilen maliyet.</param>
+    private void ApplyCost(TaskRun task, decimal? reported)
+    {
+        if (reported is not null)
+        {
+            task.CostUsd = reported;
+            return;
+        }
+
+        if (task.TotalTokens is null)
+        {
+            return;
+        }
+
+        var usage = new ModelTokenUsage(
+            task.AiModel,
+            task.InputTokens ?? 0,
+            task.OutputTokens ?? 0,
+            task.CacheCreationTokens ?? 0,
+            task.CacheReadTokens ?? 0,
+            1);
+
+        task.CostUsd = _costs.Calculate(usage) ?? task.CostUsd;
     }
 
     /// <inheritdoc />
@@ -162,7 +200,11 @@ public sealed class TaskRunService : ITaskRunService
         task.OutputTokens = request.OutputTokens ?? task.OutputTokens;
         task.CacheCreationTokens = request.CacheCreationTokens ?? task.CacheCreationTokens;
         task.CacheReadTokens = request.CacheReadTokens ?? task.CacheReadTokens;
-        task.CostUsd = request.CostUsd ?? task.CostUsd;
+
+        // Model maliyetten önce yazılıyor: hesap hangi fiyat tablosunun geçerli olduğunu
+        // bu alandan okuyor.
+        task.AiModel = request.AiModel ?? task.AiModel;
+        ApplyCost(task, request.CostUsd);
         task.TimeoutMinutes = request.TimeoutMinutes ?? task.TimeoutMinutes;
         task.LastHeartbeatAt = _clock.UtcNow;
 
@@ -267,7 +309,11 @@ public sealed class TaskRunService : ITaskRunService
         task.OutputTokens = request.OutputTokens ?? task.OutputTokens;
         task.CacheCreationTokens = request.CacheCreationTokens ?? task.CacheCreationTokens;
         task.CacheReadTokens = request.CacheReadTokens ?? task.CacheReadTokens;
-        task.CostUsd = request.CostUsd ?? task.CostUsd;
+
+        // Model maliyetten önce yazılıyor: hesap hangi fiyat tablosunun geçerli olduğunu
+        // bu alandan okuyor.
+        task.AiModel = request.AiModel ?? task.AiModel;
+        ApplyCost(task, request.CostUsd);
         task.InterruptedByUser = request.InterruptedByUser ?? task.InterruptedByUser;
 
         if (request.Metadata is { Count: > 0 })

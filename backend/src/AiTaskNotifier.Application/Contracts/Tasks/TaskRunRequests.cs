@@ -60,7 +60,8 @@ public sealed record CreateTaskRunRequest(
 /// <param name="OutputTokens">Çıktı token sayısı.</param>
 /// <param name="CacheCreationTokens">Önbelleğe yazılan girdi token sayısı.</param>
 /// <param name="CacheReadTokens">Önbellekten okunan girdi token sayısı.</param>
-/// <param name="CostUsd">Tahmini maliyet.</param>
+/// <param name="CostUsd">Tahmini maliyet. Verilmezse model ve token sayılarından hesaplanır.</param>
+/// <param name="AiModel">Kullanılan AI modeli. Görev açıldıktan sonra da bildirilebilir.</param>
 /// <param name="Metadata">Serbest biçimli ek veri.</param>
 /// <param name="TimeoutMinutes">Sessizlik toleransı (dakika).</param>
 public sealed record UpdateTaskRunRequest(
@@ -79,6 +80,7 @@ public sealed record UpdateTaskRunRequest(
     long? CacheCreationTokens = null,
     long? CacheReadTokens = null,
     decimal? CostUsd = null,
+    string? AiModel = null,
     Dictionary<string, string>? Metadata = null,
     int? TimeoutMinutes = null);
 
@@ -114,7 +116,12 @@ public sealed record UpdateTaskStatusRequest(
 /// <param name="OutputTokens">Çıktı token sayısı.</param>
 /// <param name="CacheCreationTokens">Önbelleğe yazılan girdi token sayısı.</param>
 /// <param name="CacheReadTokens">Önbellekten okunan girdi token sayısı.</param>
-/// <param name="CostUsd">Tahmini maliyet.</param>
+/// <param name="CostUsd">Tahmini maliyet. Verilmezse model ve token sayılarından hesaplanır.</param>
+/// <param name="AiModel">
+/// Kullanılan AI modeli. Görev açılırken model çoğu zaman bilinmiyor — oturumu başlatan
+/// hook henüz hiçbir yanıt görmemiş oluyor — bu yüzden bitişte de kabul ediliyor;
+/// yoksa maliyet fiyatlandırılamazdı.
+/// </param>
 /// <param name="Metadata">Serbest biçimli ek veri.</param>
 /// <param name="Notify">Bildirim gönderilsin mi. Varsayılan: evet.</param>
 public sealed record CompleteTaskRunRequest(
@@ -131,6 +138,7 @@ public sealed record CompleteTaskRunRequest(
     long? CacheCreationTokens = null,
     long? CacheReadTokens = null,
     decimal? CostUsd = null,
+    string? AiModel = null,
     Dictionary<string, string>? Metadata = null,
     bool? Notify = null,
     bool? InterruptedByUser = null);

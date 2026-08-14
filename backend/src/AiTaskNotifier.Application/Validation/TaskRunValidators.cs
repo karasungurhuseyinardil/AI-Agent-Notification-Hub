@@ -46,6 +46,7 @@ public sealed class UpdateTaskRunRequestValidator : AbstractValidator<UpdateTask
         RuleFor(request => request.CacheCreationTokens).GreaterThanOrEqualTo(0).When(r => r.CacheCreationTokens.HasValue);
         RuleFor(request => request.CacheReadTokens).GreaterThanOrEqualTo(0).When(r => r.CacheReadTokens.HasValue);
         RuleFor(request => request.CostUsd).GreaterThanOrEqualTo(0).When(r => r.CostUsd.HasValue);
+        RuleFor(request => request.AiModel).MaximumLength(200);
 
         RuleFor(request => request.TimeoutMinutes)
             .InclusiveBetween(0, 10080)
@@ -85,6 +86,7 @@ public sealed class CompleteTaskRunRequestValidator : AbstractValidator<Complete
         RuleFor(request => request.CacheCreationTokens).GreaterThanOrEqualTo(0).When(r => r.CacheCreationTokens.HasValue);
         RuleFor(request => request.CacheReadTokens).GreaterThanOrEqualTo(0).When(r => r.CacheReadTokens.HasValue);
         RuleFor(request => request.CostUsd).GreaterThanOrEqualTo(0).When(r => r.CostUsd.HasValue);
+        RuleFor(request => request.AiModel).MaximumLength(200);
 
         RuleFor(request => request)
             .Must(request => request.TestsPassed is null

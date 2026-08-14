@@ -52,6 +52,18 @@ public interface ITaskRunRepository : IRepository<TaskRun>
         Guid? excludeTaskId = null,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Aynı pencereyi model başına kırar. Maliyet her modelde farklı fiyatlandığı için
+    /// tek toplamdan hesaplanamaz.
+    /// </summary>
+    /// <param name="fromUtc">Pencerenin başlangıcı.</param>
+    /// <param name="excludeTaskId">Toplamdan çıkarılacak görev; henüz kaydedilmemiş görev için.</param>
+    /// <param name="cancellationToken">İptal belirteci.</param>
+    Task<IReadOnlyList<ModelTokenUsage>> GetTokenUsageByModelAsync(
+        DateTimeOffset fromUtc,
+        Guid? excludeTaskId = null,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Tamamlanmış görevler içinde en uzun süreni döner.</summary>
     /// <param name="cancellationToken">İptal belirteci.</param>
     Task<TaskRun?> GetLongestAsync(CancellationToken cancellationToken = default);

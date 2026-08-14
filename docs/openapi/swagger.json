@@ -1809,8 +1809,13 @@
           },
           "costUsd": {
             "type": "number",
-            "description": "Tahmini maliyet.",
+            "description": "Tahmini maliyet. Verilmezse model ve token sayılarından hesaplanır.",
             "format": "double",
+            "nullable": true
+          },
+          "aiModel": {
+            "type": "string",
+            "description": "Kullanılan AI modeli. Görev açılırken model çoğu zaman bilinmiyor — oturumu başlatan\r\nhook henüz hiçbir yanıt görmemiş oluyor — bu yüzden bitişte de kabul ediliyor;\r\nyoksa maliyet fiyatlandırılamazdı.",
             "nullable": true
           },
           "metadata": {
@@ -3266,6 +3271,16 @@
             "description": "Toplama katkı veren görev sayısı.",
             "format": "int32"
           },
+          "costUsd": {
+            "type": "number",
+            "description": "Pencerenin USD maliyeti. Fiyatı tanımlı olmayan modellerin tüketimi bu toplama girmez;\r\nAiTaskNotifier.Application.Contracts.Dashboard.TokenUsageTotals.UnpricedTaskCount kaç görevin dışarıda kaldığını söyler.",
+            "format": "double"
+          },
+          "unpricedTaskCount": {
+            "type": "integer",
+            "description": "Modeli bilinmediği için fiyatlanamayan görev sayısı.",
+            "format": "int32"
+          },
           "totalTokens": {
             "type": "integer",
             "description": "Dört kalemin toplamı.",
@@ -3366,8 +3381,13 @@
           },
           "costUsd": {
             "type": "number",
-            "description": "Tahmini maliyet.",
+            "description": "Tahmini maliyet. Verilmezse model ve token sayılarından hesaplanır.",
             "format": "double",
+            "nullable": true
+          },
+          "aiModel": {
+            "type": "string",
+            "description": "Kullanılan AI modeli. Görev açıldıktan sonra da bildirilebilir.",
             "nullable": true
           },
           "metadata": {

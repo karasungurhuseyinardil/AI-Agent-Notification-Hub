@@ -330,6 +330,12 @@ Veritabanı: `backend/src/AiTaskNotifier.Api/data/aitasknotifier.db`
 | `Notifications:Ntfy:Topic` | *(boş)* | Boşsa gizli bir konu üretilir |
 | `Notifications:Dispatcher:MaxAttempts` | `5` | Bildirim yeniden deneme sayısı |
 | `Tasks:Monitoring:DefaultTimeoutMinutes` | `120` | Sessiz kalan görevin zaman aşımı; `0` kapatır |
+| `Retention:TaskDays` | `90` | Bitmiş görevlerin saklanma süresi; `0` görev temizliğini kapatır |
+| `Retention:NotificationDays` | `30` | Bildirim kayıtlarının saklanma süresi; `0` kapatır |
+| `Retention:Enabled` | `true` | Temizlik servisi; kapalıyken hiçbir kayıt silinmez |
+| `Pricing:Models:<model>:InputPerMillion` | *(yerleşik tablo)* | Model fiyatını ezer. Girdi/çıktı için `OutputPerMillion` de var |
+| `Pricing:CacheWriteMultiplier` | `1.25` | Önbelleğe yazmanın girdi fiyatına oranı |
+| `Pricing:CacheReadMultiplier` | `0.10` | Önbellekten okumanın girdi fiyatına oranı |
 | `Hosting:UseForwardedHeaders` | `false` | Ters vekil arkasında gerçek istemci IP'sini `X-Forwarded-For`'dan oku |
 | `Swagger:AlwaysOn` | `false` | Swagger UI ve `swagger.json`. Yalnızca `Development` ortamında kendiliğinden açılır; başka ortamda açmak için `true` verin |
 

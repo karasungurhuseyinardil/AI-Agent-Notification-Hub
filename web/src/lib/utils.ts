@@ -47,5 +47,10 @@ export function formatTokens(tokens?: number | null): string {
 
 export function formatCurrency(amount?: number | null): string {
   if (amount === null || amount === undefined) return '-';
-  return `$${amount.toFixed(4)}`;
+
+  // Tek görevin maliyeti kuruşun altında kalabiliyor; iki haneyle gösterilseydi
+  // "$0.00" yazardı. Toplamlar ise dört haneyle gereksiz uzuyor.
+  if (amount > 0 && amount < 0.01) return `$${amount.toFixed(4)}`;
+  if (amount < 10) return `$${amount.toFixed(3)}`;
+  return `$${amount.toFixed(2)}`;
 }

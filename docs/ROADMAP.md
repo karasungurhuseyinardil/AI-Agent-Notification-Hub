@@ -223,9 +223,16 @@ başkasının görevlerini göremiyor. Ortak (takım) görünümü istenirse ayr
 
 Sprint 8'in kapsam dışında bıraktıkları:
 
-- Kullanıcı başına bildirim kanalı ayarı — kanal artık sahipli, kalan iş yeni kullanıcının
-  kendi ntfy konusunu panelden kurabilmesi
-- Yedekleme ve veri saklama politikası (N günden eski task purge)
+- [x] Kullanıcı başına bildirim kanalı ayarı — kanal sahipli ve yeni kullanıcı kendi ntfy
+      konusunu Bildirimler ekranındaki **Yeni Kanal** düğmesiyle kuruyor
+- [x] Veri saklama politikası: `DataRetentionService` bitmiş görevleri `Retention:TaskDays`,
+      bildirim kayıtlarını `Retention:NotificationDays` sonrasında siliyor. Silme yalnızca
+      bitmiş görevleri kapsıyor (`CompletedAt` damgalı) — çalışan iş yaşına bakılmadan
+      korunuyor. Görevle birlikte günlükleri ve durum geçmişi cascade gidiyor; bildirim
+      kaydının `TaskRunId` alanı boşalıyor ve kayıt kendi süresini bekliyor. Tur başına
+      `Retention:BatchSize` tavanı var: bir yılın birikmiş verisini tek işlemde silmek
+      SQLite'ı uzun süre kilitlerdi
+- Yedekleme (dosya/veritabanı anlık görüntüsü) — hâlâ açık
 - Yerel geliştirme için docker-compose (api + postgres)
 
 ---
@@ -236,6 +243,13 @@ Sprint 8'in kapsam dışında bıraktıkları:
 - [x] **Token takibi öne alındı (Sprint 3 sonrası):** Claude Code hook'u oturum kaydından
       (`transcript_path`) tüketimi okuyup göreve yazıyor; her görev bitiminde bildirime
       `Token: <görev>` ve `Bugün: <x> · 7 gün: <y>` satırları düşüyor. Panelde de kutu var
-- Maliyet (USD) raporu — token sayıları var, fiyatlandırma tablosu yok. Model başına
-  girdi/çıktı/önbellek fiyatı tanımlanınca hesaplanabilir
+- [x] **Maliyet (USD) raporu:** model başına fiyat tablosu `ModelPricingOptions` içinde
+      yerleşik geliyor (`Pricing:Models` ile ezilebilir). Önbellek kalemleri girdi fiyatının
+      çarpanı: yazma 1.25, okuma 0.10. Fiyat model başına farklı olduğu için toplam tek
+      kalemden değil, `GetTokenUsageByModelAsync` kırılımından hesaplanıyor. Panelde token
+      kutusunda bugün/7 gün maliyeti, görev detayında görev başına maliyet çıkıyor.
+      Çağıran maliyet bildirmezse sunucu token'lardan türetiyor — agent'ların çoğu fiyat
+      tablosunu bilmiyor. Modeli tabloda olmayan görevler toplama katılmıyor ve panelde
+      "fiyatlanmadı" olarak ayrıca sayılıyor; bilinmeyen bir modeli rastgele fiyatla
+      toplamak raporu sessizce yanlış yapardı
 - Başarı oranı trendi, ortalama görev süresi, en sık hata sınıflandırması
