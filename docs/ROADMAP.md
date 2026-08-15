@@ -160,7 +160,19 @@ iki farklı dosya adına çözülür ve görev bir daha bulunamazdı. `-creplace
 
 ## Sprint 7 — Canlı Takip + Entegrasyonlar
 
-- SignalR hub: web ve mobilde canlı status akışı (polling ölür)
+- [x] **Canlı durum akışı — SignalR yerine SSE ile.** `GET /api/tasks/stream` görev
+      değişikliklerini `text/event-stream` olarak yayıyor; panel bunu dinlerken yoklama
+      10 saniyeden 60 saniyelik emniyet kemerine indi. Taşıma seçimi bilinçli: akış tek
+      yönlü, dolayısıyla hub'ın çift yönlü makinesi ve `@microsoft/signalr` bağımlılığı
+      karşılığında bir şey vermiyordu. Asıl belirleyici kimlik doğrulama: tarayıcı
+      WebSocket el sıkışmasına özel başlık koyamıyor, yani anahtar sorgu dizesinden
+      geçmek zorunda kalırdı ve sorgu dizeleri vekil/sunucu günlüklerine düşer. SSE'de
+      `fetch` isteğe `X-Api-Key` başlığını normal şekilde koyuyor.
+      Yayın bellek içi ve tek süreç kapsıyor; birden fazla örnek çalıştıran bir kurulum
+      araya dağıtım katmanı (Redis vb.) ister. Dinleyici kuyruğu sınırlı ve dolduğunda en
+      eski olay düşüyor — sınırsız kuyruk, arka planda donmuş tek bir sekmenin süreci
+      belleğe boğması demekti; kaçan olay ise yalnızca bir tazeleme gecikmesi, çünkü panel
+      kopuşta listeyi baştan okuyor
 - GitHub / GitLab entegrasyonu (commit → task linki, PR yorumu)
 - VS Code extension iskeleti
 - Cursor / Windsurf / OpenAI Agent / Gemini adapter'ları

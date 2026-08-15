@@ -1,6 +1,7 @@
 using AiTaskNotifier.Application.Abstractions.Notifications;
 using AiTaskNotifier.Application.Abstractions.Persistence;
 using AiTaskNotifier.Application.Abstractions.Pricing;
+using AiTaskNotifier.Application.Abstractions.Realtime;
 using AiTaskNotifier.Application.Abstractions.Security;
 using AiTaskNotifier.Application.Abstractions.Time;
 using AiTaskNotifier.Application.Common;
@@ -32,6 +33,7 @@ public sealed class TaskRunService : ITaskRunService
     private readonly IDateTimeProvider _clock;
     private readonly IAuditRecorder _audit;
     private readonly ITokenCostCalculator _costs;
+    private readonly ITaskEventStream _events;
     private readonly ILogger<TaskRunService> _logger;
 
     /// <summary>Yeni bir <see cref="TaskRunService"/> oluşturur.</summary>
@@ -43,6 +45,7 @@ public sealed class TaskRunService : ITaskRunService
     /// <param name="clock">Zaman kaynağı.</param>
     /// <param name="audit">Denetim kaydedici.</param>
     /// <param name="costs">Token maliyeti hesaplayıcı.</param>
+    /// <param name="events">Panele canlı olay yayını.</param>
     /// <param name="logger">Günlükçü.</param>
     public TaskRunService(
         ITaskRunRepository tasks,
@@ -53,6 +56,7 @@ public sealed class TaskRunService : ITaskRunService
         IDateTimeProvider clock,
         IAuditRecorder audit,
         ITokenCostCalculator costs,
+        ITaskEventStream events,
         ILogger<TaskRunService> logger)
     {
         _tasks = tasks;
@@ -63,8 +67,19 @@ public sealed class TaskRunService : ITaskRunService
         _clock = clock;
         _audit = audit;
         _costs = costs;
+        _events = events;
         _logger = logger;
     }
+
+    /// <summary>
+    /// Değişikliği açık panellere duyurur. Her zaman <c>SaveChanges</c>'ten sonra çağrılır:
+    /// önce duyurulsaydı, kaydı yazamayan bir istek panele olmayan bir değişikliği
+    /// gösterirdi.
+    /// </summary>
+    /// <param name="task">Değişen görev.</param>
+    /// <param name="type">Olay türü.</param>
+    private void PublishEvent(TaskRun task, string type) =>
+        _events.Publish(new TaskEvent(type, task.Id, task.OwnerUserId, task.ToSummary(), _clock.UtcNow));
 
     /// <summary>
     /// Görevin maliyetini tazeler. Çağıran bir rakam bildirdiyse o kazanır; bildirmediyse
@@ -166,6 +181,7 @@ public sealed class TaskRunService : ITaskRunService
             .ConfigureAwait(false);
 
         await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        PublishEvent(task, "created");
 
         _logger.LogInformation(
             "Görev oluşturuldu {TaskRunId} '{Title}' durum {Status}.",
@@ -227,6 +243,7 @@ public sealed class TaskRunService : ITaskRunService
             .ConfigureAwait(false);
 
         await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        PublishEvent(task, "updated");
 
         return task.ToDetail();
     }
@@ -280,6 +297,7 @@ public sealed class TaskRunService : ITaskRunService
             .ConfigureAwait(false);
 
         await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        PublishEvent(task, "updated");
 
         _logger.LogInformation("Görev {TaskRunId} durumu {From} -> {To}.", task.Id, previous, next);
 
@@ -344,6 +362,7 @@ public sealed class TaskRunService : ITaskRunService
             .ConfigureAwait(false);
 
         await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        PublishEvent(task, "updated");
 
         _logger.LogInformation(
             "Görev {TaskRunId} tamamlandı: {Status}, süre {DurationMs} ms.",
@@ -382,6 +401,7 @@ public sealed class TaskRunService : ITaskRunService
             .ConfigureAwait(false);
 
         await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        PublishEvent(task, "updated");
 
         return task.ToDetail();
     }
@@ -423,6 +443,10 @@ public sealed class TaskRunService : ITaskRunService
             .ConfigureAwait(false);
 
         await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        // Silmede özet gönderilmiyor: istemcinin ihtiyacı olan tek şey, listeden düşürmesi
+        // gereken kimlik.
+        _events.Publish(new TaskEvent("deleted", task.Id, task.OwnerUserId, null, _clock.UtcNow));
 
         _logger.LogInformation(
             "Görev silindi: {TaskId} ({Title}). Silinen bildirim kaydı: {NotificationCount} " +

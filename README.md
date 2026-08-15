@@ -276,6 +276,24 @@ görevleri `TimedOut` yapar ve bildirir. Görev başına `timeoutMinutes` ile de
 
 ---
 
+## Canlı akış
+
+Panel görev değişikliklerini `GET /api/tasks/stream` üzerinden anlık alır (SSE). Kontrol
+Paneli başlığındaki **CANLI** rozeti bağlantının açık olduğunu söyler; akış varken yoklama
+10 saniyeden 60 saniyelik emniyet kemerine iner, kopunca kendiliğinden geri gelir ve üstel
+geri çekilmeyle yeniden bağlanır.
+
+Terminalden de izlenebilir:
+
+```bash
+curl -N -H "X-Api-Key: $ATN_KEY" http://localhost:5130/api/tasks/stream
+```
+
+Akış yalnızca isteği yapan kullanıcının görevlerini taşır. Yayın bellek içidir: kopan
+istemci aradaki olayları kaçırır ve yeniden bağlanınca listeyi baştan okur.
+
+---
+
 ## İzleme, analitik ve yedekleme
 
 Ayrıntı: **[docs/METRICS.md](docs/METRICS.md)**. Özet:

@@ -3,6 +3,7 @@ using AiTaskNotifier.Application.Abstractions.Maintenance;
 using AiTaskNotifier.Application.Abstractions.Notifications;
 using AiTaskNotifier.Application.Abstractions.Persistence;
 using AiTaskNotifier.Application.Abstractions.Pricing;
+using AiTaskNotifier.Application.Abstractions.Realtime;
 using AiTaskNotifier.Application.Abstractions.Security;
 using AiTaskNotifier.Application.Abstractions.Time;
 using AiTaskNotifier.Infrastructure.Email;
@@ -10,6 +11,7 @@ using AiTaskNotifier.Infrastructure.Maintenance;
 using AiTaskNotifier.Infrastructure.Monitoring;
 using AiTaskNotifier.Infrastructure.Pricing;
 using AiTaskNotifier.Infrastructure.Notifications;
+using AiTaskNotifier.Infrastructure.Realtime;
 using AiTaskNotifier.Infrastructure.Notifications.Ntfy;
 using AiTaskNotifier.Infrastructure.Persistence;
 using AiTaskNotifier.Infrastructure.Persistence.Repositories;
@@ -78,6 +80,9 @@ public static class DependencyInjection
         services.AddScoped<IAuditRecorder, AuditRecorder>();
         services.AddScoped<DatabaseInitializer>();
         services.AddSingleton<IDatabaseBackupService, DatabaseBackupService>();
+
+        // Tekil: dinleyici listesi süreç boyunca yaşamalı, istek kapsamında değil.
+        services.AddSingleton<ITaskEventStream, TaskEventStream>();
         services.AddHostedService<TaskTimeoutWatcherService>();
         services.AddHostedService<DataRetentionService>();
         services.AddHostedService<BackupSchedulerService>();

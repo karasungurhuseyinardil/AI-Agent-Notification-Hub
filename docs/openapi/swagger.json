@@ -943,6 +943,21 @@
         }
       }
     },
+    "/api/tasks/stream": {
+      "get": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Görev değişikliklerini canlı yayınlar (SSE)",
+        "description": "Yanıt text/event-stream'dir ve bağlantı kapanana kadar açık kalır. Her olay { type, taskRunId, task, at } taşır; type: created | updated | deleted. 20 saniyede bir yorum satırı (kalp atışı) gönderilir.",
+        "operationId": "StreamTasks",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/tasks": {
       "post": {
         "tags": [

@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api-client';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { formatDuration, formatDate, formatTokens, formatCurrency } from '@/lib/utils';
+import { useTaskStreamStatus } from '@/lib/task-stream-context';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -22,11 +23,17 @@ export const TaskDetail: React.FC = () => {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  const { isLive } = useTaskStreamStatus();
+
+  // Akış açıkken durum değişikliğini sunucu duyuruyor; yoklama seyrek bir emniyet
+  // kemerine iniyor. Log satırları akışta taşınmıyor (olay yalnızca görev değişimini
+  // bildiriyor), bu yüzden log sekmesi açıkken yoklama sıkı kalıyor.
   const { data: task, isLoading, isError, refetch } = useQuery({
     queryKey: ['task-detail', id],
     queryFn: () => api.getTaskDetail(id!),
     enabled: !!id,
-    refetchInterval: (query) => (query.state.data?.isTerminal ? false : 5000),
+    refetchInterval: (query) =>
+      query.state.data?.isTerminal ? false : isLive ? 30000 : 5000,
   });
 
   const { data: logs } = useQuery({

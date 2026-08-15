@@ -188,6 +188,7 @@ try
     app.MapAuthEndpoints();
     app.MapUserEndpoints();
     app.MapTaskEndpoints();
+    app.MapTaskStreamEndpoint();
     app.MapDashboardEndpoints();
     app.MapNotificationEndpoints();
     app.MapApiKeyEndpoints();

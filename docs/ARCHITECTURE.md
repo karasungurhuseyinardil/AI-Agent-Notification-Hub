@@ -222,6 +222,7 @@ AI Agent Notification Hub/
 │  │  │  ├─ Persistence/       AppDbContext, Configurations/, Repositories/, Migrations/
 │  │  │  ├─ Notifications/     NtfyNotificationProvider, Dispatcher, Resolver
 │  │  │  ├─ Maintenance/       DataRetentionService, DatabaseBackupService + zamanlayıcı
+│  │  │  ├─ Realtime/          TaskEventStream (bellek içi SSE yayını)
 │  │  │  ├─ Monitoring/        TaskTimeoutWatcherService
 │  │  │  ├─ Security/          ApiKeyHasher, AuditRecorder
 │  │  │  └─ Time/              SystemDateTimeProvider

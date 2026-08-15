@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { AnalyticsPanel } from '@/components/dashboard/AnalyticsPanel';
+import { useTaskStreamStatus } from '@/lib/task-stream-context';
 import { formatCurrency, formatDuration, formatRelativeTime, formatTokens } from '@/lib/utils';
 import { Link } from 'react-router-dom';
 import {
@@ -71,10 +72,14 @@ export const Dashboard: React.FC = () => {
   const [testResult, setTestResult] = useState<string | null>(null);
   const [copiedCmd, setCopiedCmd] = useState(false);
 
+  const { isLive } = useTaskStreamStatus();
+
+  // Akış açıkken yoklama emniyet kemeri olarak kalıyor, ana yol değil: sunucu bir olayı
+  // duyuramadan yeniden başlarsa panel bir dakika içinde yine de kendine gelsin.
   const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ['dashboard-stats'],
     queryFn: () => api.getDashboardStats(10),
-    refetchInterval: 10000,
+    refetchInterval: isLive ? 60000 : 10000,
   });
 
   const stats = data ?? EMPTY_STATS;
@@ -169,7 +174,18 @@ export const Dashboard: React.FC = () => {
       {/* Top Header & Actions */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-white tracking-tight">Kontrol Paneli</h1>
+          <h1 className="text-2xl font-black text-white tracking-tight flex items-center gap-2">
+            Kontrol Paneli
+            {isLive && (
+              <span
+                className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-semibold text-emerald-400"
+                title="Değişiklikler sunucudan anlık geliyor"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                CANLI
+              </span>
+            )}
+          </h1>
           <p className="text-xs text-slate-400 mt-1">
             Agent çalışan görevleri ve bildirim durumunun canlı izlenmesi
           </p>

@@ -1,7 +1,9 @@
 using AiTaskNotifier.Application.Abstractions.Notifications;
 using AiTaskNotifier.Application.Abstractions.Persistence;
+using AiTaskNotifier.Application.Abstractions.Realtime;
 using AiTaskNotifier.Application.Abstractions.Time;
 using AiTaskNotifier.Application.Common;
+using AiTaskNotifier.Application.Mapping;
 using AiTaskNotifier.Domain.Entities;
 using AiTaskNotifier.Domain.Enums;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,22 +25,26 @@ public sealed class TaskTimeoutWatcherService : BackgroundService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IOptionsMonitor<TaskMonitoringOptions> _options;
     private readonly IDateTimeProvider _clock;
+    private readonly ITaskEventStream _events;
     private readonly ILogger<TaskTimeoutWatcherService> _logger;
 
     /// <summary>Yeni bir <see cref="TaskTimeoutWatcherService"/> oluşturur.</summary>
     /// <param name="scopeFactory">Kapsam fabrikası.</param>
     /// <param name="options">Gözcü ayarları.</param>
     /// <param name="clock">Zaman kaynağı.</param>
+    /// <param name="events">Panele canlı olay yayını.</param>
     /// <param name="logger">Günlükçü.</param>
     public TaskTimeoutWatcherService(
         IServiceScopeFactory scopeFactory,
         IOptionsMonitor<TaskMonitoringOptions> options,
         IDateTimeProvider clock,
+        ITaskEventStream events,
         ILogger<TaskTimeoutWatcherService> logger)
     {
         _scopeFactory = scopeFactory;
         _options = options;
         _clock = clock;
+        _events = events;
         _logger = logger;
     }
 
@@ -107,6 +113,10 @@ public sealed class TaskTimeoutWatcherService : BackgroundService
         var now = _clock.UtcNow;
         var timedOut = 0;
 
+        // Zaman aşımına uğrayanlar kayıt bittikten sonra duyurulacak: gözcü tek turda
+        // birden fazla görevi düşürebiliyor ve hiçbiri kaydedilmeden duyurulmamalı.
+        var expired = new List<TaskRun>();
+
         foreach (var task in active)
         {
             var tolerance = ResolveTolerance(task, settings);
@@ -143,12 +153,18 @@ public sealed class TaskTimeoutWatcherService : BackgroundService
                 task.Title,
                 silence);
 
+            expired.Add(task);
             timedOut++;
         }
 
         if (timedOut > 0)
         {
             await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+            foreach (var task in expired)
+            {
+                _events.Publish(new TaskEvent("updated", task.Id, task.OwnerUserId, task.ToSummary(), now));
+            }
         }
 
         return timedOut;

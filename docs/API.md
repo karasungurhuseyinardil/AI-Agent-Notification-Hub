@@ -239,6 +239,37 @@ Tüm alanlar + `statusHistory` (her geçiş ve o durumda geçen süre).
 
 ### `GET /api/tasks/{id}/logs?limit=500` — loglar
 
+### `GET /api/tasks/stream` — canlı akış (SSE)
+Yetki: `TaskRead` · Yanıt: `text/event-stream`, bağlantı kapanana kadar açık kalır.
+
+Panel bu akışı dinlerken sayaçları saniyede bir yoklamak zorunda kalmaz. Her veri çerçevesi
+bir görev değişikliği taşır:
+
+```
+data: {"type":"updated","taskRunId":"…","ownerUserId":null,"task":{…},"at":"2026-08-14T20:31:00+00:00"}
+
+: ping
+```
+
+- `type`: `created` | `updated` | `deleted`. Silmede `task` boştur — istemcinin ihtiyacı
+  olan tek şey listeden düşüreceği kimliktir.
+- `task` alanı görev özetidir; `GET /api/tasks` listesindeki kayıtla aynı şekle sahiptir.
+- `: ping` satırı 20 saniyede bir gelen kalp atışıdır: sessiz bağlantıyı kapatan vekilleri
+  engeller ve istemcinin kopuşu fark etmesini sağlar.
+- Akış yalnızca isteği yapan kullanıcının görevlerini taşır; kayıt yalıtımı burada da geçerli.
+- Yayın bellek içidir ve tek süreç kapsar: kopan istemci aradaki olayları kaçırır ve
+  yeniden bağlandığında listeyi baştan okur.
+
+Hız sınırı uygulanmaz — bu, saatlerce açık kalan tek bir istektir; sınır ise istek sayısını
+sayar.
+
+`EventSource` yerine `fetch` ile okumak gerekir: tarayıcının `EventSource` API'si isteğe
+`X-Api-Key` başlığı koyamaz. Örnek istemci: [`web/src/lib/use-task-stream.ts`](../web/src/lib/use-task-stream.ts).
+
+```bash
+curl -N -H "X-Api-Key: $ATN_KEY" http://localhost:5130/api/tasks/stream
+```
+
 ---
 
 ## Dashboard
