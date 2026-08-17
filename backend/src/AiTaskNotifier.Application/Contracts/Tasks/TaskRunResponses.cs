@@ -78,6 +78,10 @@ public sealed record TaskRunSummaryResponse(
 /// <param name="CreatedAt">Kayıt anı.</param>
 /// <param name="UpdatedAt">Son güncelleme.</param>
 /// <param name="StatusHistory">Durum geçmişi.</param>
+/// <param name="RepositoryUrl">Deponun tarayıcıda açılabilir adresi.</param>
+/// <param name="CommitUrl">Commit'in adresi.</param>
+/// <param name="BranchUrl">Dalın adresi.</param>
+/// <param name="PullRequestUrl">İlişkili pull request / merge request adresi.</param>
 public sealed record TaskRunDetailResponse(
     Guid Id,
     string Title,
@@ -116,7 +120,14 @@ public sealed record TaskRunDetailResponse(
     bool IsTerminal,
     DateTimeOffset CreatedAt,
     DateTimeOffset? UpdatedAt,
-    IReadOnlyList<TaskStatusHistoryResponse> StatusHistory);
+    IReadOnlyList<TaskStatusHistoryResponse> StatusHistory,
+
+    // Bağlantılar depoda saklanmıyor, uzak adresten türetiliyor: aynı görev farklı
+    // sağlayıcıya taşınsa bile kayıt değil, üretim kuralı değişir.
+    string? RepositoryUrl = null,
+    string? CommitUrl = null,
+    string? BranchUrl = null,
+    string? PullRequestUrl = null);
 
 /// <summary>Tek durum geçişi.</summary>
 /// <param name="FromStatus">Önceki durum.</param>

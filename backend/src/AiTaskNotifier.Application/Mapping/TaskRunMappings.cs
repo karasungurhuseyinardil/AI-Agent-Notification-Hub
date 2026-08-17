@@ -39,6 +39,9 @@ public static class TaskRunMappings
         var entries = history ?? [.. task.StatusHistory.OrderBy(entry => entry.OccurredAt)];
         var metadata = JsonDictionary.Deserialize(task.MetadataJson);
 
+        metadata.TryGetValue(RepositoryLinks.RemoteUrlMetadataKey, out var remoteUrl);
+        metadata.TryGetValue(RepositoryLinks.PullRequestMetadataKey, out var pullRequest);
+
         return new TaskRunDetailResponse(
             task.Id,
             task.Title,
@@ -77,7 +80,11 @@ public static class TaskRunMappings
             task.IsTerminal,
             task.CreatedAt,
             task.UpdatedAt,
-            [.. entries.Select(ToResponse)]);
+            [.. entries.Select(ToResponse)],
+            RepositoryLinks.WebUrl(remoteUrl),
+            RepositoryLinks.CommitUrl(remoteUrl, task.CommitSha),
+            RepositoryLinks.BranchUrl(remoteUrl, task.Branch),
+            RepositoryLinks.PullRequestUrl(remoteUrl, pullRequest));
     }
 
     /// <summary>Durum geçişini dış temsile çevirir.</summary>

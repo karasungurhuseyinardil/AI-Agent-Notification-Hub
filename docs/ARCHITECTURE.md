@@ -221,6 +221,7 @@ AI Agent Notification Hub/
 │  │  ├─ AiTaskNotifier.Infrastructure/
 │  │  │  ├─ Persistence/       AppDbContext, Configurations/, Repositories/, Migrations/
 │  │  │  ├─ Notifications/     NtfyNotificationProvider, Dispatcher, Resolver
+│  │  │  │  └─ Git/            GitHub/GitLab PR yorum sağlayıcıları
 │  │  │  ├─ Maintenance/       DataRetentionService, DatabaseBackupService + zamanlayıcı
 │  │  │  ├─ Realtime/          TaskEventStream (bellek içi SSE yayını)
 │  │  │  ├─ Monitoring/        TaskTimeoutWatcherService
@@ -241,7 +242,9 @@ AI Agent Notification Hub/
 │  ├─ atn.ps1 / atn.sh         komut satırı yardımcısı
 │  ├─ build-portable.ps1       taşınabilir tek dosya yayımı (Sprint 4)
 │  ├─ claude/                  Claude Code hook köprüsü
+│  ├─ adapters/                Cursor/Windsurf sarmalayıcısı + Python istemcisi (Sprint 7)
 │  └─ service/                 oturum açılışında başlatan Görev Zamanlayıcı kurulumu
+├─ editor/vscode/              VS Code eklentisi (Sprint 7)
 ├─ web/                        React + Vite (Sprint 3)
 ├─ Dockerfile                  panel + API tek kapsayıcıda (Sprint 5)
 ├─ docker-compose.yml          yerel yığın: API + PostgreSQL (Sprint 9)

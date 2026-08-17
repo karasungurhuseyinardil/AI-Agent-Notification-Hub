@@ -9,11 +9,16 @@ import type {
   TaskRunStatus,
 } from '@/lib/types';
 
-/** Sağlayıcısı yazılmış tek kanal. Diğerleri seçilebilir ama bildirim üretmez. */
-const ImplementedChannel: NotificationChannelType = 'Ntfy';
+/** Sağlayıcısı yazılmış kanallar. Diğerleri seçilebilir ama bildirim üretmez. */
+const ImplementedChannels: NotificationChannelType[] = ['Ntfy', 'GitHub', 'GitLab'];
+
+/** Görev sonucunu PR/MR yorumu olarak yazan kanallar; ayar alanları ntfy'den farklı. */
+const CommentChannels: NotificationChannelType[] = ['GitHub', 'GitLab'];
 
 const Channels: NotificationChannelType[] = [
   'Ntfy',
+  'GitHub',
+  'GitLab',
   'Telegram',
   'Discord',
   'Slack',
@@ -65,12 +70,16 @@ export const ChannelFormModal: React.FC<ChannelFormModalProps> = ({ channel, onC
   const [server, setServer] = useState(channel?.settings['server'] ?? 'https://ntfy.sh');
   const [topic, setTopic] = useState(channel?.settings['topic'] ?? '');
   const [token, setToken] = useState('');
+  const [repository, setRepository] = useState(channel?.settings['repository'] ?? '');
+  const [apiUrl, setApiUrl] = useState(channel?.settings['apiUrl'] ?? '');
+  const [issueNumber, setIssueNumber] = useState(channel?.settings['issueNumber'] ?? '');
   const [priority, setPriority] = useState<NotificationPriority>(channel?.minimumPriority ?? 'Min');
   const [triggers, setTriggers] = useState<TaskRunStatus[]>(channel?.triggerStatuses ?? []);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const hasStoredToken = Object.keys(channel?.settings ?? {}).some(isSecretKey);
+  const isCommentChannel = CommentChannels.includes(type);
 
   const toggleTrigger = (status: TaskRunStatus) =>
     setTriggers((current) =>
@@ -82,10 +91,16 @@ export const ChannelFormModal: React.FC<ChannelFormModalProps> = ({ channel, onC
     setError(null);
     setIsSaving(true);
 
-    const settings: Record<string, string> = {
-      server: server.trim() || 'https://ntfy.sh',
-      topic: topic.trim(),
-    };
+    // Kanal türüne göre ayar seti değişiyor: ntfy sunucu+konu, yorum kanalları depo+jeton
+    // istiyor. Karışık göndermek sunucuda "eksik ayar" hatası üretirdi.
+    const settings: Record<string, string> = isCommentChannel
+      ? { repository: repository.trim() }
+      : { server: server.trim() || 'https://ntfy.sh', topic: topic.trim() };
+
+    if (isCommentChannel) {
+      if (apiUrl.trim().length > 0) settings['apiUrl'] = apiUrl.trim();
+      if (issueNumber.trim().length > 0) settings['issueNumber'] = issueNumber.trim();
+    }
 
     if (token.trim().length > 0) {
       settings['token'] = token.trim();
@@ -156,7 +171,7 @@ export const ChannelFormModal: React.FC<ChannelFormModalProps> = ({ channel, onC
             </div>
           </div>
 
-          {type !== ImplementedChannel && (
+          {!ImplementedChannels.includes(type) && (
             <p className="flex items-start gap-2 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-300">
               <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-px" />
               <span>
@@ -165,44 +180,116 @@ export const ChannelFormModal: React.FC<ChannelFormModalProps> = ({ channel, onC
             </p>
           )}
 
-          <div>
-            <label className="block text-slate-300 mb-1">Sunucu</label>
-            <input
-              type="url"
-              value={server}
-              onChange={(event) => setServer(event.target.value)}
-              placeholder="https://ntfy.sh"
-              className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-blue-500"
-            />
-          </div>
+          {isCommentChannel ? (
+            <>
+              <div>
+                <label className="block text-slate-300 mb-1">Depo</label>
+                <input
+                  type="text"
+                  value={repository}
+                  onChange={(event) => setRepository(event.target.value)}
+                  placeholder={type === 'GitHub' ? 'sahip/depo' : 'grup/depo'}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-blue-500"
+                  required
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Yorumun yazılacağı depo. Görevin bildirdiği adres kullanılmıyor: hedefe kanal
+                  sahibi karar vermeli, yoksa herhangi bir agent istediği depoya yorum
+                  yazdırabilirdi.
+                </p>
+              </div>
 
-          <div>
-            <label className="block text-slate-300 mb-1">Konu (topic)</label>
-            <input
-              type="text"
-              value={topic}
-              onChange={(event) => setTopic(event.target.value)}
-              placeholder="atn-gizli-konunuz"
-              className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-blue-500"
-              required
-            />
-            <p className="text-[11px] text-slate-500 mt-1">
-              Konu adı bir paroladır: bilen herkes bildirimlerinizi okuyabilir ve o konuya mesaj
-              gönderebilir. Tahmin edilebilir bir ad vermeyin.
-            </p>
-          </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-300 mb-1">
+                    API adresi <span className="text-slate-500 font-normal">(isteğe bağlı)</span>
+                  </label>
+                  <input
+                    type="url"
+                    value={apiUrl}
+                    onChange={(event) => setApiUrl(event.target.value)}
+                    placeholder={type === 'GitHub' ? 'https://api.github.com' : 'https://gitlab.com/api/v4'}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-300 mb-1">
+                    Yedek issue no <span className="text-slate-500 font-normal">(isteğe bağlı)</span>
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={issueNumber}
+                    onChange={(event) => setIssueNumber(event.target.value)}
+                    placeholder="7"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
+
+              <p className="text-[11px] text-slate-500 -mt-1">
+                Görev bir PR/MR'a bağlıysa yorum oraya yazılır. Değilse yedek issue numarası
+                kullanılır; o da yoksa bildirim atlanır.
+              </p>
+            </>
+          ) : (
+            <>
+              <div>
+                <label className="block text-slate-300 mb-1">Sunucu</label>
+                <input
+                  type="url"
+                  value={server}
+                  onChange={(event) => setServer(event.target.value)}
+                  placeholder="https://ntfy.sh"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-300 mb-1">Konu (topic)</label>
+                <input
+                  type="text"
+                  value={topic}
+                  onChange={(event) => setTopic(event.target.value)}
+                  placeholder="atn-gizli-konunuz"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-blue-500"
+                  required
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Konu adı bir paroladır: bilen herkes bildirimlerinizi okuyabilir ve o konuya mesaj
+                  gönderebilir. Tahmin edilebilir bir ad vermeyin.
+                </p>
+              </div>
+            </>
+          )}
 
           <div>
             <label className="block text-slate-300 mb-1">
-              Erişim belirteci <span className="text-slate-500 font-normal">(isteğe bağlı)</span>
+              {isCommentChannel ? (
+                'Erişim jetonu'
+              ) : (
+                <>
+                  Erişim belirteci <span className="text-slate-500 font-normal">(isteğe bağlı)</span>
+                </>
+              )}
             </label>
             <input
               type="password"
               value={token}
               onChange={(event) => setToken(event.target.value)}
-              placeholder={hasStoredToken ? 'Değiştirmemek için boş bırakın' : 'Korumalı ntfy sunucuları için'}
+              placeholder={
+                hasStoredToken
+                  ? 'Değiştirmemek için boş bırakın'
+                  : isCommentChannel
+                    ? type === 'GitHub'
+                      ? 'ghp_... (yalnızca yorum yazma yetkisi yeterli)'
+                      : 'glpat_... (api kapsamı)'
+                    : 'Korumalı ntfy sunucuları için'
+              }
               className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-blue-500"
               autoComplete="off"
+              required={isCommentChannel && !hasStoredToken}
             />
           </div>
 

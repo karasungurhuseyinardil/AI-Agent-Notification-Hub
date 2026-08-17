@@ -12,6 +12,7 @@ using AiTaskNotifier.Infrastructure.Monitoring;
 using AiTaskNotifier.Infrastructure.Pricing;
 using AiTaskNotifier.Infrastructure.Notifications;
 using AiTaskNotifier.Infrastructure.Realtime;
+using AiTaskNotifier.Infrastructure.Notifications.Git;
 using AiTaskNotifier.Infrastructure.Notifications.Ntfy;
 using AiTaskNotifier.Infrastructure.Persistence;
 using AiTaskNotifier.Infrastructure.Persistence.Repositories;
@@ -202,7 +203,25 @@ public static class DependencyInjection
         services.AddSingleton<INotificationProvider, NtfyNotificationProvider>();
         services.AddSingleton<IPanelLinkProvider, PanelLinkProvider>();
 
+        // Kod barındırma kanalları: görev sonucu PR/MR'a yorum olarak düşer.
+        AddGitCommentClient(services, GitHubCommentProvider.HttpClientName);
+        AddGitCommentClient(services, GitLabCommentProvider.HttpClientName);
+
+        services.AddSingleton<INotificationProvider, GitHubCommentProvider>();
+        services.AddSingleton<INotificationProvider, GitLabCommentProvider>();
+
         services.AddSingleton<INotificationProviderResolver, NotificationProviderResolver>();
         services.AddHostedService<NotificationDispatcherService>();
     }
+
+    /// <summary>
+    /// GitHub/GitLab API istemcisi. Kullanıcı aracısı şart: GitHub başlıksız istekleri
+    /// 403 ile geri çeviriyor.
+    /// </summary>
+    private static void AddGitCommentClient(IServiceCollection services, string name) =>
+        services.AddHttpClient(name, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(20);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("AiTaskNotifier/1.0");
+        });
 }

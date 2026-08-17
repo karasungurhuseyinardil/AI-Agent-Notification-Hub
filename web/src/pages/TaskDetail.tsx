@@ -12,6 +12,7 @@ import {
   AlertTriangle,
   RefreshCw,
   Ban,
+  ExternalLink,
   Trash2
 } from 'lucide-react';
 
@@ -251,12 +252,30 @@ export const TaskDetail: React.FC = () => {
               </div>
               <div className="flex justify-between py-2">
                 <span className="text-slate-400">Dal (Branch):</span>
-                <span className="font-mono text-white">{task.branch || '-'}</span>
+                <RepoLink url={task.branchUrl} text={task.branch} className="text-white" />
               </div>
               <div className="flex justify-between py-2">
                 <span className="text-slate-400">Commit SHA:</span>
-                <span className="font-mono text-blue-400">{task.commitSha || '-'}</span>
+                <RepoLink
+                  url={task.commitUrl}
+                  text={task.commitSha?.slice(0, 10)}
+                  className="text-blue-400"
+                />
               </div>
+              {task.pullRequestUrl && (
+                <div className="flex justify-between py-2">
+                  <span className="text-slate-400">Pull request:</span>
+                  <a
+                    href={task.pullRequestUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-mono text-blue-400 hover:text-blue-300 underline inline-flex items-center gap-1"
+                  >
+                    #{task.pullRequestUrl.split('/').pop()}
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+              )}
               <div className="flex justify-between py-2">
                 <span className="text-slate-400">Çalışan Makine:</span>
                 <span className="font-mono text-white">{task.machineName || '-'}</span>
@@ -422,5 +441,33 @@ export const TaskDetail: React.FC = () => {
         </div>
       )}
     </div>
+  );
+};
+
+/**
+ * Depo bağlantısı olan alanları link, olmayanları düz metin gösterir.
+ *
+ * Bağlantı yalnızca agent uzak adresi bildirdiyse ve sağlayıcının yol biçimi biliniyorsa
+ * üretiliyor; bu yüzden her görevde bulunmuyor.
+ */
+const RepoLink: React.FC<{ url?: string | null; text?: string | null; className?: string }> = ({
+  url,
+  text,
+  className = 'text-white',
+}) => {
+  if (!text) return <span className={`font-mono ${className}`}>-</span>;
+
+  if (!url) return <span className={`font-mono ${className}`}>{text}</span>;
+
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      className={`font-mono ${className} hover:underline inline-flex items-center gap-1`}
+    >
+      {text}
+      <ExternalLink className="w-3 h-3" />
+    </a>
   );
 };

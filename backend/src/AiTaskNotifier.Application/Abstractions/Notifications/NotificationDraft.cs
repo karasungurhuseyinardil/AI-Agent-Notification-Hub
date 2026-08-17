@@ -11,9 +11,15 @@ namespace AiTaskNotifier.Application.Abstractions.Notifications;
 /// <param name="Priority">Öncelik.</param>
 /// <param name="Tags">Etiketler.</param>
 /// <param name="ClickUrl">Tıklanınca açılacak adres.</param>
+/// <param name="Context">
+/// Kanala özgü hedef bilgisi: depo adresi, PR numarası, dal, durum. Gönderim arka planda ve
+/// çok sonra yapılabildiği için sağlayıcının o an göreve erişimi yok; ihtiyaç duyduğu her
+/// şey kayda bu alanla taşınır.
+/// </param>
 public sealed record NotificationDraft(
     string Title,
     string Body,
     NotificationPriority Priority,
     IReadOnlyList<string> Tags,
-    string? ClickUrl = null);
+    string? ClickUrl = null,
+    IReadOnlyDictionary<string, string>? Context = null);

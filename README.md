@@ -4,11 +4,11 @@ Claude Code (ve diğer AI agent'lar) uzun süren görevler çalıştırırken bi
 beklemeyi bırakın. Görev bittiğinde, hata aldığında veya belirli bir aşamaya geldiğinde
 telefonunuza bildirim düşer.
 
-**Sprint 1–5 ve 8–10 tamamlandı** — backend çekirdeği, ntfy bildirimi, `atn` CLI'ı, Claude
+**Sprint 1–5 ve 7–10 tamamlandı** — backend çekirdeği, ntfy bildirimi, `atn` CLI'ı, Claude
 Code hook entegrasyonu, React yönetim paneli, taşınabilir tek dosya sürüm, kullanıcı girişli
 bulut dağıtımı, çok kullanıcılı veri yalıtımı, veri saklama ve yedekleme, Prometheus
-metrikleri ve trend/hata analitiği çalışıyor. Açık kalanlar: Flutter mobil (Sprint 6) ve
-canlı takip/entegrasyonlar (Sprint 7).
+metrikleri, trend/hata analitiği, canlı akış, GitHub/GitLab entegrasyonu, VS Code eklentisi
+ve agent adaptörleri çalışıyor. Açık kalan: Flutter mobil (Sprint 6).
 
 Yol haritası: [docs/ROADMAP.md](docs/ROADMAP.md) · Mimari: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
 API: [docs/API.md](docs/API.md) · Canlıya alma: [docs/DEPLOY.md](docs/DEPLOY.md) ·
@@ -294,6 +294,42 @@ istemci aradaki olayları kaçırır ve yeniden bağlanınca listeyi baştan oku
 
 ---
 
+## GitHub / GitLab
+
+Agent uzak adresi bildiriyorsa (Claude hook'u ve adaptörler kendiliğinden bildiriyor) görev
+ayrıntısında **commit, dal ve PR/MR bağlantıları** tıklanabilir olur. Bağlantılar kayda
+yazılmaz, yanıt üretilirken uzak adresten hesaplanır. Tanınmayan bir sunucuda yalnızca depo
+adresi çıkar: uydurulmuş bir yol, çalışmayan bir bağlantı demek olurdu.
+
+**Görev sonucunu PR'a yorum olarak** yazdırmak için Bildirimler ekranından `GitHub` ya da
+`GitLab` kanalı ekleyin:
+
+| Ayar | Değer |
+|---|---|
+| Depo | `sahip/depo` (GitLab'de `grup/depo` ya da sayısal proje kimliği) |
+| Erişim jetonu | GitHub: `ghp_...` · GitLab: `glpat_...` (`api` kapsamı) |
+| API adresi | Boş bırakın; şirket içi kurulumda kendi adresinizi yazın |
+| Yedek issue no | Görev bir PR'a bağlı değilken yorumun yazılacağı issue |
+
+Yorumun yazılacağı depo **kanal ayarında** durur, görevden okunmaz — aksi hâlde herhangi bir
+agent istediği depoya yorum yazdırabilirdi. Hedef PR numarası görevden gelir (hook `gh` CLI
+kuruluysa dalın açık PR'ını sorar); ne PR ne de yedek issue varsa bildirim sessizce atlanır.
+
+---
+
+## Editör ve diğer agent'lar
+
+- **VS Code eklentisi** ([editor/vscode/](editor/vscode/)): durum çubuğunda aktif ve bekleyen
+  görev sayısı, canlı akıştan beslenir. Anahtar `SecretStorage`'da tutulur.
+- **Cursor / Windsurf**: komut sarmalayıcısı — `scripts/adapters/atn-wrap.sh "Test" -- npm test`.
+- **OpenAI / Gemini / kendi Python döngünüz**: bağımlılıksız istemci
+  ([scripts/adapters/atn.py](scripts/adapters/atn.py)); `with task(...)` bloğu görevi açar,
+  kapatır ve hata durumunda `Failed` yapar.
+
+Ayrıntı: [scripts/adapters/README.md](scripts/adapters/README.md)
+
+---
+
 ## İzleme, analitik ve yedekleme
 
 Ayrıntı: **[docs/METRICS.md](docs/METRICS.md)**. Özet:
@@ -319,6 +355,8 @@ scripts/               atn CLI (PowerShell + bash)
 scripts/build-portable.ps1  Taşınabilir tek dosya sürümü üretir      (Sprint 4)
 scripts/build-icon.ps1      Uygulama simgesini (atn.ico) üretir
 scripts/claude/        Claude Code hook köprüsü + kesinti gözcüsü
+scripts/adapters/      Cursor/Windsurf sarmalayıcısı + Python istemcisi   (Sprint 7)
+editor/vscode/         VS Code eklentisi                                  (Sprint 7)
 scripts/service/       Backend'i oturum açılışında başlatan Görev Zamanlayıcı kurulumu
 docs/                  Mimari, yol haritası, API referansı, Bruno koleksiyonu
 docs/DEPLOY.md         Render + Supabase kurulumu                    (Sprint 5)

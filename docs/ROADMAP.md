@@ -158,7 +158,7 @@ iki farklı dosya adına çözülür ve görev bir daha bulunamazdı. `-creplace
 
 ---
 
-## Sprint 7 — Canlı Takip + Entegrasyonlar
+## Sprint 7 — Canlı Takip + Entegrasyonlar  ✅ TAMAMLANDI
 
 - [x] **Canlı durum akışı — SignalR yerine SSE ile.** `GET /api/tasks/stream` görev
       değişikliklerini `text/event-stream` olarak yayıyor; panel bunu dinlerken yoklama
@@ -173,9 +173,31 @@ iki farklı dosya adına çözülür ve görev bir daha bulunamazdı. `-creplace
       eski olay düşüyor — sınırsız kuyruk, arka planda donmuş tek bir sekmenin süreci
       belleğe boğması demekti; kaçan olay ise yalnızca bir tazeleme gecikmesi, çünkü panel
       kopuşta listeyi baştan okuyor
-- GitHub / GitLab entegrasyonu (commit → task linki, PR yorumu)
-- VS Code extension iskeleti
-- Cursor / Windsurf / OpenAI Agent / Gemini adapter'ları
+- [x] **GitHub / GitLab: commit bağlantısı.** Agent uzak adresi (`git remote get-url origin`)
+      metadata olarak bildiriyor; `RepositoryLinks` onu tarayıcı adresine çevirip commit, dal
+      ve PR/MR bağlantılarını üretiyor. Bağlantılar kayda yazılmıyor, yanıt üretilirken
+      hesaplanıyor: depo taşınırsa kayıt değil kural değişir. GitLab tüm alt yollarını
+      `/-/` altında tutuyor, GitHub tutmuyor — ayırıcı olmadan adres aynı adı taşıyan bir alt
+      gruba çözülebiliyordu. Tanınmayan sunucuda yalnızca depo adresi dönüyor; uydurulmuş bir
+      yol, çalışmayan bir bağlantı demekti
+- [x] **GitHub / GitLab: PR yorumu.** Görev sonucu `GitHub` ve `GitLab` bildirim kanallarıyla
+      PR/MR'a yorum olarak düşüyor. Hedef önce görevin PR numarasından, o yoksa kanaldaki
+      yedek issue numarasından çözülüyor; ikisi de yoksa kayıt kalıcı hata sayılıp
+      düşürülüyor (hedefsiz kaydı yeniden denemek her turda aynı sonucu verirdi). Depo adı
+      kanal ayarında duruyor, görevden okunmuyor: aksi hâlde herhangi bir agent istediği
+      depoya yorum yazdırabilirdi. Gönderim isteğin saatler sonrasına düşebildiği için hedef
+      bilgisi `NotificationRecord.ContextJson` ile kayda taşınıyor — sağlayıcının gönderim
+      anında göreve erişimi yok
+- [x] **VS Code eklenti iskeleti** (`editor/vscode/`): durum çubuğunda aktif/bekleyen görev
+      sayısı, canlı akıştan besleniyor, kopunca yoklamaya düşüyor. Anahtar `SecretStorage`'da
+      tutuluyor; ayar dosyaları depoya işlenir ve paylaşılan makinelerde okunur. Eklenti görev
+      açmıyor — ikinci bir yazma yolu, aynı işin iki yerden farklı raporlanması olurdu
+- [x] **Cursor / Windsurf / OpenAI / Gemini adaptörleri** (`scripts/adapters/`): bağımlılıksız
+      Python istemcisi (bağlam yöneticisi, token okuma, hata yakalama) ve komut sarmalayıcısı.
+      Cursor ile Windsurf'ün olay hook'u yok ama ikisi de komut çalıştırıyor; sarmalayıcı
+      çıkış kodunu göreve çeviriyor. Kabuk tarafında JSON kaçışı `python3`e bırakılmıyordu:
+      Windows'ta o ad Mağaza kısayoluna çözülüp sessizce boş çıktı veriyor ve gövde tırnaksız
+      kalıyordu
 
 ---
 

@@ -548,6 +548,12 @@ function Get-GitContext([string]$WorkingDirectory) {
             if ($branch) { $context.branch = $branch }
             if ($commit) { $context.commitSha = $commit }
 
+            # Uzak adres panelde commit ve dal bağlantısına çevrilir. Ham hâliyle
+            # gönderiliyor (SSH ya da HTTPS); tarayıcı adresine sunucu çeviriyor,
+            # böylece kural tek yerde durur.
+            $remote = git remote get-url origin 2>$null
+            if ($remote) { $context.repositoryUrl = $remote.Trim() }
+
             $changes = git status --porcelain 2>$null
             $context.changedFileCount = @($changes).Where({ $_ }).Count
         }
@@ -556,6 +562,29 @@ function Get-GitContext([string]$WorkingDirectory) {
     finally { Pop-Location }
 
     return $context
+}
+
+# Uzak adres ve PR numarası görev alanı değil, metadata: sağlayıcıya özgü bilgiler şemaya
+# girmesin diye. gh CLI kuruluysa dalın açık PR'ı sorulur; yoksa numara hiç gönderilmez.
+function Add-RepositoryMetadata([hashtable]$Body, [hashtable]$Git, [string]$WorkingDirectory) {
+    if ($Git.repositoryUrl) {
+        if (-not $Body.ContainsKey('metadata') -or -not $Body.metadata) { $Body['metadata'] = @{} }
+        $Body.metadata['repositoryUrl'] = $Git.repositoryUrl
+    }
+
+    if (-not $WorkingDirectory -or -not (Test-Path $WorkingDirectory)) { return }
+    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { return }
+
+    Push-Location $WorkingDirectory
+    try {
+        $number = gh pr view --json number --jq .number 2>$null
+        if ($number -and $number -match '^\d+$') {
+            if (-not $Body.ContainsKey('metadata') -or -not $Body.metadata) { $Body['metadata'] = @{} }
+            $Body.metadata['pullRequestNumber'] = [string]$number
+        }
+    }
+    catch { }
+    finally { Pop-Location }
 }
 
 try {
@@ -575,6 +604,11 @@ try {
     $git = Get-GitContext $workingDirectory
     $changedFileCount = $git.changedFileCount
     $git.Remove('changedFileCount') | Out-Null
+
+    # Uzak adres görev alanı değil metadata; gövdeye alan olarak kopyalanmasın.
+    $repository = @{}
+    if ($git.repositoryUrl) { $repository.repositoryUrl = $git.repositoryUrl }
+    $git.Remove('repositoryUrl') | Out-Null
 
     # Önce birikmiş kuyruğu boşalt: API yeni ayağa kalkmışsa kaçan olaylar bu olayla
     # birlikte sisteme düşsün.
@@ -596,6 +630,7 @@ try {
             if ($pair.Value) { $body[$pair.Key] = $pair.Value }
         }
 
+        Add-RepositoryMetadata $body $repository $workingDirectory
         Add-QuotaMetadata $body
 
         return Invoke-AtnOrQueue -Config $config -Method Post -Path '/api/tasks' -Body $body
@@ -636,6 +671,7 @@ try {
                 if ($pair.Value) { $body[$pair.Key] = $pair.Value }
             }
 
+            Add-RepositoryMetadata $body $repository $workingDirectory
             Add-QuotaMetadata $body
 
             # Önceki istemin transcript imleci: yeni görev oradan sayılmaya başlar.

@@ -14,6 +14,10 @@ namespace AiTaskNotifier.Application.Abstractions.Notifications;
 /// <param name="Tags">Etiketler (ntfy emoji kısayolları dâhil).</param>
 /// <param name="ClickUrl">Tıklanınca açılacak adres.</param>
 /// <param name="SettingsJson">Kanala özgü ayarlar (JSON).</param>
+/// <param name="Context">
+/// Kaydı üreten görevden taşınan hedef bilgisi (depo, PR numarası, dal, durum). Yorum
+/// kanalları hedefi buradan çözer.
+/// </param>
 public sealed record NotificationMessage(
     Guid NotificationId,
     NotificationChannel Channel,
@@ -22,4 +26,5 @@ public sealed record NotificationMessage(
     NotificationPriority Priority,
     IReadOnlyList<string> Tags,
     string? ClickUrl,
-    string SettingsJson);
+    string SettingsJson,
+    IReadOnlyDictionary<string, string>? Context = null);

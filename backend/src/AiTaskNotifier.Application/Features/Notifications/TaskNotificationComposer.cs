@@ -66,7 +66,49 @@ public sealed class TaskNotificationComposer : ITaskNotificationComposer
 
             // Bildirime dokununca panelde görevin ayrıntısı açılır. Panel adresi
             // yapılandırılmamışsa bağlantı hiç konmaz.
-            ClickUrl: _links?.TaskUrl(task.Id));
+            ClickUrl: _links?.TaskUrl(task.Id),
+            Context: BuildContext(task));
+    }
+
+    /// <summary>
+    /// Yorum kanallarının hedefi çözmek için ihtiyaç duyduğu alanlar. Gönderim arka planda
+    /// ve çok sonra yapılabildiği için sağlayıcının o an göreve erişimi yok; bilgi kayda
+    /// buradan taşınıyor.
+    /// </summary>
+    private static IReadOnlyDictionary<string, string>? BuildContext(TaskRun task)
+    {
+        var metadata = JsonDictionary.Deserialize(task.MetadataJson);
+        var context = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["taskRunId"] = task.Id.ToString(),
+            ["status"] = task.Status.ToString(),
+        };
+
+        Copy(metadata, context, RepositoryLinks.RemoteUrlMetadataKey);
+        Copy(metadata, context, RepositoryLinks.PullRequestMetadataKey);
+
+        if (!string.IsNullOrWhiteSpace(task.Branch))
+        {
+            context["branch"] = task.Branch;
+        }
+
+        if (!string.IsNullOrWhiteSpace(task.CommitSha))
+        {
+            context["commitSha"] = task.CommitSha;
+        }
+
+        return context;
+    }
+
+    private static void Copy(
+        IReadOnlyDictionary<string, string> source,
+        IDictionary<string, string> target,
+        string key)
+    {
+        if (source.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value))
+        {
+            target[key] = value;
+        }
     }
 
     /// <summary>

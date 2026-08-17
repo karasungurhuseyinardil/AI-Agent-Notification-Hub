@@ -2537,7 +2537,9 @@
           "Slack",
           "Email",
           "WhatsApp",
-          "Webhook"
+          "Webhook",
+          "GitHub",
+          "GitLab"
         ],
         "type": "string",
         "description": "Bildirimin gönderileceği kanal. Her değer bir `INotificationProvider` ile eşleşir."
@@ -3285,6 +3287,26 @@
               "$ref": "#/components/schemas/TaskStatusHistoryResponse"
             },
             "description": "Durum geçmişi."
+          },
+          "repositoryUrl": {
+            "type": "string",
+            "description": "Deponun tarayıcıda açılabilir adresi.",
+            "nullable": true
+          },
+          "commitUrl": {
+            "type": "string",
+            "description": "Commit'in adresi.",
+            "nullable": true
+          },
+          "branchUrl": {
+            "type": "string",
+            "description": "Dalın adresi.",
+            "nullable": true
+          },
+          "pullRequestUrl": {
+            "type": "string",
+            "description": "İlişkili pull request / merge request adresi.",
+            "nullable": true
           }
         },
         "additionalProperties": false,

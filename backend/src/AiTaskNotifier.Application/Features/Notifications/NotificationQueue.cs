@@ -2,6 +2,7 @@ using AiTaskNotifier.Application.Abstractions.Dashboard;
 using AiTaskNotifier.Application.Abstractions.Notifications;
 using AiTaskNotifier.Application.Abstractions.Persistence;
 using AiTaskNotifier.Application.Abstractions.Time;
+using AiTaskNotifier.Application.Common;
 using AiTaskNotifier.Application.Mapping;
 using AiTaskNotifier.Domain.Entities;
 using AiTaskNotifier.Domain.Enums;
@@ -150,6 +151,7 @@ public sealed class NotificationQueue : INotificationQueue
             Priority = draft.Priority,
             Tags = draft.Tags.Count == 0 ? null : string.Join(',', draft.Tags),
             ClickUrl = draft.ClickUrl,
+            ContextJson = draft.Context is { Count: > 0 } context ? JsonDictionary.Serialize(context) : null,
             Status = NotificationDeliveryStatus.Pending,
             NextAttemptAt = _clock.UtcNow,
         };

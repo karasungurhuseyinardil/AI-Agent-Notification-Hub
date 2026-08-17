@@ -240,7 +240,7 @@ WORKDIR=$(field "$PAYLOAD" cwd)
 TRANSCRIPT=$(field "$PAYLOAD" transcript_path)
 [ -n "$SESSION" ] || finish
 
-PROJECT=""; BRANCH=""; COMMIT=""; CHANGED=""
+PROJECT=""; BRANCH=""; COMMIT=""; CHANGED=""; REMOTE=""; PR_NUMBER=""
 
 if [ -n "$WORKDIR" ] && [ -d "$WORKDIR" ] && command -v git >/dev/null 2>&1; then
   ROOT=$(cd "$WORKDIR" && git rev-parse --show-toplevel 2>/dev/null || true)
@@ -249,6 +249,16 @@ if [ -n "$WORKDIR" ] && [ -d "$WORKDIR" ] && command -v git >/dev/null 2>&1; the
     BRANCH=$(cd "$WORKDIR" && git rev-parse --abbrev-ref HEAD 2>/dev/null || true)
     COMMIT=$(cd "$WORKDIR" && git rev-parse HEAD 2>/dev/null || true)
     CHANGED=$(cd "$WORKDIR" && git status --porcelain 2>/dev/null | grep -c '' || true)
+
+    # Uzak adres panelde commit ve dal bağlantısına çevrilir; ham hâliyle gönderiliyor
+    # (SSH ya da HTTPS), tarayıcı adresine sunucu çeviriyor.
+    REMOTE=$(cd "$WORKDIR" && git remote get-url origin 2>/dev/null || true)
+
+    # gh CLI kuruluysa dalın açık PR numarası; yoksa alan hiç gönderilmez.
+    if command -v gh >/dev/null 2>&1; then
+      PR_NUMBER=$(cd "$WORKDIR" && gh pr view --json number --jq .number 2>/dev/null || true)
+      case "$PR_NUMBER" in (*[!0-9]*|"") PR_NUMBER="" ;; esac
+    fi
   fi
 fi
 
@@ -465,10 +475,26 @@ get_anthropic_quota() {
   fi
 }
 
+# Kota ve depo bilgisi tek bir metadata nesnesinde birleşir. İki ayrı "metadata" anahtarı
+# yazmak geçersiz JSON üretir; sunucu da ikincisini görüp ilkini düşürürdü.
 quota_fields() {
+  local fields=""
+
   get_anthropic_quota
-  [ -n "$QUOTA_FIELDS" ] || return 0
-  printf ',"metadata":{%s}' "$QUOTA_FIELDS"
+  [ -n "$QUOTA_FIELDS" ] && fields="$QUOTA_FIELDS"
+
+  if [ -n "$REMOTE" ]; then
+    [ -n "$fields" ] && fields+=","
+    fields+=$(printf '"repositoryUrl":%s' "$(escape "$REMOTE")")
+  fi
+
+  if [ -n "$PR_NUMBER" ]; then
+    [ -n "$fields" ] && fields+=","
+    fields+=$(printf '"pullRequestNumber":%s' "$(escape "$PR_NUMBER")")
+  fi
+
+  [ -n "$fields" ] || return 0
+  printf ',"metadata":{%s}' "$fields"
 }
 
 # Ortak görev alanları (proje, dal, commit, makine).

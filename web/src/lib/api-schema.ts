@@ -330,7 +330,9 @@ export type NotificationChannel =
   | 'Slack'
   | 'Email'
   | 'WhatsApp'
-  | 'Webhook';
+  | 'Webhook'
+  | 'GitHub'
+  | 'GitLab';
 
 /** Kanal yapılandırmasının dış temsili. */
 export interface NotificationChannelResponse {
@@ -624,6 +626,14 @@ export interface TaskRunDetailResponse {
   updatedAt?: string | null;
   /** Durum geçmişi. */
   statusHistory: TaskStatusHistoryResponse[];
+  /** Deponun tarayıcıda açılabilir adresi. */
+  repositoryUrl?: string | null;
+  /** Commit'in adresi. */
+  commitUrl?: string | null;
+  /** Dalın adresi. */
+  branchUrl?: string | null;
+  /** İlişkili pull request / merge request adresi. */
+  pullRequestUrl?: string | null;
 }
 
 /** Bir görevin yaşam döngüsündeki durumu. Sayısal değerler kalıcıdır; değiştirilmemelidir. */

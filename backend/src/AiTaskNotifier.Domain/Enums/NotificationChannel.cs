@@ -25,4 +25,10 @@ public enum NotificationChannel
 
     /// <summary>Genel amaçlı HTTP webhook.</summary>
     Webhook = 6,
+
+    /// <summary>GitHub pull request / issue yorumu.</summary>
+    GitHub = 7,
+
+    /// <summary>GitLab merge request / issue notu.</summary>
+    GitLab = 8,
 }

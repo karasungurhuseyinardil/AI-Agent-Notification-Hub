@@ -48,6 +48,18 @@ public sealed class NotificationRecord : BaseEntity, IAuditableEntity, IOwnedEnt
     /// <summary>Bildirime tıklandığında açılacak adres.</summary>
     public string? ClickUrl { get; set; }
 
+    /// <summary>
+    /// Kanala özgü hedef bilgisi (JSON). Kaydı üreten görevden taşınır: depo adresi, PR
+    /// numarası, dal ve durum gibi alanlar burada durur.
+    /// </summary>
+    /// <remarks>
+    /// Ayrı bir alan gerekiyordu çünkü gönderim, kaydı üreten istekten saatler sonra ve
+    /// arka planda yapılabiliyor; sağlayıcının o an göreve erişimi yok. Bilgi kaydın
+    /// kendisinde durmazsa "hangi PR'a yorum yazılacak" sorusu gönderim anında
+    /// yanıtlanamaz.
+    /// </remarks>
+    public string? ContextJson { get; set; }
+
     /// <summary>Teslim durumu.</summary>
     public NotificationDeliveryStatus Status { get; set; } = NotificationDeliveryStatus.Pending;
 

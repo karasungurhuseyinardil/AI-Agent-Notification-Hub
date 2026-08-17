@@ -21,6 +21,7 @@ public sealed class NotificationRecordConfiguration : IEntityTypeConfiguration<N
         builder.Property(record => record.Body).IsRequired().HasMaxLength(4000);
         builder.Property(record => record.Tags).HasMaxLength(500);
         builder.Property(record => record.ClickUrl).HasMaxLength(1000);
+        builder.Property(record => record.ContextJson).HasMaxLength(2000);
         builder.Property(record => record.LastError).HasMaxLength(2000);
         builder.Property(record => record.ProviderMessageId).HasMaxLength(200);
 

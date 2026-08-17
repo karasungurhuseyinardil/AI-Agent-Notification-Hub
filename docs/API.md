@@ -237,6 +237,11 @@ Yanıt: `{ items, page, pageSize, totalCount, totalPages, hasNextPage, hasPrevio
 ### `GET /api/tasks/{id}` — ayrıntı
 Tüm alanlar + `statusHistory` (her geçiş ve o durumda geçen süre).
 
+Görev `metadata.repositoryUrl` taşıyorsa yanıt ayrıca `repositoryUrl`, `commitUrl`,
+`branchUrl` ve — `metadata.pullRequestNumber` varsa — `pullRequestUrl` içerir. Bu alanlar
+saklanmaz, uzak adresten hesaplanır; SSH (`git@github.com:sahip/depo.git`) ve HTTPS biçimleri
+kabul edilir. Sunucu tanınmıyorsa yalnızca `repositoryUrl` döner.
+
 ### `GET /api/tasks/{id}/logs?limit=500` — loglar
 
 ### `GET /api/tasks/stream` — canlı akış (SSE)
@@ -409,6 +414,38 @@ Kayıtlı sağlayıcıların kanal listesi: `["Ntfy"]`
   "minimumPriority": "Default"
 }
 ```
+
+`minimumPriority` çağıranın `notify` isteğini de bağlar: eşiğin altındaki bildirim, agent
+açıkça istese bile gönderilmez. Başlangıç bildirimleri (`Low`) böyle susturulur.
+
+**Sağlayıcısı yazılmış kanallar:** `Ntfy`, `GitHub`, `GitLab`. Diğer değerler kaydedilebilir
+ama bildirim üretmez.
+
+#### GitHub / GitLab yorum kanalı
+
+Görev sonucunu pull request / merge request'e yorum olarak yazar.
+
+```jsonc
+{
+  "channel": "GitHub",
+  "name": "PR yorumu",
+  "settings": {
+    "repository": "sahip/depo",      // GitLab: "grup/depo" ya da sayısal proje kimliği
+    "token": "ghp_…",                // GitLab: glpat_… (api kapsamı)
+    "apiUrl": "",                    // boş: api.github.com / gitlab.com/api/v4
+    "issueNumber": "7"               // görev bir PR'a bağlı değilse buraya yazılır
+  },
+  "triggerStatuses": ["Succeeded", "Failed"],
+  "minimumPriority": "Default"
+}
+```
+
+- Hedef önce görevin `pullRequestNumber` metadata'sından, o yoksa `issueNumber` ayarından
+  çözülür. İkisi de yoksa kayıt kalıcı hata sayılır ve yeniden denenmez.
+- Depo adı **ayarda** durur, görevden okunmaz: aksi hâlde herhangi bir agent istediği depoya
+  yorum yazdırabilirdi.
+- Yorum geri çekilmez. Görev silinse bile PR'daki yorum kalır — insanların okuduğu tartışmayı
+  geriye dönük değiştirmek doğru olmazdı.
 
 ---
 

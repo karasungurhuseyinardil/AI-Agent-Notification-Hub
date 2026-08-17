@@ -1,6 +1,7 @@
 using AiTaskNotifier.Application.Abstractions.Notifications;
 using AiTaskNotifier.Application.Abstractions.Persistence;
 using AiTaskNotifier.Application.Abstractions.Time;
+using AiTaskNotifier.Application.Common;
 using AiTaskNotifier.Domain.Entities;
 using AiTaskNotifier.Domain.Enums;
 using Microsoft.Extensions.DependencyInjection;
@@ -140,7 +141,8 @@ public sealed class NotificationDispatcherService : BackgroundService
             record.Priority,
             SplitTags(record.Tags),
             record.ClickUrl,
-            record.ChannelConfig?.SettingsJson ?? "{}");
+            record.ChannelConfig?.SettingsJson ?? "{}",
+            JsonDictionary.Deserialize(record.ContextJson));
 
         record.AttemptCount++;
 

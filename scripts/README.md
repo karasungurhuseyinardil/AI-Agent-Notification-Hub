@@ -99,6 +99,9 @@ if dotnet build && dotnet test; then atn done; else atn fail "build/test patlad�
 
 ---
 
+> Claude Code dışındaki agent'lar (Cursor, Windsurf, OpenAI, Gemini) için:
+> [adapters/README.md](adapters/README.md)
+
 ## Claude Code entegrasyonu
 
 Hook script'i Claude Code'un işini göreve bağlar. **İki kip vardır; hangisinin
