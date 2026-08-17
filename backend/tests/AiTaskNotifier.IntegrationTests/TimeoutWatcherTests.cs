@@ -1,3 +1,4 @@
+using AiTaskNotifier.Application.Abstractions.Realtime;
 using AiTaskNotifier.Application.Contracts.Common;
 using AiTaskNotifier.Application.Contracts.Notifications;
 using AiTaskNotifier.Application.Contracts.Tasks;
@@ -47,6 +48,19 @@ public sealed class TimeoutWatcherTests : IClassFixture<ApiFactory>
         await context.SaveChangesAsync();
     }
 
+    /// <summary>Görevin sahibi; canlı akış dinleyicisi aynı sahiple abone olmalı.</summary>
+    private async Task<Guid?> GetOwnerAsync(Guid taskId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        return await context.TaskRuns
+            .IgnoreQueryFilters()
+            .Where(item => item.Id == taskId)
+            .Select(item => item.OwnerUserId)
+            .SingleAsync();
+    }
+
     private async Task<TaskRunDetailResponse> GetTaskAsync(Guid id) =>
         await (await _client.GetAsync($"/api/tasks/{id}")).ReadAsync<TaskRunDetailResponse>();
 
@@ -81,6 +95,45 @@ public sealed class TimeoutWatcherTests : IClassFixture<ApiFactory>
         notification.Title.ShouldStartWith("🟠");
         notification.Priority.ShouldBe(NotificationPriority.High);
         notification.Body.ShouldContain("zaman aşımına uğradı");
+    }
+
+    [Fact]
+    public async Task Zaman_asimi_canli_akisa_da_dusar()
+    {
+        // Gözcü arka planda çalışıyor: panelin bu geçişi görmesinin tek yolu akış. Olay
+        // yayınlanmazsa görev panelde yoklama turuna kadar "çalışıyor" görünmeye devam eder.
+        var events = _factory.Services.GetRequiredService<ITaskEventStream>();
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+
+        // Görev önce açılıyor: dinleyici sonra kuruluyor ki açılış olayı ("created") akışa
+        // karışıp testi yanlış olayla geçirmesin.
+        var task = await CreateTaskAsync(new { title = "Akışa düşecek zaman aşımı" });
+        var ownerUserId = await GetOwnerAsync(task.Id);
+
+        var listening = Task.Run(
+            async () =>
+            {
+                await foreach (var item in events.SubscribeAsync(ownerUserId, cancellation.Token))
+                {
+                    return item;
+                }
+
+                return null;
+            },
+            cancellation.Token);
+
+        // Dinleyicinin kaydı tamamlanmadan yayınlanan olay kimseye ulaşmaz.
+        await Task.Delay(250, cancellation.Token);
+
+        await SilenceAsync(task.Id, TimeSpan.FromMinutes(ApiFactory.DefaultTimeoutMinutes + 5));
+        await Watcher.SweepAsync(cancellation.Token);
+
+        var published = (await listening.WaitAsync(TimeSpan.FromSeconds(15), cancellation.Token))
+            .ShouldNotBeNull();
+
+        published.Type.ShouldBe("updated");
+        published.TaskRunId.ShouldBe(task.Id);
+        published.Task.ShouldNotBeNull().Status.ShouldBe(TaskRunStatus.TimedOut);
     }
 
     [Fact]

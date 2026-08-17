@@ -63,6 +63,20 @@ public sealed class NotificationFlowTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Acilis_bildirimi_sahipli_kurulumda_da_gider()
+    {
+        // Sahip damgası SaveChanges'te basılıyor ama açılış bildirimi kayıt yazılmadan önce
+        // kuyruğa alınıyor. Görevin sahibi o an boş kalırsa kanal araması sahipsiz kanalları
+        // arar, kullanıcının kendi kanalı hiç eşleşmez ve bildirim sessizce kaybolur.
+        var task = await CreateTaskAsync(new { title = "Kuyruğa alındı", notify = true });
+
+        var notification = (await NotificationsForAsync(task.Id)).ShouldHaveSingleItem();
+
+        notification.Title.ShouldBe("🔵 Kuyruğa alındı");
+        notification.Priority.ShouldBe(NotificationPriority.Low);
+    }
+
+    [Fact]
     public async Task Hatali_gorev_yuksek_oncelikli_bildirim_uretir()
     {
         var task = await CreateTaskAsync(new { title = "Build", project = "Cosmalyze", priority = "Low" });

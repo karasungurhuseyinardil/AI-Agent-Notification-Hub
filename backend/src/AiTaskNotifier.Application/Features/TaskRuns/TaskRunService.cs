@@ -34,6 +34,7 @@ public sealed class TaskRunService : ITaskRunService
     private readonly IAuditRecorder _audit;
     private readonly ITokenCostCalculator _costs;
     private readonly ITaskEventStream _events;
+    private readonly ICurrentActor _actor;
     private readonly ILogger<TaskRunService> _logger;
 
     /// <summary>Yeni bir <see cref="TaskRunService"/> oluşturur.</summary>
@@ -46,6 +47,7 @@ public sealed class TaskRunService : ITaskRunService
     /// <param name="audit">Denetim kaydedici.</param>
     /// <param name="costs">Token maliyeti hesaplayıcı.</param>
     /// <param name="events">Panele canlı olay yayını.</param>
+    /// <param name="actor">İsteği yapan taraf; yeni görevin sahibi buradan yazılır.</param>
     /// <param name="logger">Günlükçü.</param>
     public TaskRunService(
         ITaskRunRepository tasks,
@@ -57,6 +59,7 @@ public sealed class TaskRunService : ITaskRunService
         IAuditRecorder audit,
         ITokenCostCalculator costs,
         ITaskEventStream events,
+        ICurrentActor actor,
         ILogger<TaskRunService> logger)
     {
         _tasks = tasks;
@@ -68,6 +71,7 @@ public sealed class TaskRunService : ITaskRunService
         _audit = audit;
         _costs = costs;
         _events = events;
+        _actor = actor;
         _logger = logger;
     }
 
@@ -157,6 +161,12 @@ public sealed class TaskRunService : ITaskRunService
             TimeoutMinutes = request.TimeoutMinutes,
             StartedAt = now,
             LastHeartbeatAt = now,
+
+            // Sahip burada yazılıyor, SaveChanges'in damgasını beklemeden: açılış bildirimi
+            // kayıt yazılmadan önce kuyruğa alınıyor ve kanallar görevin sahibine göre
+            // seçiliyor. Alan o an boş kalırsa sorgu sahipsiz kanalları arar, kullanıcının
+            // kendi kanalı hiç eşleşmez ve "görev açıldı" bildirimi sessizce kaybolurdu.
+            OwnerUserId = _actor.UserId,
         };
 
         await _tasks.AddAsync(task, cancellationToken).ConfigureAwait(false);
