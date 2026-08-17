@@ -46,4 +46,10 @@ $env:ASPNETCORE_URLS = "http://localhost:$Port"
 $env:Persistence__ConnectionString = "Data Source=$DatabasePath"
 $env:Panel__BaseUrl = $PanelBaseUrl
 
+# Yerel servis Production ortamında ama düz HTTP dinliyor. Güvenli çerez varsayılanı açık
+# kalırsa tarayıcı oturum çerezini hiç saklamaz ve panel hatasız biçimde giriş yaptırmaz:
+# istek 200 döner, sonraki istek 401 olur. Taşınabilir sürüm aynı gerekçeyle bunu kapatıyor.
+# Sunucuya açılan kurulumda (HTTPS) bu satır kullanılmaz — orada ayar varsayılanda kalmalı.
+$env:Security__UseSecureCookies = 'false'
+
 Start-Process -FilePath $exe -WorkingDirectory $PublishDir -WindowStyle Hidden
