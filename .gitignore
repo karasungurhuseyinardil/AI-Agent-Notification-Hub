@@ -47,3 +47,6 @@ appsettings.Local.json
 # Python
 __pycache__/
 *.pyc
+
+# Playwright MCP ekran goruntuleri
+.playwright-mcp/

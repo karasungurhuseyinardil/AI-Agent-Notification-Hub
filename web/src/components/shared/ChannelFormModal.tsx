@@ -27,6 +27,14 @@ const Channels: NotificationChannelType[] = [
   'Webhook',
 ];
 
+/** Kanal türüne göre önerilen ad. Kullanıcı kendi adını yazdıysa dokunulmaz. */
+function defaultName(channel: NotificationChannelType): string {
+  if (channel === 'Ntfy') return 'Telefon (ntfy)';
+  if (channel === 'GitHub') return 'GitHub PR yorumu';
+  if (channel === 'GitLab') return 'GitLab MR notu';
+  return channel;
+}
+
 const Priorities: NotificationPriority[] = ['Min', 'Low', 'Default', 'High', 'Urgent'];
 
 const Statuses: TaskRunStatus[] = [
@@ -65,7 +73,7 @@ export const ChannelFormModal: React.FC<ChannelFormModalProps> = ({ channel, onC
   const isEditing = channel !== undefined;
 
   const [type, setType] = useState<NotificationChannelType>(channel?.channel ?? 'Ntfy');
-  const [name, setName] = useState(channel?.name ?? 'Telefon (ntfy)');
+  const [name, setName] = useState(channel?.name ?? defaultName('Ntfy'));
   const [isEnabled, setIsEnabled] = useState(channel?.isEnabled ?? true);
   const [server, setServer] = useState(channel?.settings['server'] ?? 'https://ntfy.sh');
   const [topic, setTopic] = useState(channel?.settings['topic'] ?? '');
@@ -80,6 +88,15 @@ export const ChannelFormModal: React.FC<ChannelFormModalProps> = ({ channel, onC
 
   const hasStoredToken = Object.keys(channel?.settings ?? {}).some(isSecretKey);
   const isCommentChannel = CommentChannels.includes(type);
+
+  /**
+   * Tür değişince ad da önerilen değere geçer — ama yalnızca kullanıcı adı kendi yazmadıysa.
+   * Elle yazılmış bir adı ezmek, kaydettiği etiketi habersizce değiştirmek olurdu.
+   */
+  const changeType = (next: NotificationChannelType) => {
+    setName((current) => (current === defaultName(type) ? defaultName(next) : current));
+    setType(next);
+  };
 
   const toggleTrigger = (status: TaskRunStatus) =>
     setTriggers((current) =>
@@ -147,7 +164,7 @@ export const ChannelFormModal: React.FC<ChannelFormModalProps> = ({ channel, onC
               <label className="block text-slate-300 mb-1">Kanal Türü</label>
               <select
                 value={type}
-                onChange={(event) => setType(event.target.value as NotificationChannelType)}
+                onChange={(event) => changeType(event.target.value as NotificationChannelType)}
                 className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-blue-500"
               >
                 {Channels.map((item) => (
@@ -164,7 +181,7 @@ export const ChannelFormModal: React.FC<ChannelFormModalProps> = ({ channel, onC
                 type="text"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="Telefon (ntfy)"
+                placeholder={defaultName(type)}
                 className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-blue-500"
                 required
               />

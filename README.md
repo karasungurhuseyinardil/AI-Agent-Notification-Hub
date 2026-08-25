@@ -380,7 +380,7 @@ ve derlemeye gömülür; bu klasör depoya girmez. `wwwroot` yoksa uygulama yaln
 cd backend
 dotnet tool restore          # swagger CLI (sözleşme üretimi için)
 dotnet build                 # tüm çözümü derle
-dotnet test                  # 85 birim + 105 tümleşik test
+dotnet test                  # 101 birim + 118 tümleşik test
 
 # Migration'lar sağlayıcı başına ayrı derlemelerde tutulur; ikisini de eklemek gerekir.
 dotnet ef migrations add <Ad> --project src/AiTaskNotifier.Infrastructure \

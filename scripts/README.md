@@ -320,6 +320,11 @@ göreve dönüşür.
 
 ## Backend'i sürekli açık tutmak
 
+> **Yerel servis düz HTTP dinler.** `run-backend.ps1` bu yüzden `Security__UseSecureCookies`
+> ayarını kapatır: açık kalsaydı tarayıcı oturum çerezini saklamaz ve panelde giriş, hata
+> vermeden başarısız olurdu (istek 200 döner, sonraki istek 401). Sunucuya açılan HTTPS
+> kurulumu bu script'i kullanmaz, orada ayar varsayılanda kalır.
+
 Hook, backend kapalıyken olayı sessizce kuyruğa yazar — hata görmezsiniz, bildirim de
 gelmez. Backend'i oturum açılışında arka planda başlatın:
 

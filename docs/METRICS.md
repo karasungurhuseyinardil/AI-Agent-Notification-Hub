@@ -25,16 +25,16 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets: ["localhost:5130"]
-    # Anahtar dosyadan da okunabilir; buraya düz yazmak dosyayı paroladan sayılır kılar.
-    authorization:
-      type: ""              # X-Api-Key kullanıyoruz, Authorization değil
     http_headers:
       X-Api-Key:
+        # Dosyadan da okunabilir (`values` yerine `files`); buraya düz yazılan anahtar
+        # yapılandırma dosyasını paroladan sayılır kılar.
         values: ["atn_..."]
 ```
 
 > `http_headers` Prometheus 2.53+ ile geldi. Daha eski sürümde araya bir ters vekil koyup
-> başlığı orada eklemek gerekir.
+> başlığı orada eklemek gerekir. Bu yapılandırma Prometheus 3.x ile denendi: hedef `up`
+> durumuna geçiyor ve kimlik doğrulamalı uç nokta sorunsuz kazınıyor.
 
 ### Yayınlanan sayaçlar
 
@@ -55,6 +55,10 @@ scrape_configs:
 
 [`docs/grafana/atn-dashboard.json`](grafana/atn-dashboard.json) hazır panoyu taşır:
 **Dashboards → New → Import → Upload JSON file**, ardından Prometheus veri kaynağını seçin.
+
+Pano Grafana 13.x'e içe aktarılıp doğrulandı: dokuz panelin tüm sorguları veri kaynağı
+üzerinden seri döndürüyor. Veri kaynağı `${datasource}` değişkeninden seçilir; içe
+aktarırken sorulan tek şey budur.
 
 İzlenmeye değer iki alarm:
 

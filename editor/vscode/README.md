@@ -24,6 +24,14 @@ npm run compile
 
 Sonra VS Code'da bu klasörü açıp **F5** ile "Extension Development Host" başlatın.
 
+> **Komut satırından açarken yola dikkat.** `code --extensionDevelopmentPath=<yol>` verilen
+> yol boşluk içeriyorsa (`.../AI Agent Notification Hub/editor/vscode`) `code.cmd` argümanı
+> parçalıyor: pencere "[Extension Development Host]" başlığıyla açılır, ama eklenti hiç
+> yüklenmez ve hata da vermez. Yolu tırnak içine alın ya da boşluksuz bir kopyadan açın.
+> Yüklendiğini doğrulamak için **Help → Toggle Developer Tools** yerine günlüğe bakmak daha
+> hızlı: `<user-data-dir>/logs/*/window1/exthost/exthost.log` içinde
+> `_doActivateExtension atn.ai-task-notifier` satırı görünmeli.
+
 Paketlemek için (`@vscode/vsce` global kuruluysa):
 
 ```bash
@@ -53,3 +61,16 @@ paylaşılan makinelerde okunur; gizli depo işletim sisteminin anahtarlığın�
 
 Yetki olarak `TaskRead` yeten bir anahtar yeterlidir; eklenti yazma uç noktalarına hiç
 dokunmaz.
+
+## Durum çubuğu ne gösterir
+
+| Görüntü | Anlamı |
+|---|---|
+| `$(check) ATN: 0 aktif` | Çalışan iş yok |
+| `$(sync~spin) ATN: 2 aktif` | İki görev sürüyor |
+| `$(question) ATN: 1 aktif · 1 bekliyor` | Bir agent izin bekliyor — en acil hâl |
+| `$(warning) ATN: bağlantı yok` | Backend'e ulaşılamadı; ipucunda gerekçe var |
+| `$(key) ATN: anahtar yok` | Tıklayın, anahtar sorulur |
+
+Değişiklikler canlı akıştan gelir; akış koparsa `atn.refreshSeconds` aralığıyla yoklamaya
+düşer ve üstel geri çekilmeyle yeniden bağlanmayı dener.
