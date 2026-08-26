@@ -37,6 +37,22 @@ function defaultName(channel: NotificationChannelType): string {
 
 const Priorities: NotificationPriority[] = ['Min', 'Low', 'Default', 'High', 'Urgent'];
 
+/**
+ * ntfy'ye gönderilen sabit öncelik. Android bildirim gölgesi önce kanal önemine göre kova
+ * sıralar, saat yalnızca kova içinde işler; ntfy uygulaması her öncelik için ayrı kanal
+ * açtığından "bekliyor" bildirimi kendinden yeni "tamamlandı" bildiriminin üstünde kalır.
+ * Hepsini tek seviyeye sabitlemek listeyi saf zaman sırasına döndürür.
+ */
+const FlattenOptions: { value: string; label: string }[] = [
+  { value: '2', label: 'Hepsi düşük (sessiz)' },
+  { value: '3', label: 'Hepsi normal (önerilen)' },
+  { value: '4', label: 'Hepsi yüksek (titreşim)' },
+  { value: '5', label: 'Hepsi acil' },
+  { value: 'off', label: 'Kapalı — duruma göre değişsin' },
+];
+
+const DefaultFlatten = '3';
+
 const Statuses: TaskRunStatus[] = [
   'Pending',
   'Running',
@@ -51,6 +67,12 @@ const Statuses: TaskRunStatus[] = [
 
 /** Sunucunun sır sayıp maskelediği ayar anahtarları. */
 const SecretKeys = ['token', 'secret', 'password', 'apikey', 'key'];
+
+/** Ayar anahtarını harf büyüklüğüne bakmadan okur; sunucu tarafı da öyle çözüyor. */
+const readSetting = (settings: Record<string, string> | undefined, key: string): string | undefined =>
+  Object.entries(settings ?? {}).find(
+    ([name]) => name.toLowerCase() === key.toLowerCase(),
+  )?.[1];
 
 const isSecretKey = (key: string) =>
   SecretKeys.some((fragment) => key.toLowerCase().includes(fragment));
@@ -81,6 +103,9 @@ export const ChannelFormModal: React.FC<ChannelFormModalProps> = ({ channel, onC
   const [repository, setRepository] = useState(channel?.settings['repository'] ?? '');
   const [apiUrl, setApiUrl] = useState(channel?.settings['apiUrl'] ?? '');
   const [issueNumber, setIssueNumber] = useState(channel?.settings['issueNumber'] ?? '');
+  const [flatten, setFlatten] = useState(
+    () => readSetting(channel?.settings, 'flattenPriority') ?? DefaultFlatten,
+  );
   const [priority, setPriority] = useState<NotificationPriority>(channel?.minimumPriority ?? 'Min');
   const [triggers, setTriggers] = useState<TaskRunStatus[]>(channel?.triggerStatuses ?? []);
   const [error, setError] = useState<string | null>(null);
@@ -112,7 +137,11 @@ export const ChannelFormModal: React.FC<ChannelFormModalProps> = ({ channel, onC
     // istiyor. Karışık göndermek sunucuda "eksik ayar" hatası üretirdi.
     const settings: Record<string, string> = isCommentChannel
       ? { repository: repository.trim() }
-      : { server: server.trim() || 'https://ntfy.sh', topic: topic.trim() };
+      : {
+          server: server.trim() || 'https://ntfy.sh',
+          topic: topic.trim(),
+          flattenPriority: flatten,
+        };
 
     if (isCommentChannel) {
       if (apiUrl.trim().length > 0) settings['apiUrl'] = apiUrl.trim();
@@ -276,6 +305,27 @@ export const ChannelFormModal: React.FC<ChannelFormModalProps> = ({ channel, onC
                 <p className="text-[11px] text-slate-500 mt-1">
                   Konu adı bir paroladır: bilen herkes bildirimlerinizi okuyabilir ve o konuya mesaj
                   gönderebilir. Tahmin edilebilir bir ad vermeyin.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-slate-300 mb-1">Telefondaki öncelik</label>
+                <select
+                  value={flatten}
+                  onChange={(event) => setFlatten(event.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-blue-500"
+                >
+                  {FlattenOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Android bildirimleri önce önceliğe, sonra saate göre sıralar. Tek seviyede
+                  sabitlenince hepsi ters kronolojik gelir. "Kapalı" seçilirse bekleyen ve hatalı
+                  görevler daha yüksek öncelikle gider ama gölgede yeni bildirimlerin üstüne çıkar.
+                  Aşağıdaki "en düşük öncelik" eşiği bundan etkilenmez.
                 </p>
               </div>
             </>

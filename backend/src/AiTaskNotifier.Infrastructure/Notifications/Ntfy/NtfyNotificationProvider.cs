@@ -60,7 +60,10 @@ public sealed class NtfyNotificationProvider : INotificationProvider
             Topic = settings.Topic,
             Title = message.Title,
             Message = message.Body,
-            Priority = (int)message.Priority,
+            // Düzleştirme açıkken bildirimin kendi önceliği yerine sabit seviye gider:
+            // Android gölgesi kanal önemine göre kova sıraladığından farklı öncelikler
+            // ters kronolojik sırayı bozuyor. Bkz. NtfySettings.DefaultFlattenPriority.
+            Priority = (int)(settings.FlattenPriority ?? message.Priority),
             Tags = message.Tags.Count == 0 ? null : [.. message.Tags],
             Click = message.ClickUrl,
         };
