@@ -1,5 +1,6 @@
-using AiTaskNotifier.Api.Endpoints;
+﻿using AiTaskNotifier.Api.Endpoints;
 using AiTaskNotifier.Api.Extensions;
+using AiTaskNotifier.Api.Setup;
 using AiTaskNotifier.Application;
 using AiTaskNotifier.Infrastructure;
 using AiTaskNotifier.Infrastructure.Persistence;
@@ -116,12 +117,30 @@ try
 
     var app = builder.Build();
 
+    // Taşınabilir kipte ikinci kopya: port zaten dinleniyorsa uygulama "address already in
+    // use" ile ölür ve pencere kapanır — kullanıcı hiçbir şey anlamaz. Bunun yerine çalışan
+    // kopyanın paneli açılır. Kontrol veritabanından önce: aynı SQLite dosyasına ikinci bir
+    // migration turu açmak dosyayı kilitli bulurdu.
+    var listenUrl = app.Configuration["Urls"] ?? "http://localhost:5130";
+
+    if (isPortable && PortGuard.IsPortInUse(listenUrl))
+    {
+        Log.Information(
+            "AI Task Notifier zaten çalışıyor ({Url}). Panel açılıyor, bu kopya kapanıyor.",
+            listenUrl);
+
+        PortGuard.OpenExisting(listenUrl);
+        return 0;
+    }
+
     // `dotnet swagger tofile` uygulamayı yalnızca kurar, dinletmez. Migration ve seed o
     // sırada çalışırsa komutun çalıştığı dizinde boş bir veritabanı ve gereksiz bir
     // bootstrap API anahtarı oluşur; belge üretirken bu adım atlanır.
+    DatabaseInitializationResult initialization = new(null, null);
+
     if (!string.Equals(Environment.GetEnvironmentVariable("ATN_SKIP_DB_INIT"), "1", StringComparison.Ordinal))
     {
-        await InitializeDatabaseAsync(app);
+        initialization = await InitializeDatabaseAsync(app);
     }
 
     // Render, Fly gibi platformlarda uygulama bir ters vekilin arkasında çalışır ve
@@ -215,6 +234,20 @@ try
         app.MapFallbackToFile("index.html").AllowAnonymous();
     }
 
+    // Taşınabilir sürümün ilk açılışı: hook'ları bağla, oturum açılışı görevlerini kaydet,
+    // paneli aç. Uygulama dinlemeye başladıktan sonra çalışır — panel adresi açıldığında
+    // tarayıcı boş sayfa yerine çalışan paneli görsün.
+    if (FirstRunInstaller.ShouldRun(isPortable))
+    {
+        app.Lifetime.ApplicationStarted.Register(() =>
+        {
+            var installer = new FirstRunInstaller(
+                app.Services.GetRequiredService<ILogger<FirstRunInstaller>>());
+
+            installer.Run(listenUrl, initialization);
+        });
+    }
+
     Log.Information("AI Task Notifier başlatılıyor. Ortam: {Environment}", app.Environment.EnvironmentName);
 
     if (panelServed)
@@ -262,11 +295,11 @@ static IFileProvider? ResolvePanelFileProvider(IWebHostEnvironment environment)
 }
 
 // Açılışta migration'ları uygular ve ilk kayıtları (API anahtarı, ntfy kanalı) oluşturur.
-static async Task InitializeDatabaseAsync(WebApplication app)
+static async Task<DatabaseInitializationResult> InitializeDatabaseAsync(WebApplication app)
 {
     using var scope = app.Services.CreateScope();
     var initializer = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();
-    await initializer.InitializeAsync(CancellationToken.None);
+    return await initializer.InitializeAsync(CancellationToken.None);
 }
 
 /// <summary>

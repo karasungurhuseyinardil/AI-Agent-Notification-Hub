@@ -138,34 +138,40 @@ $readme = @'
 AI Task Notifier — taşınabilir sürüm
 ====================================
 
-1. AiTaskNotifier.exe'yi çift tıklayın. Konsol açılır ve panel dinlemeye başlar.
-2. Aynı klasörde oluşan ILK-CALISTIRMA.txt dosyasını açın. İçinde iki değer var:
-      - API ANAHTARI  : panelin ve atn CLI'ının kullanacağı anahtar
-      - NTFY KONUSU   : telefonunuzdaki ntfy uygulamasında abone olacağınız adres
-   Bu dosya parola niteliğindedir; okuduktan sonra silin.
-3. Tarayıcıdan http://localhost:5130 adresini açın, sorulduğunda anahtarı yapıştırın.
-4. Telefonunuza ntfy uygulamasını kurup 2. adımdaki konuya abone olun.
+1. AiTaskNotifier.exe'yi çift tıklayın. Gerisini kendisi kurar:
+      - panel açılır ve tarayıcıda gösterilir
+      - API anahtarı ile ntfy konusu üretilir
+      - hook'ların okuduğu ~/.atn/config yazılır
+      - Claude Code kuruluysa hook'lar settings.json'a eklenir
+      - oturum açılışında backend ve kesinti gözcüsü başlatılacak şekilde
+        Görev Zamanlayıcı görevleri kaydedilir
+2. Aynı klasörde oluşan ILK-CALISTIRMA.txt dosyasını açın: panel parolası, API
+   anahtarı, ntfy konusu ve kurulum özeti orada. Bu dosya parola niteliğindedir;
+   okuduktan sonra silin.
+3. Telefonunuza ntfy uygulamasını kurup dosyadaki konuya abone olun.
 
-Claude Code entegrasyonu
-------------------------
-agent-scripts\ klasöründeki hook'ları kurun; kurulum README.md içinde anlatılıyor.
-Hook'lar ATN_URL ve ATN_KEY ortam değişkenlerini okur:
+Kurulum bir kez yapılır; exe'nin yanındaki atn.installed dosyası bunu işaretler.
+Kurulumu hiç istemiyorsanız (ör. USB'den geçici çalıştırma):
 
-    setx ATN_URL "http://localhost:5130"
-    setx ATN_KEY "<ILK-CALISTIRMA.txt icindeki anahtar>"
+    set ATN_SKIP_SETUP=1
 
-Durdurma düğmesine bastığınızda da bildirim gelsin
---------------------------------------------------
-Claude Code, yanıtı siz durdurduğunuzda hiçbir hook çalıştırmaz; görev sonsuza dek
-"çalışıyor" görünür ve telefona bir şey düşmez. Gözcü bu boşluğu kapatır:
+Nelere dokunulur
+----------------
+~/.atn/config                       yalnızca dosya yoksa yazılır
+~/.claude/settings.json             yalnızca ATN hook'u yoksa eklenir; önce
+                                    settings.json.atn-yedek olarak yedeklenir
+Görev Zamanlayıcı                   "AI Task Notifier" ve "AI Task Notifier Watcher"
 
-    powershell -ExecutionPolicy Bypass -File agent-scripts\service\install-watcher.ps1 -StartNow
+Kesinti gözcüsü, durdurma düğmesine bastığınızda görevi kapatıp mor renkli
+"Görev tamamlandı - Kullanıcı durdurdu" bildirimini gönderir; Claude Code kesintide
+hiçbir hook çalıştırmadığı için bu boşluğu o kapatır.
 
-Oturum kayıtlarını izler, kesintiyi görünce görevi kapatıp mor renkli
-"Görev tamamlandı - Kullanıcı durdurdu" bildirimini gönderir. Gecikme ~1 saniye.
-Kaldırmak icin:
-
+Kaldırmak icin
+--------------
+    Unregister-ScheduledTask -TaskName "AI Task Notifier" -Confirm:$false
     Unregister-ScheduledTask -TaskName "AI Task Notifier Watcher" -Confirm:$false
+
+ve bu klasörü silin.
 
 Veriler nerede
 --------------

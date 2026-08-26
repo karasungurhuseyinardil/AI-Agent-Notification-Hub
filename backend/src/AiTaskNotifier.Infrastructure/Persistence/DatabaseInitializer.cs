@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using AiTaskNotifier.Application.Abstractions.Security;
 using AiTaskNotifier.Domain.Entities;
@@ -60,7 +60,11 @@ public sealed class DatabaseInitializer
 
     /// <summary>Veritabanını kullanılabilir duruma getirir.</summary>
     /// <param name="cancellationToken">İptal belirteci.</param>
-    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    /// <returns>
+    /// İlk çalıştırmada üretilen değerler. Kurulum adımı API anahtarını buradan alır:
+    /// anahtar yalnızca hash'lenmiş hâlde saklandığı için sonradan hiçbir yerden okunamaz.
+    /// </returns>
+    public async Task<DatabaseInitializationResult> InitializeAsync(CancellationToken cancellationToken = default)
     {
         EnsureSqliteDirectoryExists();
 
@@ -80,6 +84,8 @@ public sealed class DatabaseInitializer
         await _context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         WriteFirstRunFile();
+
+        return new DatabaseInitializationResult(_generatedApiKey, _generatedTopicUrl);
     }
 
     /// <summary>
@@ -353,3 +359,10 @@ public sealed class DatabaseInitializer
         return $"atn-{encoded}";
     }
 }
+
+/// <summary>
+/// İlk çalıştırmada üretilen ve bir daha okunamayacak değerler.
+/// </summary>
+/// <param name="ApiKey">Üretilen ham API anahtarı; anahtar zaten varsa <see langword="null"/>.</param>
+/// <param name="NtfyTopicUrl">Üretilen ntfy konusunun adresi; kanal zaten varsa <see langword="null"/>.</param>
+public sealed record DatabaseInitializationResult(string? ApiKey, string? NtfyTopicUrl);
