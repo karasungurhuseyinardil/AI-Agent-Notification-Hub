@@ -14,8 +14,13 @@ services:
     plan: free
     region: frankfurt
 
-    # Sağlık kontrolü kimlik doğrulaması istemez ve veritabanına dokunmaz; Render'ın
-    # yoklaması bu yüzden uygulamayı boşuna uyandırmaz.
+    # Sağlık kontrolü kimlik doğrulaması istemez ve veritabanına dokunmaz: buraya
+    # veritabanına bağlı bir kontrol koyulursa Supabase'in tek bir kesintisi Render'a
+    # servisi öldürtür.
+    #
+    # Dışarıdaki uyanık-tutma cron'u bunun yerine /health/ready yoklamalı; o uç nokta
+    # veritabanına gerçekten bağlanır ve Supabase'in ücretsiz katmandaki duraklatma
+    # sayacını da sıfırlar. Ayrıntı: docs/DEPLOY.md > "Servisi uyanık tutma".
     healthCheckPath: /health
 
     envVars:
@@ -26,6 +31,10 @@ services:
       # Supabase > Project Settings > Database > Connection string > .NET
       # Havuzlayıcı (pooler) adresini kullanın: doğrudan bağlantı yalnızca IPv6 üzerinden
       # açılır ve Render'dan erişilemez.
+      #
+      # Host'u panelde yazdığı gibi kopyalayın; küme adı projeye göre değişiyor
+      # (yeni projeler aws-1-<bölge>, eskiler aws-0-<bölge>). Yanlış küme
+      # "XX000: (ENOTFOUND) tenant/user postgres.<ref> not found" ile açılışta çökertir.
       - key: Persistence__ConnectionString
         sync: false
 

@@ -29,12 +29,17 @@ değildir ve PostgreSQL örneği 30 gün sonra düşer. Supabase'in ücretsiz ka
 
 > **Havuzlayıcıyı (pooler) kullanın.** Supabase'in doğrudan bağlantı adresi (`db.<ref>.supabase.co`)
 > yalnızca IPv6 üzerinden açılır ve Render'dan erişilemez. `.NET` sekmesindeki dize
-> `aws-0-<bölge>.pooler.supabase.com` içeriyorsa doğrudur.
+> `.pooler.supabase.com` içeriyorsa doğrudur.
+>
+> Host'un başındaki küme adını **panelde ne yazıyorsa aynen** kopyalayın: yeni projeler
+> `aws-1-<bölge>`, eski projeler `aws-0-<bölge>` üzerinde duruyor. Yanlış kümeye bağlanmak
+> parola hatası değil, "tenant/user ... not found" hatası verir — havuzlayıcı o projeyi
+> tanımıyor demektir.
 
 Dize şuna benzer:
 
 ```
-Host=aws-0-eu-central-1.pooler.supabase.com;Port=5432;Database=postgres;Username=postgres.abcdefghijklm;Password=PAROLANIZ;SSL Mode=Require;Trust Server Certificate=true
+Host=aws-1-eu-central-1.pooler.supabase.com;Port=5432;Database=postgres;Username=postgres.abcdefghijklm;Password=PAROLANIZ;SSL Mode=Require;Trust Server Certificate=true
 ```
 
 Tablolar elle oluşturulmaz: uygulama ilk açılışta migration'ları kendi uygular
@@ -77,8 +82,23 @@ Bu ikisi rahatsız ederse Render'ın Starter katmanı (aylık 7 USD) uyumayı ka
 
 ### Servisi uyanık tutma (ücretsiz)
 
-Dışarıdan düzenli aralıkla `/health` yoklanırsa servis hiç uyumaz. Bu uç nokta kimlik
-istemez ve veritabanına dokunmaz; yoklama boşuna sorgu üretmez.
+Dışarıdan düzenli aralıkla `/health/ready` yoklanırsa servis hiç uyumaz. Uç nokta kimlik
+istemez.
+
+**`/health` değil `/health/ready` yoklayın.** İkisi ayrı işe bakar:
+
+| Uç nokta | Ne yapar | Kim kullanır |
+|---|---|---|
+| `/health` | Yalnızca sürecin ayakta olduğuna bakar, veritabanına dokunmaz | Render'ın kendi sağlık yoklaması (`healthCheckPath`) |
+| `/health/ready` | Veritabanına gerçek bir bağlantı açar | Dışarıdaki uyanık-tutma cron'u |
+
+Fark önemli: Supabase'in ücretsiz katmanı **hareketsiz** projeyi ~7 gün sonra duraklatır ve
+uyanan servis `tenant/user ... not found` ile çöker. `/health/ready` her turda Supabase'e
+bağlanır, yani tek yoklama hem Render'ı hem veritabanını uyanık tutar. `/health` bunu
+yapmaz — o yoklamayla Render ayakta kalır ama veritabanı yine duraklar.
+
+Render'ın `healthCheckPath` ayarı `/health` olarak kalmalı: oraya veritabanına bağlı bir
+kontrol koyulursa Supabase'in tek bir kesintisi Render'a servisi öldürtür.
 
 **Saat bütçesine dikkat.** Ücretsiz katman ayda **750 örnek saati** verir. 7/24 uyanık
 tutmak ≈ 730 saat eder, yani sınıra yapışırsınız ve aşarsanız Render servisi ay sonuna
@@ -93,13 +113,17 @@ dakikası verir, 10 dakikalık yoklama ise 4.320 dakika ister.
 1. <https://console.cron-job.org> üzerinde hesap açın.
 2. **Create cronjob** deyin.
 3. **Title:** `AI Task Notifier — uyanık tut`
-4. **URL:** `https://<ad>.onrender.com/health`
+4. **URL:** `https://<ad>.onrender.com/health/ready`
 5. **Execution schedule → Every 10 minutes**, ardından saat aralığını daraltın
    (ör. 07:00–01:00). Zaman dilimini `Europe/Istanbul` seçin.
 6. **Save**.
 
-Doğrulama: birkaç tur sonra işin geçmişinde `200` yanıtlarını görmelisiniz. Paneli
-açtığınızda Render'ın bekleme sayfası artık çıkmamalı.
+Doğrulama: birkaç tur sonra işin geçmişinde `200 Healthy` yanıtlarını görmelisiniz. Paneli
+açtığınızda Render'ın bekleme sayfası artık çıkmamalı. Yanıt `503` ise servis ayakta ama
+veritabanına ulaşamıyor demektir — Supabase tarafına bakın.
+
+Supabase panelindeki proje kartında son etkinlik tarihi her tur tazelenmeli; duraklatma
+sayacı böylece hiç dolmaz.
 
 Aynısı UptimeRobot ile de yapılabilir; oradaki karşılığı 5 dakikalık HTTP(s) monitörüdür.
 
@@ -287,6 +311,27 @@ Supabase'te `Users` tablosundaki satırı silip servisi yeniden başlatın.
 **Giriş yapıyorsunuz, sayfa yenilenince tekrar giriş ekranı geliyor.**
 Çerez saklanmıyor demektir. Adresi `https://` ile açtığınızdan emin olun; `Secure` çerez
 düz HTTP üzerinden saklanmaz.
+
+**Açılışta `XX000: (ENOTFOUND) tenant/user postgres.<ref> not found` ve ardından
+"no open ports detected".**
+Parola değil, **proje** bulunamıyor: havuzlayıcı bağlantı dizesindeki `<ref>` kimliğini
+tanımıyor. Üç nedeni var; sırayla bakın:
+
+1. **Yanlış küme/bölge.** Dizedeki host `aws-0-...` ama proje `aws-1-...` üzerinde (ya da
+   tersi, ya da başka bölgede). Panelde **Project Settings → Database → Connection string
+   → .NET** altındaki host'u olduğu gibi kopyalayın.
+2. **Proje silinmiş ya da askıya alınmış.** Ücretsiz katmanda ~7 gün dokunulmayan
+   projeler duraklatılır, sonra kaldırılır. `nslookup db.<ref>.supabase.co` "Non-existent
+   domain" diyorsa proje yok ya da duraklatılmış: Supabase panelinden **Restore** deyin,
+   proje gerçekten silinmişse yenisini açıp yeni dizeyi yazın. Tekrarlamaması için
+   uyanık-tutma cron'unu `/health/ready` adresine kurun (bkz. "Servisi uyanık tutma").
+3. **Kullanıcı adı bozulmuş.** `Username` tam olarak `postgres.<ref>` olmalı — nokta ve
+   ref eksiksiz. Render'a yapıştırırken satır sonu ya da boşluk kaçmadığından emin olun.
+
+Dizeyi düzelttikten sonra Render'da **Manual Deploy → Clear build cache & deploy** demeye
+gerek yok; ortam değişkenini kaydetmek servisi zaten yeniden başlatır. Uygulama
+veritabanına bağlanamazsa bilerek çöker (yarım yapılandırmayla ayakta kalıp sessizce veri
+kaybetmesindense), Render de o yüzden port göremiyor.
 
 **"relation ... does not exist" hatası.**
 Migration'lar uygulanamamış. Bağlantı dizesindeki kullanıcının tablo oluşturma yetkisi

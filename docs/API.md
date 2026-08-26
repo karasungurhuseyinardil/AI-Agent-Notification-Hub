@@ -498,7 +498,7 @@ Aynı e-posta ile ikinci hesap `400` döner (karşılaştırma harf duyarsızdı
 | Uç nokta | Açıklama |
 |---|---|
 | `GET /health` | Liveness — süreç ayakta mı (bağımlılık kontrolü yok) |
-| `GET /health/ready` | Readiness — veritabanı erişilebilir mi |
+| `GET /health/ready` | Readiness — veritabanı erişilebilir mi. Uyanık-tutma cron'u bunu yoklar: bağlantıyı gerçekten açtığı için Supabase'in duraklatma sayacını da sıfırlar |
 | `GET /api/meta` | Sürüm + geçerli tüm enum adları (istemciler sabit kodlamasın diye) |
 
 ---

@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.FileProviders;
+using System.Data.Common;
 using Serilog;
 using Serilog.Settings.Configuration;
 
@@ -299,8 +300,36 @@ static async Task<DatabaseInitializationResult> InitializeDatabaseAsync(WebAppli
 {
     using var scope = app.Services.CreateScope();
     var initializer = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();
-    return await initializer.InitializeAsync(CancellationToken.None);
+
+    try
+    {
+        return await initializer.InitializeAsync(CancellationToken.None);
+    }
+    catch (DbException exception) when (IsUnknownPoolerTenant(exception))
+    {
+        // Supavisor (Supabase havuzlayıcısı) bu hatayı parola hatasından ayırt edilemeyen
+        // ham bir yığın izi olarak döndürüyor. Ayırt edici olan şu: kullanıcı adı değil
+        // proje bulunamıyor, yani dizedeki ref ya da havuzlayıcı kümesi yanlış. Ham izi
+        // okuyan kullanıcı parolayı sıfırlamaya çalışıp saatler kaybediyor.
+        Log.Fatal(
+            "Veritabanına bağlanılamadı: havuzlayıcı bağlantı dizesindeki projeyi tanımıyor. "
+            + "Persistence__ConnectionString değerini Supabase panelindeki "
+            + "Project Settings > Database > Connection string > .NET sekmesinden yeniden kopyalayın. "
+            + "Host'un başındaki küme adı projeye göre değişir (aws-0-<bölge> / aws-1-<bölge>) ve "
+            + "Username tam olarak postgres.<ref> olmalıdır. Proje silinmiş ya da askıya alınmışsa "
+            + "aynı hata alınır: db.<ref>.supabase.co adresi çözülmüyorsa proje artık yoktur.");
+
+        throw;
+    }
 }
+
+// Hatanın "havuzlayıcı bu projeyi tanımıyor" durumu olup olmadığını söyler. Supavisor
+// bunu standart bir SqlState ile değil, kendi XX000 (internal_error) kodu ve metniyle
+// bildirdiği için ayrım metinden yapılıyor.
+static bool IsUnknownPoolerTenant(DbException exception) =>
+    exception.SqlState == "XX000"
+    && exception.Message.Contains("tenant/user", StringComparison.OrdinalIgnoreCase)
+    && exception.Message.Contains("not found", StringComparison.OrdinalIgnoreCase);
 
 /// <summary>
 /// Tümleşik testlerin <c>WebApplicationFactory&lt;Program&gt;</c> ile bu derlemeyi
