@@ -36,6 +36,7 @@ public sealed class FirstRunInstaller
 
     private readonly ILogger<FirstRunInstaller> _logger;
     private readonly List<string> _summary = [];
+    private bool _hasCriticalFailure;
 
     /// <summary>Yeni bir <see cref="FirstRunInstaller"/> oluşturur.</summary>
     /// <param name="logger">Günlükçü.</param>
@@ -76,16 +77,35 @@ public sealed class FirstRunInstaller
         WriteAtnConfig(panelUrl, initialization.ApiKey);
         InstallClaudeHooks(hookPath);
         RegisterLogonTask(BackendTaskName, exePath, arguments: null);
-        RegisterLogonTask(
-            WatcherTaskName,
-            "powershell.exe",
-            $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{watcherPath}\"");
+
+        if (File.Exists(watcherPath))
+        {
+            RegisterLogonTask(
+                WatcherTaskName,
+                "powershell.exe",
+                $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{watcherPath}\"");
+        }
+        else
+        {
+            Step($"Görev Zamanlayıcı: {WatcherTaskName}", "atlandı — agent-scripts klasörü yok");
+        }
 
         OpenPanel(panelUrl);
         WriteSummary(panelUrl, initialization);
 
-        // İşaret dosyası en sonda: adımlardan biri patlarsa bir sonraki açılış yeniden dener.
-        Touch(Path.Combine(baseDirectory, MarkerFileName));
+        // İşaret dosyası yalnızca kurulum kritik hata almadıysa yazılır; aksi hâlde
+        // bir sonraki açılış adımları yeniden dener.
+        if (!_hasCriticalFailure)
+        {
+            try
+            {
+                Touch(Path.Combine(baseDirectory, MarkerFileName));
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogWarning(exception, "Kurulum işaret dosyası yazılamadı.");
+            }
+        }
 
         _logger.LogInformation("İlk kurulum tamamlandı.");
     }
@@ -185,6 +205,7 @@ public sealed class FirstRunInstaller
         }
         catch (Exception exception)
         {
+            _hasCriticalFailure = true;
             Fail("Claude hook'ları", exception);
         }
     }
@@ -335,18 +356,40 @@ public sealed class FirstRunInstaller
             return (-1, "süreç başlatılamadı");
         }
 
-        var error = process.StandardError.ReadToEnd();
-        var output = process.StandardOutput.ReadToEnd();
+        // Stdout ve stderr eşzamanlı okunur: sırayla ReadToEnd çağırmak çıktı tamponu
+        // dolduğunda kilitlenmeye yol açar ve 30 saniyelik zaman aşımı hiç devreye girmez.
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 
-        process.WaitForExit(TimeSpan.FromSeconds(30));
-
-        if (!process.HasExited)
+        try
         {
+            var outputTask = process.StandardOutput.ReadToEndAsync(cts.Token);
+            var errorTask = process.StandardError.ReadToEndAsync(cts.Token);
+            var exitTask = process.WaitForExitAsync(cts.Token);
+
+            Task.WhenAll(outputTask, errorTask, exitTask).GetAwaiter().GetResult();
+
+            var error = errorTask.Result;
+            var output = outputTask.Result;
+
+            // schtasks/powershell hatayı bazen standart çıktıya yazıyor; ikisi de boşsa çağıran bunu söyler.
+            return (process.ExitCode, string.IsNullOrWhiteSpace(error) ? output : error);
+        }
+        catch (OperationCanceledException)
+        {
+            try
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+            }
+            catch
+            {
+                // Süreç zaten sonlanmış olabilir.
+            }
+
             return (-1, "süreç zaman aşımına uğradı");
         }
-
-        // schtasks hatayı bazen standart çıktıya yazıyor; ikisi de boşsa çağıran bunu söyler.
-        return (process.ExitCode, string.IsNullOrWhiteSpace(error) ? output : error);
     }
 
     private static void Touch(string path) => File.WriteAllText(path, string.Empty);

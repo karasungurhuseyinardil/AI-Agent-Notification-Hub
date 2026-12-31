@@ -218,4 +218,82 @@ public sealed class OwnershipTests
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
+
+    [Fact]
+    public async Task Uye_ve_uyeye_ait_anahtar_yedeklere_erisemez()
+    {
+        using var factory = new ApiFactory();
+        using var admin = await factory.CreateSignedInClientAsync();
+
+        await CreateUserAsync(admin, "uye-yedek@atn.local");
+        using var member = await factory.CreateSignedInClientAsync("uye-yedek@atn.local", MemberPassword);
+
+        (await member.GetAsync("/api/backups")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await member.PostJsonAsync("/api/backups", new { })).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        // Üyenin Admin kapsamıyla açtığı API anahtarı da tam veritabanı yedeğini çekememeli.
+        var key = await (await member.PostJsonAsync(
+                "/api/api-keys",
+                new { name = "uye-admin-key", scopes = "Admin" }))
+            .ReadAsync<CreatedApiKeyResponse>();
+
+        using var memberAdminKey = factory.CreateAuthenticatedClient(key.Key);
+        (await memberAdminKey.GetAsync("/api/backups")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await memberAdminKey.PostJsonAsync("/api/backups", new { })).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        // Yönetici erişmeye devam etmeli.
+        (await admin.GetAsync("/api/backups")).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Pasife_alinan_ya_da_parolasi_degisen_hesabin_oturumu_tum_uclarda_duser()
+    {
+        using var factory = new ApiFactory();
+        using var admin = await factory.CreateSignedInClientAsync();
+
+        var member = await CreateUserAsync(admin, "uye-oturum@atn.local");
+        using var memberSession = await factory.CreateSignedInClientAsync("uye-oturum@atn.local", MemberPassword);
+
+        (await memberSession.GetAsync("/api/tasks")).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // Yönetici parolayı sıfırlayınca mevcut oturum çerezi tüm uçlarda düşmeli.
+        (await admin.PostJsonAsync(
+            $"/api/users/{member.Id}/password",
+            new { newPassword = "yeni-uye-parolasi-12345" })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        (await memberSession.GetAsync("/api/tasks")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+
+        // Yeni parolayla giriş yapıp hesabı pasife alınca yine tüm uçlarda düşmeli.
+        using var memberSession2 = await factory.CreateSignedInClientAsync(
+            "uye-oturum@atn.local",
+            "yeni-uye-parolasi-12345");
+
+        (await memberSession2.GetAsync("/api/tasks")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await admin.PatchJsonAsync($"/api/users/{member.Id}", new { isActive = false })).StatusCode
+            .ShouldBe(HttpStatusCode.OK);
+
+        (await memberSession2.GetAsync("/api/tasks")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Serbest_bildirim_baskasinin_gorevine_baglanamaz()
+    {
+        using var factory = new ApiFactory();
+        using var admin = await factory.CreateSignedInClientAsync();
+
+        await CreateUserAsync(admin, "uye-notif@atn.local");
+        using var member = await factory.CreateSignedInClientAsync("uye-notif@atn.local", MemberPassword);
+
+        var adminTask = await (await admin.PostJsonAsync("/api/tasks", new { title = "Gizli görev" }))
+            .ReadAsync<TaskRunDetailResponse>();
+
+        var response = await member.PostJsonAsync("/api/notifications", new
+        {
+            title = "Deneme",
+            body = "Gövde",
+            taskRunId = adminTask.Id,
+        });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
 }

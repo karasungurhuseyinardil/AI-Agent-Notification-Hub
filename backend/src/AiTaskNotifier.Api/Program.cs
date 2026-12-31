@@ -183,8 +183,8 @@ try
     }
 
     app.UseCors(ApiServiceCollectionExtensions.CorsPolicyName);
-    app.UseRateLimiter();
     app.UseAuthentication();
+    app.UseRateLimiter();
     app.UseAuthorization();
 
     // Swagger tüm uç noktaları ve şemaları anonim olarak listeler; sunucuya açılan kurulumda
@@ -236,16 +236,27 @@ try
     }
 
     // Taşınabilir sürümün ilk açılışı: hook'ları bağla, oturum açılışı görevlerini kaydet,
-    // paneli aç. Uygulama dinlemeye başladıktan sonra çalışır — panel adresi açıldığında
-    // tarayıcı boş sayfa yerine çalışan paneli görsün.
+    // paneli aç. Uygulama dinlemeye başladıktan sonra ayrı görevde çalışır — başlangıç
+    // olayı bloklanmaz, panel açıldığında tarayıcı çalışan paneli görür.
     if (FirstRunInstaller.ShouldRun(isPortable))
     {
+        var panelUrl = PortGuard.ResolveBrowserUrl(listenUrl);
+
         app.Lifetime.ApplicationStarted.Register(() =>
         {
-            var installer = new FirstRunInstaller(
-                app.Services.GetRequiredService<ILogger<FirstRunInstaller>>());
+            _ = Task.Run(() =>
+            {
+                var logger = app.Services.GetRequiredService<ILogger<FirstRunInstaller>>();
 
-            installer.Run(listenUrl, initialization);
+                try
+                {
+                    new FirstRunInstaller(logger).Run(panelUrl, initialization);
+                }
+                catch (Exception exception)
+                {
+                    logger.LogWarning(exception, "İlk kurulum beklenmedik hata ile sonlandı.");
+                }
+            });
         });
     }
 

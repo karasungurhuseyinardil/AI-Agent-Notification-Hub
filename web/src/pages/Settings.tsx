@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
-import { getStoredApiKey, setStoredApiKey, DEV_API_KEY } from '@/lib/api-client';
+import { useQueryClient } from '@tanstack/react-query';
+import { useStoredApiKey, setStoredApiKey, DEV_API_KEY } from '@/lib/api-client';
 import { ApiKeyModal } from '@/components/shared/ApiKeyModal';
 import { ChangePasswordCard } from '@/components/shared/ChangePasswordCard';
 import { BackupCard } from '@/components/shared/BackupCard';
-import { useAuth } from '@/lib/auth-context';
+import { useAuth } from '@/lib/use-auth';
 import { Key, Database, Terminal, Check, Copy, Eye, EyeOff } from 'lucide-react';
 
 export const SettingsPage: React.FC = () => {
   const { loginRequired } = useAuth();
+  const queryClient = useQueryClient();
 
   // Tarayıcı anahtarı ve sunucu bilgileri yalnızca anahtarlı kipte anlamlıdır. Oturumlu
   // kipte istekleri çerez imzalar: anahtar hiç okunmaz, kutu boş bir değer gösterir ve
@@ -15,7 +17,7 @@ export const SettingsPage: React.FC = () => {
   // Sunucu kutusundaki adres de sabit yazılı; oturumlu kurulum localhost'ta değildir.
   const canSeeSystemInfo = !loginRequired;
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [apiKey, setApiKey] = useState(getStoredApiKey());
+  const apiKey = useStoredApiKey();
   // Anahtar bir paroladır: omuz üstünden okunmasın diye kapalı başlar.
   const [showKey, setShowKey] = useState(false);
   const [copiedKey, setCopiedKey] = useState(false);
@@ -24,7 +26,7 @@ export const SettingsPage: React.FC = () => {
   const handleClearKey = () => {
     if (confirm('Yerel olarak saklanan API Anahtarı silinecek. Emin misiniz?')) {
       setStoredApiKey('');
-      setApiKey(getStoredApiKey());
+      void queryClient.invalidateQueries();
     }
   };
 
@@ -100,7 +102,7 @@ if [ $? -eq 0 ]; then atn done; else atn fail "Testler başarısız"; fi`;
               <button
                 onClick={() => {
                   setStoredApiKey(DEV_API_KEY);
-                  setApiKey(DEV_API_KEY);
+                  void queryClient.invalidateQueries();
                 }}
                 className="px-4 py-2 rounded-xl glass-card text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition-colors"
               >
@@ -191,7 +193,7 @@ if [ $? -eq 0 ]; then atn done; else atn fail "Testler başarısız"; fi`;
       <ApiKeyModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        onSaved={() => setApiKey(getStoredApiKey())}
+        onSaved={() => void queryClient.invalidateQueries()}
       />
     </div>
   );

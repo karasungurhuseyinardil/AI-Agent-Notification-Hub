@@ -133,6 +133,7 @@ export interface CompleteTaskRunRequest {
   metadata?: Record<string, string> | null;
   /** Bildirim gönderilsin mi. Varsayılan: evet. */
   notify?: boolean | null;
+  /** Yanıtı kullanıcı yarıda kestiyse true. */
   interruptedByUser?: boolean | null;
 }
 

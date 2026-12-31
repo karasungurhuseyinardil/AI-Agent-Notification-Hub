@@ -23,6 +23,7 @@ interface DashboardStats {
 let statusBar: vscode.StatusBarItem;
 let pollTimer: ReturnType<typeof setInterval> | undefined;
 let streamAbort: AbortController | undefined;
+let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 let disposed = false;
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
@@ -60,6 +61,8 @@ function stop(): void {
   disposed = true;
   streamAbort?.abort();
   streamAbort = undefined;
+  clearTimeout(reconnectTimer);
+  reconnectTimer = undefined;
 
   if (pollTimer) {
     clearInterval(pollTimer);
@@ -174,14 +177,16 @@ async function connectStream(context: vscode.ExtensionContext, attempt = 0): Pro
     return;
   }
 
-  const key = await apiKey(context);
-
-  if (!key) {
-    return;
-  }
-
+  // Kimlik okunmadan önce kaydediliyor: ayar o sırada değişirse stop() bu denemeyi de
+  // iptal edebilsin, yoksa eski ve yeni akış birlikte açık kalırdı.
   const controller = new AbortController();
   streamAbort = controller;
+
+  const key = await apiKey(context);
+
+  if (!key || controller.signal.aborted) {
+    return;
+  }
 
   try {
     const response = await fetch(`${baseUrl()}/api/tasks/stream`, {
@@ -216,6 +221,12 @@ async function connectStream(context: vscode.ExtensionContext, attempt = 0): Pro
 
     scheduleReconnect(context, 0);
   } catch {
+    // Bilerek iptal edildi (ayar değişti ya da eklenti kapandı): yerine yenisi açılıyor,
+    // buradan da bağlanmak her ayar değişikliğinde fazladan bir akış bırakırdı.
+    if (controller.signal.aborted) {
+      return;
+    }
+
     scheduleReconnect(context, attempt + 1);
   }
 }
@@ -228,5 +239,5 @@ function scheduleReconnect(context: vscode.ExtensionContext, attempt: number): v
   const delays = [1000, 2000, 5000, 10000, 30000];
   const delay = delays[Math.min(attempt, delays.length - 1)];
 
-  setTimeout(() => void connectStream(context, attempt), delay);
+  reconnectTimer = setTimeout(() => void connectStream(context, attempt), delay);
 }

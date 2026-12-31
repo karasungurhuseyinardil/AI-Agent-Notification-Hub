@@ -29,6 +29,15 @@ export function formatDate(dateString?: string | null): string {
   }
 }
 
+export function formatTime(dateString?: string | null): string {
+  if (!dateString) return '-';
+  try {
+    return format(new Date(dateString), 'HH:mm:ss', { locale: tr });
+  } catch {
+    return dateString;
+  }
+}
+
 export function formatRelativeTime(dateString?: string | null): string {
   if (!dateString) return '-';
   try {

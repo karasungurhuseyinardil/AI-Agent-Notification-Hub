@@ -71,6 +71,14 @@ public interface IAuthService
     /// <param name="cancellationToken">İptal belirteci.</param>
     Task<CurrentUserResponse?> GetAsync(Guid userId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Kullanıcının güncel oturum damgasını döner; hesap yoksa, pasifse ya da kilitliyse
+    /// <see langword="null"/>. Parola değiştiğinde damga değişir ve mevcut çerezler düşer.
+    /// </summary>
+    /// <param name="userId">Kullanıcı kimliği.</param>
+    /// <param name="cancellationToken">İptal belirteci.</param>
+    Task<string?> GetSessionStampAsync(Guid userId, CancellationToken cancellationToken = default);
+
     /// <summary>Oturum açmış kullanıcının parolasını değiştirir.</summary>
     /// <param name="userId">Kullanıcı kimliği.</param>
     /// <param name="request">Parola değiştirme isteği.</param>

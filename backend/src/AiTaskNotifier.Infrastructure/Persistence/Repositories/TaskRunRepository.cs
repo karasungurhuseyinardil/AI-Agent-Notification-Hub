@@ -92,12 +92,24 @@ public sealed class TaskRunRepository : Repository<TaskRun>, ITaskRunRepository
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var pattern = $"%{Escape(query.Search)}%";
+            var pattern = $"%{EscapeLike(query.Search.Trim())}%";
 
-            source = source.Where(task =>
-                EF.Functions.Like(task.Title, pattern) ||
-                (task.Description != null && EF.Functions.Like(task.Description, pattern)) ||
-                (task.ErrorMessage != null && EF.Functions.Like(task.ErrorMessage, pattern)));
+            // PostgreSQL'de LIKE büyük/küçük harfe duyarlıdır, SQLite'ta ASCII için değildir.
+            // İki veritabanında tutarlı arama için Postgres'te ILIKE kullanılır.
+            if (Context.Database.IsNpgsql())
+            {
+                source = source.Where(task =>
+                    EF.Functions.ILike(task.Title, pattern, "\\") ||
+                    (task.Description != null && EF.Functions.ILike(task.Description, pattern, "\\")) ||
+                    (task.ErrorMessage != null && EF.Functions.ILike(task.ErrorMessage, pattern, "\\")));
+            }
+            else
+            {
+                source = source.Where(task =>
+                    EF.Functions.Like(task.Title, pattern, "\\") ||
+                    (task.Description != null && EF.Functions.Like(task.Description, pattern, "\\")) ||
+                    (task.ErrorMessage != null && EF.Functions.Like(task.ErrorMessage, pattern, "\\")));
+            }
         }
 
         var total = await source.CountAsync(cancellationToken).ConfigureAwait(false);
@@ -135,29 +147,42 @@ public sealed class TaskRunRepository : Repository<TaskRun>, ITaskRunRepository
             .CountAsync(task => task.StartedAt >= todayStartUtc, cancellationToken)
             .ConfigureAwait(false);
 
-        var durations = await Set.AsNoTracking()
+        var durationTotals = await Set.AsNoTracking()
             .Where(task => task.DurationMs != null)
-            .Select(task => task.DurationMs!.Value)
-            .ToListAsync(cancellationToken)
+            .GroupBy(_ => 1)
+            .Select(group => new
+            {
+                Total = group.Sum(task => task.DurationMs!.Value),
+                Count = group.Count(),
+            })
+            .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
         return new TaskRunStatistics(
             grouped.ToDictionary(item => item.Status, item => item.Count),
             grouped.Sum(item => item.Count),
             todayCount,
-            durations.Count == 0 ? 0 : durations.Sum(),
-            durations.Count);
+            durationTotals?.Total ?? 0,
+            durationTotals?.Count ?? 0);
     }
 
     /// <inheritdoc />
     public async Task<TokenUsageTotals> GetTokenUsageAsync(
         DateTimeOffset fromUtc,
         Guid? excludeTaskId = null,
+        Guid? ownerUserId = null,
+        bool filterByOwner = false,
         CancellationToken cancellationToken = default)
     {
         // Hiç token bildirilmemiş görevler toplamı bozmaz ama TaskCount'u şişirir; token
         // taşımayan kayıtlar pencerenin dışında bırakılıyor.
-        var window = Set.AsNoTracking()
+        var baseQuery = filterByOwner
+            ? Set.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(task => ownerUserId == null ? task.OwnerUserId == null : task.OwnerUserId == ownerUserId)
+            : Set.AsNoTracking();
+
+        var window = baseQuery
             .Where(task => task.StartedAt >= fromUtc)
             .Where(task => excludeTaskId == null || task.Id != excludeTaskId)
             .Where(task => task.InputTokens != null
@@ -187,10 +212,18 @@ public sealed class TaskRunRepository : Repository<TaskRun>, ITaskRunRepository
     public async Task<IReadOnlyList<ModelTokenUsage>> GetTokenUsageByModelAsync(
         DateTimeOffset fromUtc,
         Guid? excludeTaskId = null,
+        Guid? ownerUserId = null,
+        bool filterByOwner = false,
         CancellationToken cancellationToken = default)
     {
         // Pencere GetTokenUsageAsync ile birebir aynı; iki ekran birbirini yalanlamasın.
-        var window = Set.AsNoTracking()
+        var baseQuery = filterByOwner
+            ? Set.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(task => ownerUserId == null ? task.OwnerUserId == null : task.OwnerUserId == ownerUserId)
+            : Set.AsNoTracking();
+
+        var window = baseQuery
             .Where(task => task.StartedAt >= fromUtc)
             .Where(task => excludeTaskId == null || task.Id != excludeTaskId)
             .Where(task => task.InputTokens != null
@@ -284,8 +317,9 @@ public sealed class TaskRunRepository : Repository<TaskRun>, ITaskRunRepository
         CancellationToken cancellationToken = default) =>
         await Context.TaskStatusHistory.AddAsync(history, cancellationToken).ConfigureAwait(false);
 
-    /// <summary>LIKE joker karakterlerini temizler ki arama metni deseni bozmasın.</summary>
-    private static string Escape(string value) =>
-        value.Replace("%", string.Empty, StringComparison.Ordinal)
-             .Replace("_", string.Empty, StringComparison.Ordinal);
+    /// <summary>LIKE joker karakterlerini ters eğik çizgiyle kaçırır.</summary>
+    private static string EscapeLike(string value) =>
+        value.Replace("\\", "\\\\", StringComparison.Ordinal)
+             .Replace("%", "\\%", StringComparison.Ordinal)
+             .Replace("_", "\\_", StringComparison.Ordinal);
 }

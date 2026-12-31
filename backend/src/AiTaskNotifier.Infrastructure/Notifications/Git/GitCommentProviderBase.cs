@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -134,6 +135,10 @@ public abstract class GitCommentProviderBase : INotificationProvider
         {
             return NotificationResult.Transient($"{DisplayName} ağ hatası: {exception.Message}");
         }
+        catch (Exception exception) when (exception is FormatException or InvalidOperationException or UriFormatException)
+        {
+            return NotificationResult.Permanent($"{DisplayName} yapılandırması geçersiz: {exception.Message}");
+        }
     }
 
     /// <inheritdoc />
@@ -156,12 +161,16 @@ public abstract class GitCommentProviderBase : INotificationProvider
     {
         if (message.Context is { } context
             && context.TryGetValue(RepositoryLinks.PullRequestMetadataKey, out var raw)
-            && int.TryParse(raw, out var fromTask))
+            && int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var fromTask)
+            && fromTask > 0)
         {
             return (fromTask, true);
         }
 
-        return int.TryParse(settings.FallbackIssueNumber, out var fallback) ? (fallback, false) : (0, false);
+        return int.TryParse(settings.FallbackIssueNumber, NumberStyles.Integer, CultureInfo.InvariantCulture, out var fallback)
+               && fallback > 0
+            ? (fallback, false)
+            : (0, false);
     }
 
     /// <summary>

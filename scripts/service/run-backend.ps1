@@ -24,6 +24,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Windows Terminal "-WindowStyle Hidden" ayarını yok sayabiliyor; pencere görünürse ne olduğu belli olsun.
+try { $Host.UI.RawUI.WindowTitle = 'AI Task Notifier - Backend' } catch { }
+Write-Host "`n  AI TASK NOTIFIER - BACKEND" -ForegroundColor Green
+Write-Host '  Yapay zekâ görev bildirimlerinin sunucusunu arka planda başlatır.'
+Write-Host "  Bu pencere birkaç saniye içinde kendiliğinden kapanır, sunucu çalışmaya devam eder.`n" -ForegroundColor Yellow
+
 if (-not $DatabasePath) {
     $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
     $DatabasePath = Join-Path $repo 'backend/src/AiTaskNotifier.Api/data/aitasknotifier.db'
@@ -37,7 +43,11 @@ if (-not (Test-Path $exe)) {
 # Port zaten dinleniyorsa çekil.
 $listening = $null
 try { $listening = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction Stop } catch { }
-if ($listening) { exit 0 }
+if ($listening) {
+    Write-Host "  Zaten çalışıyor: http://localhost:$Port" -ForegroundColor Green
+    Start-Sleep -Seconds 6
+    exit 0
+}
 
 if (-not $PanelBaseUrl) { $PanelBaseUrl = "http://localhost:$Port" }
 
@@ -53,3 +63,6 @@ $env:Panel__BaseUrl = $PanelBaseUrl
 $env:Security__UseSecureCookies = 'false'
 
 Start-Process -FilePath $exe -WorkingDirectory $PublishDir -WindowStyle Hidden
+
+Write-Host "  Başlatıldı. Panel: $PanelBaseUrl" -ForegroundColor Green
+Start-Sleep -Seconds 6

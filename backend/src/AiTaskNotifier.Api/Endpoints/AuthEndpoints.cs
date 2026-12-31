@@ -71,21 +71,26 @@ public static class AuthEndpoints
             .WithSummary("Panelin giriş ekranı göstermesi gerekip gerekmediğini söyler")
             .WithDescription("Hiç kullanıcı tanımlanmamışsa panel eski gibi API anahtarıyla çalışır.");
 
-        group.MapPost("/logout", LogoutAsync)
+        group.MapPost("/logout", (Delegate)LogoutAsync)
             .AllowAnonymous()
             .WithName("Logout")
-            .WithSummary("Oturumu kapatır");
+            .WithSummary("Oturumu kapatır")
+            .Produces(StatusCodes.Status204NoContent);
 
         group.MapGet("/me", GetMeAsync)
             .RequireAuthorization(AuthorizationPolicies.Session)
             .WithName("GetCurrentUser")
-            .WithSummary("Oturum açmış kullanıcıyı döner");
+            .WithSummary("Oturum açmış kullanıcıyı döner")
+            .Produces<CurrentUserResponse>()
+            .Produces(StatusCodes.Status401Unauthorized);
 
         group.MapPost("/change-password", ChangePasswordAsync)
             .RequireAuthorization(AuthorizationPolicies.Session)
             .WithName("ChangePassword")
             .WithSummary("Oturum açmış kullanıcının parolasını değiştirir")
-            .WithValidation<ChangePasswordRequest>();
+            .WithValidation<ChangePasswordRequest>()
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status401Unauthorized);
 
         return app;
     }
@@ -105,7 +110,7 @@ public static class AuthEndpoints
             return TypedResults.Unauthorized();
         }
 
-        await IssueSessionAsync(context, user).ConfigureAwait(false);
+        await IssueSessionAsync(context, service, user, cancellationToken).ConfigureAwait(false);
 
         return TypedResults.Ok(user);
     }
@@ -119,7 +124,7 @@ public static class AuthEndpoints
         var user = await service.RegisterAsync(request, cancellationToken).ConfigureAwait(false);
 
         // Kayıttan sonra ayrıca giriş yaptırmıyoruz; kullanıcı doğrudan panele düşer.
-        await IssueSessionAsync(context, user).ConfigureAwait(false);
+        await IssueSessionAsync(context, service, user, cancellationToken).ConfigureAwait(false);
 
         return TypedResults.Ok(user);
     }
@@ -143,8 +148,14 @@ public static class AuthEndpoints
     }
 
     /// <summary>Oturum çerezini yazar. Giriş ve kayıt aynı talep kümesini üretir.</summary>
-    private static Task IssueSessionAsync(HttpContext context, CurrentUserResponse user)
+    private static async Task IssueSessionAsync(
+        HttpContext context,
+        IAuthService service,
+        CurrentUserResponse user,
+        CancellationToken cancellationToken)
     {
+        var stamp = await service.GetSessionStampAsync(user.Id, cancellationToken).ConfigureAwait(false);
+
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
@@ -153,6 +164,11 @@ public static class AuthEndpoints
             new(ApiKeyAuthenticationDefaults.UserIdClaimType, user.Id.ToString()),
             new(ApiKeyAuthenticationDefaults.RoleClaimType, user.Role.ToString()),
         };
+
+        if (!string.IsNullOrEmpty(stamp))
+        {
+            claims.Add(new Claim(ApiKeyAuthenticationDefaults.SessionStampClaimType, stamp));
+        }
 
         // Panel kullanıcısı tüm yetkilere sahiptir; yetki politikaları API anahtarı
         // kapsamları üzerinden yazıldığı için aynı talepleri buraya da koyuyoruz.
@@ -166,23 +182,30 @@ public static class AuthEndpoints
 
         var identity = new ClaimsIdentity(claims, SessionAuthenticationDefaults.SchemeName);
 
-        return context.SignInAsync(
+        await context.SignInAsync(
             SessionAuthenticationDefaults.SchemeName,
             new ClaimsPrincipal(identity),
-            new AuthenticationProperties { IsPersistent = true });
+            new AuthenticationProperties { IsPersistent = true }).ConfigureAwait(false);
     }
 
     private static async Task<Ok<AuthStatusResponse>> GetStatusAsync(
         IAuthService service,
-        ClaimsPrincipal principal,
+        HttpContext context,
         CancellationToken cancellationToken)
     {
         var loginRequired = await service.IsLoginRequiredAsync(cancellationToken).ConfigureAwait(false);
         var registrationOpen = await service.IsRegistrationOpenAsync(cancellationToken).ConfigureAwait(false);
 
-        var signedIn = loginRequired
-                       && principal.Identity?.IsAuthenticated == true
-                       && TryGetUserId(principal, out _);
+        // Yalnızca oturum çerezi sınanır: istekte X-Api-Key başlığı bulunsa bile
+        // çerezsiz bir istemci "oturum açık" sayılmamalı, pasif kullanıcılar da
+        // çerez doğrulamasında elenmelidir.
+        var session = loginRequired
+            ? await context.AuthenticateAsync(SessionAuthenticationDefaults.SchemeName).ConfigureAwait(false)
+            : AuthenticateResult.NoResult();
+
+        var signedIn = session.Succeeded
+                       && session.Principal is not null
+                       && TryGetUserId(session.Principal, out _);
 
         return TypedResults.Ok(new AuthStatusResponse(
             loginRequired,
@@ -191,12 +214,15 @@ public static class AuthEndpoints
             service.IsPasswordResetEnabled));
     }
 
-    private static async Task LogoutAsync(HttpContext context)
+    private static async Task<IResult> LogoutAsync(HttpContext context)
     {
         // Durum kodu elle yazılıyor: SignOutAsync yanıtı 200 olarak damgalıyor ve sonradan
-        // döndürülen NoContent sonucu bunu geri alamıyor.
+        // döndürülen NoContent sonucu bunu geri alamıyor. Task<IResult> dönülmesi de
+        // uç noktanın OpenAPI şemasına yansımasını sağlar.
         await context.SignOutAsync(SessionAuthenticationDefaults.SchemeName).ConfigureAwait(false);
         context.Response.StatusCode = StatusCodes.Status204NoContent;
+
+        return TypedResults.Empty;
     }
 
     private static async Task<Results<Ok<CurrentUserResponse>, UnauthorizedHttpResult>> GetMeAsync(

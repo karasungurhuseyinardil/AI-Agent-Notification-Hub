@@ -46,10 +46,20 @@ public interface ITaskRunRepository : IRepository<TaskRun>
     /// çağıran o görevin tüketimini kendisi ekler; burada dışlanmazsa kayıt sırasına göre
     /// bazen sayılır bazen sayılmaz olurdu.
     /// </param>
+    /// <param name="ownerUserId">
+    /// <paramref name="filterByOwner"/> etkinse toplamın sınırlandığı kullanıcı kimliği.
+    /// Arka plan servislerinde geçerli aktör olmadığı için açıkça geçilir.
+    /// </param>
+    /// <param name="filterByOwner">
+    /// <see langword="true"/> ise genel sahip filtresi yerine <paramref name="ownerUserId"/>
+    /// kullanılır.
+    /// </param>
     /// <param name="cancellationToken">İptal belirteci.</param>
     Task<TokenUsageTotals> GetTokenUsageAsync(
         DateTimeOffset fromUtc,
         Guid? excludeTaskId = null,
+        Guid? ownerUserId = null,
+        bool filterByOwner = false,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -58,10 +68,19 @@ public interface ITaskRunRepository : IRepository<TaskRun>
     /// </summary>
     /// <param name="fromUtc">Pencerenin başlangıcı.</param>
     /// <param name="excludeTaskId">Toplamdan çıkarılacak görev; henüz kaydedilmemiş görev için.</param>
+    /// <param name="ownerUserId">
+    /// <paramref name="filterByOwner"/> etkinse toplamın sınırlandığı kullanıcı kimliği.
+    /// </param>
+    /// <param name="filterByOwner">
+    /// <see langword="true"/> ise genel sahip filtresi yerine <paramref name="ownerUserId"/>
+    /// kullanılır.
+    /// </param>
     /// <param name="cancellationToken">İptal belirteci.</param>
     Task<IReadOnlyList<ModelTokenUsage>> GetTokenUsageByModelAsync(
         DateTimeOffset fromUtc,
         Guid? excludeTaskId = null,
+        Guid? ownerUserId = null,
+        bool filterByOwner = false,
         CancellationToken cancellationToken = default);
 
     /// <summary>

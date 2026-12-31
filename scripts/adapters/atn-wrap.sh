@@ -32,10 +32,10 @@ AGENT="${ATN_AGENT:-shell}"
 # çözülüp sessizce boş çıktı veriyor — o durumda gövde tırnaksız kalıyor ve sunucu isteği
 # reddediyordu. Bash'in kendi değişken genişletmesi her yerde aynı davranır.
 json_escape() {
-  local value=${1-}
+  local value
+  value=$(printf '%s' "${1-}" | tr -d '\000-\010\013-\037')
   value=${value//\\/\\\\}
   value=${value//\"/\\\"}
-  value=${value//$'\r'/}
   value=${value//$'\t'/\\t}
   value=${value//$'\n'/\\n}
   printf '"%s"' "$value"
@@ -43,10 +43,14 @@ json_escape() {
 
 api() {
   [ -n "$ATN_KEY" ] || return 0
+  local payload
+  payload=$(mktemp)
+  printf '%s' "$2" > "$payload"
   curl -sS --max-time 10 -X POST "${ATN_URL}$1" \
     -H "X-Api-Key: ${ATN_KEY}" \
     -H "Content-Type: application/json; charset=utf-8" \
-    -d "$2" 2>/dev/null
+    --data-binary "@${payload}" 2>/dev/null
+  rm -f "$payload"
 }
 
 # Git bağlamı: panelde commit ve dal bağlantısı buradan kuruluyor.

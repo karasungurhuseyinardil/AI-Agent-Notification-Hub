@@ -4,6 +4,7 @@ using AiTaskNotifier.Application.Abstractions.Time;
 using AiTaskNotifier.Application.Common;
 using AiTaskNotifier.Domain.Entities;
 using AiTaskNotifier.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -103,13 +104,28 @@ public sealed class NotificationDispatcherService : BackgroundService
             return 0;
         }
 
+        var processed = 0;
+
         foreach (var record in due)
         {
+            // Her kayıt bağımsız gönderilip kaydedilir: toplu kayıtta uygulama kapanışı ya da
+            // arada silinen bir kayıt tüm partiyi geri alır ve önceden gitmiş bildirimler
+            // yinelenerek tekrar gönderilirdi.
             await DeliverAsync(record, settings, cancellationToken).ConfigureAwait(false);
+
+            try
+            {
+                await unitOfWork.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
+                processed++;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // Kayıt gönderim sırasında kullanıcı tarafından silinmiş; kalan kayıtlar etkilenmesin.
+                _logger.LogDebug("Bildirim kaydı gönderim sırasında silinmiş: {NotificationId}.", record.Id);
+            }
         }
 
-        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return due.Count;
+        return processed;
     }
 
     private async Task DeliverAsync(
@@ -176,11 +192,11 @@ public sealed class NotificationDispatcherService : BackgroundService
             record.SentAt = _clock.UtcNow;
             record.NextAttemptAt = null;
             record.LastError = null;
-            record.ProviderMessageId = result.ProviderMessageId;
+            record.ProviderMessageId = Truncate(result.ProviderMessageId, 200);
             return;
         }
 
-        record.LastError = result.Error;
+        record.LastError = Truncate(result.Error, 2000);
 
         var attemptsExhausted = record.AttemptCount >= Math.Max(1, settings.MaxAttempts);
 
@@ -215,6 +231,9 @@ public sealed class NotificationDispatcherService : BackgroundService
         var seconds = Math.Max(1, settings.BackoffBaseSeconds) * Math.Pow(2, Math.Max(0, attempt - 1));
         return TimeSpan.FromSeconds(Math.Min(seconds, Math.Max(1, settings.BackoffMaxSeconds)));
     }
+
+    private static string? Truncate(string? value, int maxLength) =>
+        value is null || value.Length <= maxLength ? value : value[..maxLength];
 
     private static IReadOnlyList<string> SplitTags(string? tags) =>
         string.IsNullOrWhiteSpace(tags)

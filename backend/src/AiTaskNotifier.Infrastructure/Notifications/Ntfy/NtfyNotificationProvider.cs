@@ -115,6 +115,10 @@ public sealed class NtfyNotificationProvider : INotificationProvider
         {
             return NotificationResult.Transient($"ntfy ağ hatası: {exception.Message}");
         }
+        catch (Exception exception) when (exception is FormatException or InvalidOperationException or UriFormatException)
+        {
+            return NotificationResult.Permanent($"ntfy yapılandırması geçersiz: {exception.Message}");
+        }
     }
 
     /// <inheritdoc />

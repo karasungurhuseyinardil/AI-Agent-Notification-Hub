@@ -6,6 +6,7 @@ using AiTaskNotifier.Application.Common;
 using AiTaskNotifier.Application.Mapping;
 using AiTaskNotifier.Domain.Entities;
 using AiTaskNotifier.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -113,10 +114,6 @@ public sealed class TaskTimeoutWatcherService : BackgroundService
         var now = _clock.UtcNow;
         var timedOut = 0;
 
-        // Zaman aşımına uğrayanlar kayıt bittikten sonra duyurulacak: gözcü tek turda
-        // birden fazla görevi düşürebiliyor ve hiçbiri kaydedilmeden duyurulmamalı.
-        var expired = new List<TaskRun>();
-
         foreach (var task in active)
         {
             var tolerance = ResolveTolerance(task, settings);
@@ -147,24 +144,26 @@ public sealed class TaskTimeoutWatcherService : BackgroundService
                 .EnqueueForTaskAsync(task, previous, force: false, cancellationToken)
                 .ConfigureAwait(false);
 
+            try
+            {
+                // Her görev ayrı kaydedilir: arada silinen bir görev tüm taramayı düşürmesin.
+                await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                _logger.LogDebug("Zaman aşımı kaydı sırasında görev silinmiş ya da değişmiş: {TaskRunId}.", task.Id);
+                continue;
+            }
+
+            _events.Publish(new TaskEvent("updated", task.Id, task.OwnerUserId, task.ToSummary(), now));
+
             _logger.LogWarning(
                 "Görev {TaskRunId} '{Title}' zaman aşımına uğradı ({Silence} sessizlik).",
                 task.Id,
                 task.Title,
                 silence);
 
-            expired.Add(task);
             timedOut++;
-        }
-
-        if (timedOut > 0)
-        {
-            await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-
-            foreach (var task in expired)
-            {
-                _events.Publish(new TaskEvent("updated", task.Id, task.OwnerUserId, task.ToSummary(), now));
-            }
         }
 
         return timedOut;

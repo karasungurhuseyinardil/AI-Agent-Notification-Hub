@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { api, getStoredApiKey } from '@/lib/api-client';
+import { useQueryClient } from '@tanstack/react-query';
+import { api, useStoredApiKey } from '@/lib/api-client';
 import { ApiKeyModal } from '@/components/shared/ApiKeyModal';
-import { useAuth } from '@/lib/auth-context';
+import { useAuth } from '@/lib/use-auth';
 import { Key, Activity, LogOut, Wifi, WifiOff } from 'lucide-react';
 
 export const Header: React.FC = () => {
   const { loginRequired, user, logout } = useAuth();
+  const queryClient = useQueryClient();
   const [isOnline, setIsOnline] = useState<boolean | null>(null);
   const [isKeyModalOpen, setIsKeyModalOpen] = useState(false);
-  const hasKey = !!getStoredApiKey();
+  const hasKey = Boolean(useStoredApiKey());
 
   const checkBackend = async () => {
     try {
@@ -98,7 +100,10 @@ export const Header: React.FC = () => {
       <ApiKeyModal
         isOpen={isKeyModalOpen}
         onClose={() => setIsKeyModalOpen(false)}
-        onSaved={checkBackend}
+        onSaved={() => {
+          void checkBackend();
+          void queryClient.invalidateQueries();
+        }}
       />
     </>
   );

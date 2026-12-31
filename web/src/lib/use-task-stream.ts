@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { getStoredApiKey } from './api-client';
+import { useStoredApiKey } from './api-client';
+import { useAuth } from './use-auth';
 
 /** Sunucudan gelen tek olay. Alan adları backend'deki TaskEvent ile birebir. */
 export interface TaskStreamEvent {
@@ -34,13 +35,23 @@ const AFFECTED_QUERY_KEYS = [
  */
 export function useTaskStream(): { isLive: boolean } {
   const queryClient = useQueryClient();
+  const { loginRequired, user, onUnauthorized } = useAuth();
+  const storedApiKey = useStoredApiKey();
   const [isLive, setIsLive] = useState(false);
+
+  const canConnect = loginRequired ? Boolean(user) : Boolean(storedApiKey);
+  const effectiveApiKey = loginRequired ? '' : storedApiKey;
 
   // Etkin bağlantı ve zamanlayıcı efektin dışında tutuluyor: React 19'un çift çalıştırdığı
   // geliştirme kipinde iki akış birden açılmasın.
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    if (!canConnect) {
+      setIsLive(false);
+      return;
+    }
+
     let stopped = false;
     let attempt = 0;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -65,13 +76,19 @@ export function useTaskStream(): { isLive: boolean } {
       const controller = new AbortController();
       abortRef.current = controller;
 
-      const apiKey = getStoredApiKey();
-
       try {
         const response = await fetch('/api/tasks/stream', {
-          headers: apiKey ? { 'X-Api-Key': apiKey } : {},
+          headers: effectiveApiKey ? { 'X-Api-Key': effectiveApiKey } : {},
           signal: controller.signal,
         });
+
+        if (response.status === 401) {
+          setIsLive(false);
+          if (loginRequired) {
+            onUnauthorized();
+          }
+          return;
+        }
 
         if (!response.ok || !response.body) {
           setIsLive(false);
@@ -131,7 +148,7 @@ export function useTaskStream(): { isLive: boolean } {
       abortRef.current?.abort();
       setIsLive(false);
     };
-  }, [queryClient]);
+  }, [queryClient, canConnect, effectiveApiKey, loginRequired, onUnauthorized]);
 
   return { isLive };
 }

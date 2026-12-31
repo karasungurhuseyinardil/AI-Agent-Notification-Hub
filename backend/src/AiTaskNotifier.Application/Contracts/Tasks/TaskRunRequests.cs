@@ -124,6 +124,7 @@ public sealed record UpdateTaskStatusRequest(
 /// </param>
 /// <param name="Metadata">Serbest biçimli ek veri.</param>
 /// <param name="Notify">Bildirim gönderilsin mi. Varsayılan: evet.</param>
+/// <param name="InterruptedByUser">Yanıtı kullanıcı yarıda kestiyse <see langword="true"/>.</param>
 public sealed record CompleteTaskRunRequest(
     bool Success = true,
     string? Summary = null,

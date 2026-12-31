@@ -57,7 +57,10 @@ public sealed class NtfySettings
     public NotificationPriority? FlattenPriority { get; init; } = DefaultFlattenPriority;
 
     /// <summary>Ayarların gönderim için yeterli olup olmadığını söyler.</summary>
-    public bool IsValid => !string.IsNullOrWhiteSpace(Topic) && Uri.TryCreate(Server, UriKind.Absolute, out _);
+    public bool IsValid =>
+        !string.IsNullOrWhiteSpace(Topic)
+        && Uri.TryCreate(Server, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 
     /// <summary>
     /// JSON ayar metnini çözer. Bilinmeyen anahtarlar yok sayılır,

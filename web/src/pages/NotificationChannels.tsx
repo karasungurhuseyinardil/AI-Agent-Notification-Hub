@@ -18,8 +18,9 @@ import {
 } from 'lucide-react';
 
 export const NotificationChannels: React.FC = () => {
-  const [testingChannel, setTestingChannel] = useState<string | null>(null);
+  const [testingChannelId, setTestingChannelId] = useState<string | null>(null);
   const [testResponse, setTestResponse] = useState<{ channel: string; isSuccess: boolean; error?: string } | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
 
   // `null` kutunun kapalı olduğunu, `undefined` yeni kayıt açıldığını söyler.
@@ -27,7 +28,7 @@ export const NotificationChannels: React.FC = () => {
 
   const queryClient = useQueryClient();
 
-  const { data: channels, isLoading: channelsLoading } = useQuery({
+  const { data: channels, isLoading: channelsLoading, isError: channelsError, error: channelsQueryError } = useQuery({
     queryKey: ['notification-channels'],
     queryFn: () => api.getNotificationChannels(),
   });
@@ -35,31 +36,39 @@ export const NotificationChannels: React.FC = () => {
   const deleteNotification = useMutation({
     mutationFn: (id: string) => api.deleteNotification(id),
     onSuccess: () => {
+      setActionError(null);
       queryClient.invalidateQueries({ queryKey: ['notification-history'] });
     },
+    onError: (err: Error) => setActionError(`Bildirim silinemedi: ${err.message}`),
   });
 
   const clearHistory = useMutation({
     mutationFn: () => api.clearNotificationHistory(),
     onSuccess: () => {
+      setActionError(null);
       setConfirmClear(false);
       queryClient.invalidateQueries({ queryKey: ['notification-history'] });
     },
+    onError: (err: Error) => setActionError(`Geçmiş temizlenemedi: ${err.message}`),
   });
 
   const toggleChannel = useMutation({
     mutationFn: ({ channel, isEnabled }: { channel: NotificationChannelConfig; isEnabled: boolean }) =>
       api.setNotificationChannelEnabled(channel, isEnabled),
     onSuccess: () => {
+      setActionError(null);
       queryClient.invalidateQueries({ queryKey: ['notification-channels'] });
     },
+    onError: (err: Error) => setActionError(`Kanal durumu değiştirilemedi: ${err.message}`),
   });
 
   const deleteChannel = useMutation({
     mutationFn: (id: string) => api.deleteNotificationChannel(id),
     onSuccess: () => {
+      setActionError(null);
       queryClient.invalidateQueries({ queryKey: ['notification-channels'] });
     },
+    onError: (err: Error) => setActionError(`Kanal silinemedi: ${err.message}`),
   });
 
   const handleDeleteChannel = (channel: NotificationChannelConfig) => {
@@ -74,26 +83,29 @@ export const NotificationChannels: React.FC = () => {
     refetchInterval: 10000,
   });
 
-  const handleTest = async (channelName: string) => {
-    setTestingChannel(channelName);
+  const handleTest = async (channel: NotificationChannelConfig) => {
+    setTestingChannelId(channel.id);
     setTestResponse(null);
     try {
-      const res = await api.testNotificationChannel(channelName, 'Kanal testi uyarısı');
+      const res = await api.testNotificationChannel(channel.channel, 'Kanal testi uyarısı');
       setTestResponse({
-        channel: channelName,
+        channel: channel.name,
         isSuccess: res.isSuccess,
         error: res.error || undefined,
       });
-    } catch (err: any) {
+    } catch (err) {
       setTestResponse({
-        channel: channelName,
+        channel: channel.name,
         isSuccess: false,
-        error: err.message,
+        error: err instanceof Error ? err.message : 'Test başarısız oldu.',
       });
     } finally {
-      setTestingChannel(null);
+      setTestingChannelId(null);
     }
   };
+
+  const readSetting = (settings: Record<string, string>, key: string) =>
+    Object.entries(settings).find(([k]) => k.toLowerCase() === key.toLowerCase())?.[1];
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
@@ -133,11 +145,24 @@ export const NotificationChannels: React.FC = () => {
         </div>
       )}
 
+      {actionError && (
+        <div className="p-4 rounded-xl border border-red-500/20 bg-red-500/10 text-red-400 text-xs flex items-center justify-between">
+          <span>{actionError}</span>
+          <button onClick={() => setActionError(null)} className="text-slate-400 hover:text-white">
+            Kapat
+          </button>
+        </div>
+      )}
+
       {/* Active Channels Grid */}
       <div className="space-y-4">
         <h3 className="text-base font-bold text-white">Kayıtlı Kanal Yapılandırmaları</h3>
         {channelsLoading ? (
           <div className="p-8 glass-panel text-center text-slate-400 text-xs">Yükleniyor...</div>
+        ) : channelsError ? (
+          <div className="p-8 glass-panel text-center text-red-400 text-xs">
+            Kanallar yüklenemedi: {channelsQueryError instanceof Error ? channelsQueryError.message : 'Bilinmeyen hata'}
+          </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {channels?.map((ch) => (
@@ -173,14 +198,46 @@ export const NotificationChannels: React.FC = () => {
                   </div>
 
                   <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1.5 text-xs">
-                    <div className="flex justify-between text-slate-400">
-                      <span>Server:</span>
-                      <span className="font-mono text-slate-200">{ch.settings['server'] || 'https://ntfy.sh'}</span>
-                    </div>
-                    <div className="flex justify-between text-slate-400">
-                      <span>Konu (Topic):</span>
-                      <span className="font-mono text-blue-400">{ch.settings['topic'] || 'atn-******'}</span>
-                    </div>
+                    {ch.channel === 'GitHub' || ch.channel === 'GitLab' ? (
+                      <>
+                        <div className="flex justify-between text-slate-400 gap-2">
+                          <span>Depo:</span>
+                          <span className="font-mono text-blue-400 truncate">
+                            {readSetting(ch.settings, 'repository') || '-'}
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-slate-400 gap-2">
+                          <span>API Adresi:</span>
+                          <span className="font-mono text-slate-200 truncate">
+                            {readSetting(ch.settings, 'apiUrl') ||
+                              (ch.channel === 'GitHub' ? 'https://api.github.com' : 'https://gitlab.com/api/v4')}
+                          </span>
+                        </div>
+                        {readSetting(ch.settings, 'issueNumber') && (
+                          <div className="flex justify-between text-slate-400 gap-2">
+                            <span>Yedek Issue:</span>
+                            <span className="font-mono text-slate-200">
+                              #{readSetting(ch.settings, 'issueNumber')}
+                            </span>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex justify-between text-slate-400 gap-2">
+                          <span>Server:</span>
+                          <span className="font-mono text-slate-200 truncate">
+                            {readSetting(ch.settings, 'server') || 'https://ntfy.sh'}
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-slate-400 gap-2">
+                          <span>Konu (Topic):</span>
+                          <span className="font-mono text-blue-400 truncate">
+                            {readSetting(ch.settings, 'topic') || '-'}
+                          </span>
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
 
@@ -205,12 +262,12 @@ export const NotificationChannels: React.FC = () => {
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                     <button
-                      onClick={() => handleTest(ch.channel)}
-                      disabled={testingChannel === ch.channel}
+                      onClick={() => handleTest(ch)}
+                      disabled={testingChannelId === ch.id}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-all disabled:opacity-50"
                     >
                       <Send className="w-3.5 h-3.5" />
-                      {testingChannel === ch.channel ? 'Test Ediliyor...' : 'Canlı Test Et'}
+                      {testingChannelId === ch.id ? 'Test Ediliyor...' : 'Canlı Test Et'}
                     </button>
                   </div>
                 </div>

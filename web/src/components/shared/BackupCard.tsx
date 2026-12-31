@@ -45,9 +45,12 @@ export const BackupCard: React.FC = () => {
 
       link.href = url;
       link.download = fileName;
+      document.body.appendChild(link);
       link.click();
+      link.remove();
 
-      URL.revokeObjectURL(url);
+      // Firefox/Safari indirme akışını başlatmadan nesne adresini iptal etmesin.
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (downloadError) {
       setMessage((downloadError as Error).message);
     }
@@ -86,6 +89,10 @@ export const BackupCard: React.FC = () => {
           <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
           Yedekleri görmek için yönetici yetkisi gerekiyor — yedek dosyası veritabanının
           tamamıdır (denetim kaydı ve anahtar özetleri dâhil).
+        </p>
+      ) : error ? (
+        <p className="text-xs text-red-400">
+          Yedek listesi alınamadı: {(error as Error).message}
         </p>
       ) : isLoading ? (
         <p className="text-xs text-slate-500">Yükleniyor...</p>

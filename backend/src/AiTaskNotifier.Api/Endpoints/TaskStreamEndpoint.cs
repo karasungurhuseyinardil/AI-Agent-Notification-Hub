@@ -71,29 +71,37 @@ public static class TaskStreamEndpoint
         // kapanana kadar istemciye ulaşmaz. nginx bu başlığı tanır.
         response.Headers["X-Accel-Buffering"] = "no";
 
-        await response.Body.FlushAsync(cancellationToken).ConfigureAwait(false);
-
         var logger = loggerFactory.CreateLogger(typeof(TaskStreamEndpoint).FullName!);
         var ownerUserId = actor.UserId;
 
         // Olay döngüsü ve kalp atışı aynı gövdeye yazıyor; HttpResponse eşzamanlı yazmaya
-        // uygun değil, iki akış iç içe geçerse çerçeveler bozulur.
+        // uygun değil, iki akış iç içe geçerse çerçeveler bozulur. Kalp atışı kopuk sokete
+        // çarptığında bağlı belirteci iptal eder ki ana abonelik askıda kalmasın.
         using var writeLock = new SemaphoreSlim(1, 1);
         using var heartbeat = new PeriodicTimer(HeartbeatInterval);
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 
-        var heartbeatTask = HeartbeatLoopAsync(response, heartbeat, writeLock, cancellationToken);
+        Task? heartbeatTask = null;
 
         try
         {
-            await foreach (var taskEvent in events.SubscribeAsync(ownerUserId, cancellationToken).ConfigureAwait(false))
+            await response.Body.FlushAsync(linkedCts.Token).ConfigureAwait(false);
+
+            heartbeatTask = HeartbeatLoopAsync(response, heartbeat, writeLock, linkedCts);
+
+            await foreach (var taskEvent in events.SubscribeAsync(ownerUserId, linkedCts.Token).ConfigureAwait(false))
             {
                 var payload = JsonSerializer.Serialize(taskEvent, serializerOptions);
-                await WriteAsync(response, writeLock, $"data: {payload}\n\n", cancellationToken).ConfigureAwait(false);
+                await WriteAsync(response, writeLock, $"data: {payload}\n\n", linkedCts.Token).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException)
         {
             // İstemci sekmeyi kapattı; akış uç noktasının normal bitiş yolu budur.
+        }
+        catch (IOException)
+        {
+            // Bağlantı ani koptu; normal istemci ayrılışı.
         }
         catch (Exception exception)
         {
@@ -103,8 +111,13 @@ public static class TaskStreamEndpoint
         }
         finally
         {
+            await linkedCts.CancelAsync().ConfigureAwait(false);
             heartbeat.Dispose();
-            await heartbeatTask.ConfigureAwait(false);
+
+            if (heartbeatTask is not null)
+            {
+                await heartbeatTask.ConfigureAwait(false);
+            }
         }
     }
 
@@ -112,18 +125,19 @@ public static class TaskStreamEndpoint
         HttpResponse response,
         PeriodicTimer timer,
         SemaphoreSlim writeLock,
-        CancellationToken cancellationToken)
+        CancellationTokenSource linkedCts)
     {
         try
         {
-            while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+            while (await timer.WaitForNextTickAsync(linkedCts.Token).ConfigureAwait(false))
             {
-                await WriteAsync(response, writeLock, ": ping\n\n", cancellationToken).ConfigureAwait(false);
+                await WriteAsync(response, writeLock, ": ping\n\n", linkedCts.Token).ConfigureAwait(false);
             }
         }
-        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
+        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or IOException)
         {
-            // Bağlantı kapandı ya da akış sona erdi.
+            // Bağlantı kapandı ya da akış sona erdi; ana döngüyü de uyandırıp çıkar.
+            await linkedCts.CancelAsync().ConfigureAwait(false);
         }
     }
 

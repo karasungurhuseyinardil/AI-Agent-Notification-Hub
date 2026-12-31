@@ -138,6 +138,16 @@ public sealed class NotificationQueue : INotificationQueue
         Guid? ownerUserId,
         CancellationToken cancellationToken)
     {
+        var contextJson = draft.Context is { Count: > 0 } context
+            ? JsonDictionary.Serialize(context)
+            : null;
+
+        // PostgreSQL sütun sınırı 2000 karakter: taşan bağlam gönderimi düşürmesin.
+        if (contextJson is { Length: > 2000 })
+        {
+            contextJson = null;
+        }
+
         var record = new NotificationRecord
         {
             // Sahip açıkça yazılır: kayıt arka planda da üretilebiliyor ve orada
@@ -151,7 +161,7 @@ public sealed class NotificationQueue : INotificationQueue
             Priority = draft.Priority,
             Tags = draft.Tags.Count == 0 ? null : string.Join(',', draft.Tags),
             ClickUrl = draft.ClickUrl,
-            ContextJson = draft.Context is { Count: > 0 } context ? JsonDictionary.Serialize(context) : null,
+            ContextJson = contextJson,
             Status = NotificationDeliveryStatus.Pending,
             NextAttemptAt = _clock.UtcNow,
         };

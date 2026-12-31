@@ -155,7 +155,9 @@ post_or_queue() {
 
 # Kuyruktaki istek, kimliği henüz bilinmeyen bir göreve gidiyor olabilir; yol
 # '{{ext:<externalId>}}' işaretçisi taşır ve aynı kuyrukta daha önce gelen oluşturma
-# isteğinin yanıtından çözülür.
+# isteğinin yanıtından çözülür. Oluşturma isteği önceki bir turda gönderilmişse yanıtı
+# artık elde yoktur; o zaman API'ye sorulur, yoksa görev sonsuza dek açık kalırdı.
+#   çıkış 0 -> çözüldü, 1 -> görev yok (düşürülebilir), 2 -> API yanıt vermedi (beklemeli)
 resolve_queue_path() {
   local path="$1" map="$2" key id
   case "$path" in
@@ -165,6 +167,9 @@ resolve_queue_path() {
 
   key=${path#*\{\{ext:}; key=${key%%\}\}*}
   id=$(grep -m1 -F "${key}	" "$map" 2>/dev/null | cut -f2)
+  if [ -z "$id" ]; then
+    id=$(find_task_id "$key") || return 2
+  fi
   [ -n "$id" ] || return 1
 
   printf '%s' "${path%%\{\{ext:*}${id}${path#*\}\}}"
@@ -175,14 +180,23 @@ resolve_queue_path() {
 sync_queue() {
   [ -d "$ATN_QUEUE" ] || return 0
 
-  local map file path body resolved id sent=0
+  local map file path body resolved id rc sent=0
   map=$(mktemp)
 
   for file in $(ls "$ATN_QUEUE"/*.req 2>/dev/null | sort); do
     path=$(head -1 "$file")
     body=$(tail -n +2 "$file")
 
-    if ! resolved=$(resolve_queue_path "$path" "$map"); then
+    rc=0
+    resolved=$(resolve_queue_path "$path" "$map") || rc=$?
+
+    if [ "$rc" -eq 2 ]; then
+      log "kuyruk bekliyor: gorev kimligi sorulamadi"
+      rm -f "$map"
+      return 0
+    fi
+
+    if [ "$rc" -ne 0 ]; then
       log "kuyruk kaydi cozulemedi, dusuruldu: $path"
       rm -f "$file"
       continue
@@ -214,17 +228,50 @@ sync_queue() {
   return 0
 }
 
+# Çalışan bir Python bulur. Varlığı yetmez, sınanır: Windows'ta `python3` çoğu kez Microsoft
+# Store kısayoludur — PATH'te görünür ama çalışmaz; gerçek yorumlayıcı `python` adıyla durur.
+find_python() {
+  local candidate
+  for candidate in python3 python; do
+    if "$candidate" -c '' >/dev/null 2>&1; then printf '%s' "$candidate"; return 0; fi
+  done
+  return 0
+}
+
+ATN_PYTHON=""
+command -v jq >/dev/null 2>&1 || ATN_PYTHON=$(find_python)
+
+# JSON'un üst düzey alanını okur. sed yalnızca son çaredir: tırnak ya da virgül içeren
+# istemi ilk virgülde keser.
 field() {
   if command -v jq >/dev/null 2>&1; then
     printf '%s' "$1" | jq -r ".${2} // empty"
+  elif [ -n "$ATN_PYTHON" ]; then
+    printf '%s' "$1" | "$ATN_PYTHON" -c '
+import json, sys
+try:
+    value = json.loads(sys.stdin.buffer.read().decode("utf-8")).get(sys.argv[1])
+except (ValueError, AttributeError):
+    value = None
+if value is not None and value is not False:
+    text = value if isinstance(value, str) else json.dumps(value)
+    sys.stdout.buffer.write(text.encode("utf-8", "replace"))
+' "$2"
   else
     printf '%s' "$1" | sed -n "s/.*\"${2}\"[[:space:]]*:[[:space:]]*\"\{0,1\}\([^\",}]*\)\"\{0,1\}.*/\1/p" | head -1
   fi
 }
 
 escape() {
-  printf '%s' "$1" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))' 2>/dev/null && return
-  printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+  local value
+  # Dış yorumlayıcı kullanılmıyor: Windows'ta `python3` çoğu kez çalışmayan Mağaza
+  # kısayoludur; o durumda satır sonları kaçırılmadan kalıyor ve sunucu gövdeyi reddediyordu.
+  value=$(printf '%s' "${1-}" | tr -d '\000-\010\013-\037')
+  value=${value//\\/\\\\}
+  value=${value//\"/\\\"}
+  value=${value//$'\t'/\\t}
+  value=${value//$'\n'/\\n}
+  printf '"%s"' "$value"
 }
 
 command -v curl >/dev/null 2>&1 || finish
@@ -353,16 +400,7 @@ transcript_usage() {
       | "\(.i) \(.o) \(.cc) \(.cr) \($total) \(.m)"' 2>/dev/null && return 0
   fi
 
-  # Yorumlayıcının varlığı yetmez, çalıştığı sınanır: Windows'ta `python3` çoğu kez
-  # Microsoft Store kısayoludur — PATH'te görünür ama çalıştırılınca hiçbir şey yapmaz.
-  # Gerçek yorumlayıcı orada `python` adıyla durur.
-  local python="" candidate
-  for candidate in python3 python; do
-    command -v "$candidate" >/dev/null 2>&1 || continue
-    "$candidate" -c '' >/dev/null 2>&1 || continue
-    python="$candidate"
-    break
-  done
+  local python="${ATN_PYTHON:-$(find_python)}"
 
   if [ -n "$python" ]; then
     "$python" - "$path" "$from" <<'PY' 2>/dev/null && return 0

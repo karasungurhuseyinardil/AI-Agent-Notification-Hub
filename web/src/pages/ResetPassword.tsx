@@ -157,9 +157,13 @@ export const ResetPassword: React.FC = () => {
       }
 
       setError(
-        caught instanceof ApiError && caught.status === 0
-          ? 'Sunucuya ulaşılamadı. Bağlantınızı kontrol edin.'
-          : 'Parola değiştirilemedi. Lütfen tekrar deneyin.',
+        caught instanceof ApiError && caught.status === 429
+          ? 'Çok fazla deneme yapıldı. Bir dakika sonra tekrar deneyin.'
+          : caught instanceof ApiError && caught.status === 0
+            ? 'Sunucuya ulaşılamadı. Bağlantınızı kontrol edin.'
+            : caught instanceof ApiError && caught.detail
+              ? caught.detail
+              : 'Parola değiştirilemedi. Lütfen tekrar deneyin.',
       );
     } finally {
       setIsSubmitting(false);

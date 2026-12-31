@@ -1,8 +1,12 @@
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Serialization;
 using AiTaskNotifier.Api.Authentication;
 using AiTaskNotifier.Api.Endpoints;
 using AiTaskNotifier.Api.Middleware;
 using AiTaskNotifier.Application.Abstractions.Security;
+using AiTaskNotifier.Application.Features.Auth;
 using AiTaskNotifier.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -150,6 +154,39 @@ public static class ApiServiceCollectionExtensions
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return Task.CompletedTask;
+        };
+
+        // Pasife alınan hesapların ya da parolası değişen/sıfırlanan kullanıcıların mevcut
+        // çerezleri 14 gün boyunca geçerli kalmamalı: her istekte hesap durumu ve parola
+        // damgası veritabanından doğrulanır.
+        options.Events.OnValidatePrincipal = async context =>
+        {
+            var rawUserId = context.Principal?.FindFirstValue(ApiKeyAuthenticationDefaults.UserIdClaimType)
+                            ?? context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+            var claimStamp = context.Principal?.FindFirstValue(ApiKeyAuthenticationDefaults.SessionStampClaimType);
+
+            if (!Guid.TryParse(rawUserId, out var userId) || string.IsNullOrEmpty(claimStamp))
+            {
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(SessionAuthenticationDefaults.SchemeName).ConfigureAwait(false);
+                return;
+            }
+
+            var auth = context.HttpContext.RequestServices.GetRequiredService<IAuthService>();
+            var expectedStamp = await auth
+                .GetSessionStampAsync(userId, context.HttpContext.RequestAborted)
+                .ConfigureAwait(false);
+
+            var valid = expectedStamp is not null
+                        && CryptographicOperations.FixedTimeEquals(
+                            Encoding.UTF8.GetBytes(expectedStamp),
+                            Encoding.UTF8.GetBytes(claimStamp));
+
+            if (!valid)
+            {
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(SessionAuthenticationDefaults.SchemeName).ConfigureAwait(false);
+            }
         };
     }
 

@@ -105,9 +105,15 @@ json_field() {
 }
 
 json_escape() {
-  printf '%s' "$1" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))' 2>/dev/null && return
-  # python yoksa: en yaygın iki kaçış karakteri yeterli.
-  printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+  local value
+  # Dış yorumlayıcı kullanılmıyor: Windows'ta `python3` çoğu kez çalışmayan Mağaza
+  # kısayoludur; o durumda satır sonları kaçırılmadan kalıyor ve sunucu gövdeyi reddediyordu.
+  value=$(printf '%s' "${1-}" | tr -d '\000-\010\013-\037')
+  value=${value//\\/\\\\}
+  value=${value//\"/\\\"}
+  value=${value//$'\t'/\\t}
+  value=${value//$'\n'/\\n}
+  printf '"%s"' "$value"
 }
 
 # --- Açık görev kimliği ---

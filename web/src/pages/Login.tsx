@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { AlertCircle, Bell, CheckCircle2, Loader2, Mail, User } from 'lucide-react';
 import { api, ApiError } from '@/lib/api-client';
-import { useAuth } from '@/lib/auth-context';
+import { useAuth } from '@/lib/use-auth';
 import { cn } from '@/lib/utils';
 import { PasswordInput } from '@/components/shared/PasswordInput';
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { getStoredApiKey, setStoredApiKey, DEV_API_KEY } from '@/lib/api-client';
 import { Key, Check, ShieldAlert, X, Eye, EyeOff, Copy } from 'lucide-react';
 
@@ -20,14 +20,27 @@ export const ApiKeyModal: React.FC<ApiKeyModalProps> = ({
   const [showKey, setShowKey] = useState(true);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [copied, setCopied] = useState(false);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => {
+    if (isOpen) {
+      setKeyInput(getStoredApiKey());
+      setSavedSuccess(false);
+    }
+  }, [isOpen]);
+
+  useEffect(() => () => clearTimeout(saveTimerRef.current), []);
 
   if (!isOpen) return null;
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    setStoredApiKey(keyInput);
+    const trimmed = keyInput.trim();
+    if (!trimmed || savedSuccess) return;
+
+    setStoredApiKey(trimmed);
     setSavedSuccess(true);
-    setTimeout(() => {
+    saveTimerRef.current = setTimeout(() => {
       setSavedSuccess(false);
       if (onSaved) onSaved();
       onClose();
@@ -145,7 +158,8 @@ export const ApiKeyModal: React.FC<ApiKeyModalProps> = ({
             )}
             <button
               type="submit"
-              className="flex items-center gap-2 px-5 py-2 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-600/25 transition-all"
+              disabled={savedSuccess || !keyInput.trim()}
+              className="flex items-center gap-2 px-5 py-2 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white shadow-lg shadow-blue-600/25 transition-all"
             >
               {savedSuccess ? (
                 <>

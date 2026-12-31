@@ -36,8 +36,14 @@ public sealed class UpdateTaskRunRequestValidator : AbstractValidator<UpdateTask
     /// <summary>Kuralları tanımlar.</summary>
     public UpdateTaskRunRequestValidator()
     {
-        RuleFor(request => request.Title).MaximumLength(300);
+        RuleFor(request => request.Title)
+            .NotEmpty().WithMessage("Başlık boş olamaz.")
+            .MaximumLength(300)
+            .When(request => request.Title is not null);
         RuleFor(request => request.Description).MaximumLength(4000);
+        RuleFor(request => request.Project).MaximumLength(200);
+        RuleFor(request => request.Branch).MaximumLength(200);
+        RuleFor(request => request.CommitSha).MaximumLength(100);
         RuleFor(request => request.ChangedFileCount).GreaterThanOrEqualTo(0).When(r => r.ChangedFileCount.HasValue);
         RuleFor(request => request.TestsPassed).GreaterThanOrEqualTo(0).When(r => r.TestsPassed.HasValue);
         RuleFor(request => request.TestsTotal).GreaterThanOrEqualTo(0).When(r => r.TestsTotal.HasValue);
@@ -81,6 +87,8 @@ public sealed class CompleteTaskRunRequestValidator : AbstractValidator<Complete
         RuleFor(request => request.ErrorFile).MaximumLength(500);
         RuleFor(request => request.ErrorLine).GreaterThan(0).When(r => r.ErrorLine.HasValue);
         RuleFor(request => request.ChangedFileCount).GreaterThanOrEqualTo(0).When(r => r.ChangedFileCount.HasValue);
+        RuleFor(request => request.TestsPassed).GreaterThanOrEqualTo(0).When(r => r.TestsPassed.HasValue);
+        RuleFor(request => request.TestsTotal).GreaterThanOrEqualTo(0).When(r => r.TestsTotal.HasValue);
         RuleFor(request => request.InputTokens).GreaterThanOrEqualTo(0).When(r => r.InputTokens.HasValue);
         RuleFor(request => request.OutputTokens).GreaterThanOrEqualTo(0).When(r => r.OutputTokens.HasValue);
         RuleFor(request => request.CacheCreationTokens).GreaterThanOrEqualTo(0).When(r => r.CacheCreationTokens.HasValue);

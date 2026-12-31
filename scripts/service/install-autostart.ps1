@@ -34,8 +34,9 @@ if (-not $SkipPublish) {
     if ($LASTEXITCODE -ne 0) { Write-Error 'dotnet publish başarısız.' }
 }
 
-$action = New-ScheduledTaskAction -Execute 'powershell.exe' `
-    -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -PublishDir "{1}" -Port {2}' -f $runner, $PublishDir, $Port)
+# PowerShell yüklenene kadar pencere boş kalıyor; cmd ne olduğunu hemen yazar.
+$action = New-ScheduledTaskAction -Execute 'cmd.exe' `
+    -Argument ('/d /c "title AI Task Notifier - Backend& echo.& echo   AI Task Notifier - Backend: bildirim sunucusunu başlatır. Yükleniyor...& powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -PublishDir "{1}" -Port {2}"' -f $runner, $PublishDir, $Port)
 
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 

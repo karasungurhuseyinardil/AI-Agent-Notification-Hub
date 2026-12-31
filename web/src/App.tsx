@@ -1,7 +1,8 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
-import { AuthProvider, useAuth } from './lib/auth-context';
+import { AuthProvider } from './lib/auth-context';
+import { useAuth } from './lib/use-auth';
 import { Login } from './pages/Login';
 import { ResetPassword } from './pages/ResetPassword';
 import { Layout } from './components/layout/Layout';
@@ -57,7 +58,10 @@ function AuthenticatedApp() {
           <Route path="tasks/:id" element={<TaskDetail />} />
           <Route path="notifications" element={<NotificationChannels />} />
           <Route path="api-keys" element={<ApiKeys />} />
-          <Route path="users" element={<Users />} />
+          <Route
+            path="users"
+            element={user?.role === 'Admin' ? <Users /> : <Navigate to="/" replace />}
+          />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<Dashboard />} />
         </Route>

@@ -31,7 +31,8 @@ public sealed class GitCommentSettings
     public bool IsValid =>
         !string.IsNullOrWhiteSpace(Repository)
         && !string.IsNullOrWhiteSpace(Token)
-        && Uri.TryCreate(ApiUrl, UriKind.Absolute, out _);
+        && Uri.TryCreate(ApiUrl, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 
     /// <summary>JSON ayar metnini çözer.</summary>
     /// <param name="settingsJson">Kaynak JSON.</param>

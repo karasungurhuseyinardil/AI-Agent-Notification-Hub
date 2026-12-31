@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using System.Threading.RateLimiting;
+using AiTaskNotifier.Api.Authentication;
 using AiTaskNotifier.Infrastructure.Security;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
@@ -38,14 +40,32 @@ public static class RateLimitPolicies
                 var options = context.RequestServices
                     .GetRequiredService<IOptions<SecurityOptions>>().Value;
 
-                // Bölümleme anahtarı: API anahtarı varsa o, yoksa IP.
-                // Böylece bir agent'ın taşkını diğerlerini etkilemez.
-                var partitionKey = context.Request.Headers[options.HeaderName].ToString();
+                // Yalnızca doğrulanmış kimlik (anahtar ya da oturum) üzerinden bölünür.
+                // Doğrulanmamış X-Api-Key başlığını anahtar yapmak, rastgele başlık gönderen
+                // saldırgana hem sınırı atlatma hem sınırsız kova ayırıp belleği tüketme yolu açardı.
+                string? partitionKey = null;
 
-                if (string.IsNullOrWhiteSpace(partitionKey))
+                if (context.User.Identity?.IsAuthenticated == true)
                 {
-                    partitionKey = context.Connection.RemoteIpAddress?.ToString() ?? "anonymous";
+                    var keyId = context.User.FindFirstValue(ApiKeyAuthenticationDefaults.ApiKeyIdClaimType);
+
+                    if (!string.IsNullOrWhiteSpace(keyId))
+                    {
+                        partitionKey = $"key:{keyId}";
+                    }
+                    else
+                    {
+                        var userId = context.User.FindFirstValue(ApiKeyAuthenticationDefaults.UserIdClaimType)
+                                     ?? context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+                        if (!string.IsNullOrWhiteSpace(userId))
+                        {
+                            partitionKey = $"user:{userId}";
+                        }
+                    }
                 }
+
+                partitionKey ??= $"ip:{context.Connection.RemoteIpAddress?.ToString() ?? "anonymous"}";
 
                 return RateLimitPartition.GetFixedWindowLimiter(partitionKey, _ => new FixedWindowRateLimiterOptions
                 {

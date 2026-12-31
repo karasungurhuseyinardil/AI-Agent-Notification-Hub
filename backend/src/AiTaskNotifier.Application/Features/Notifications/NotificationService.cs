@@ -19,6 +19,7 @@ public sealed class NotificationService : INotificationService
 {
     private readonly INotificationRepository _notifications;
     private readonly INotificationChannelConfigRepository _channels;
+    private readonly ITaskRunRepository _tasks;
     private readonly INotificationQueue _queue;
     private readonly INotificationProviderResolver _providers;
     private readonly IUnitOfWork _unitOfWork;
@@ -27,6 +28,7 @@ public sealed class NotificationService : INotificationService
     /// <summary>Yeni bir <see cref="NotificationService"/> oluşturur.</summary>
     /// <param name="notifications">Bildirim deposu.</param>
     /// <param name="channels">Kanal yapılandırma deposu.</param>
+    /// <param name="tasks">Görev deposu; ilişkilendirilen görevin sahipliğini doğrulamak için.</param>
     /// <param name="queue">Bildirim kuyruğu.</param>
     /// <param name="providers">Sağlayıcı çözümleyici.</param>
     /// <param name="unitOfWork">İş birimi.</param>
@@ -34,6 +36,7 @@ public sealed class NotificationService : INotificationService
     public NotificationService(
         INotificationRepository notifications,
         INotificationChannelConfigRepository channels,
+        ITaskRunRepository tasks,
         INotificationQueue queue,
         INotificationProviderResolver providers,
         IUnitOfWork unitOfWork,
@@ -41,6 +44,7 @@ public sealed class NotificationService : INotificationService
     {
         _notifications = notifications;
         _channels = channels;
+        _tasks = tasks;
         _queue = queue;
         _providers = providers;
         _unitOfWork = unitOfWork;
@@ -53,6 +57,16 @@ public sealed class NotificationService : INotificationService
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        if (request.TaskRunId is { } taskRunId)
+        {
+            var task = await _tasks.GetByIdAsync(taskRunId, cancellationToken).ConfigureAwait(false);
+
+            if (task is null)
+            {
+                throw new NotFoundException("Görev", taskRunId);
+            }
+        }
 
         var draft = new NotificationDraft(
             request.Title,
@@ -196,15 +210,39 @@ public sealed class NotificationService : INotificationService
         config.Name = request.Name.Trim();
         config.IsEnabled = request.IsEnabled;
         config.MinimumPriority = request.MinimumPriority ?? config.MinimumPriority;
-        config.TriggerStatuses = FormatTriggers(request.TriggerStatuses) ?? config.TriggerStatuses;
+
+        // null -> dokunma; boş liste -> varsayılan (yalnızca terminal durumlar) kuralına dön.
+        if (request.TriggerStatuses is not null)
+        {
+            config.TriggerStatuses = FormatTriggers(request.TriggerStatuses);
+        }
 
         if (request.Settings is { Count: > 0 })
         {
-            var merged = new Dictionary<string, string>(JsonDictionary.Deserialize(config.SettingsJson));
+            var merged = new Dictionary<string, string>(
+                JsonDictionary.Deserialize(config.SettingsJson),
+                StringComparer.OrdinalIgnoreCase);
 
             foreach (var pair in request.Settings)
             {
-                merged[pair.Key] = pair.Value;
+                // Gizli alanlar GET yanıtında "****1234" diye maskelenir; istemci aynı maskeyi
+                // geri yollarsa mevcut sırrın üstüne yazma.
+                if (IsSecretKey(pair.Key)
+                    && merged.TryGetValue(pair.Key, out var existingSecret)
+                    && IsMaskedValue(pair.Value, existingSecret))
+                {
+                    continue;
+                }
+
+                // İsteğe bağlı alanlar (ör. apiUrl, issueNumber) boş metinle temizlenebilir.
+                if (string.IsNullOrWhiteSpace(pair.Value))
+                {
+                    merged.Remove(pair.Key);
+                }
+                else
+                {
+                    merged[pair.Key] = pair.Value;
+                }
             }
 
             config.SettingsJson = JsonDictionary.Serialize(merged) ?? "{}";
@@ -290,4 +328,23 @@ public sealed class NotificationService : INotificationService
         statuses is null || statuses.Count == 0
             ? null
             : string.Join(',', statuses.Distinct());
+
+    private static bool IsSecretKey(string key) =>
+        key.Contains("token", StringComparison.OrdinalIgnoreCase)
+        || key.Contains("secret", StringComparison.OrdinalIgnoreCase)
+        || key.Contains("password", StringComparison.OrdinalIgnoreCase)
+        || key.Contains("key", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsMaskedValue(string incoming, string existing)
+    {
+        var trimmed = incoming.Trim();
+
+        if (trimmed == "****")
+        {
+            return true;
+        }
+
+        return existing.Length > 4
+               && trimmed.Equals($"****{existing[^4..]}", StringComparison.Ordinal);
+    }
 }

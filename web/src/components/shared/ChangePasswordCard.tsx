@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { AlertCircle, Check, Loader2, ShieldCheck } from 'lucide-react';
 import { api, ApiError } from '@/lib/api-client';
-import { useAuth } from '@/lib/auth-context';
+import { useAuth } from '@/lib/use-auth';
 import { PasswordInput } from '@/components/shared/PasswordInput';
 
 /** Parola kuralı backend'deki ChangePasswordRequestValidator ile aynı olmalı. */

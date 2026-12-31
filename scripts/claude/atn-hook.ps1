@@ -197,13 +197,22 @@ function Invoke-AtnOrQueue {
 
 # Kuyruktaki istek, görevi henüz kimliği bilinmeyen bir kayda gönderiyor olabilir.
 # O yüzden yol '{{ext:<externalId>}}' işaretçisi taşır; işaretçi, aynı kuyrukta daha
-# önce gelen oluşturma isteğinin yanıtından çözülür.
-function Resolve-AtnQueuePath([string]$Path, [hashtable]$Ids) {
+# önce gelen oluşturma isteğinin yanıtından çözülür. Oluşturma isteği daha önceki bir turda
+# gönderilmişse (API arada yine kapandıysa) yanıtı artık elde yoktur; o zaman API'ye sorulur,
+# yoksa kapatma isteği düşer ve görev sonsuza dek açık kalırdı.
+#   yol   -> çözüldü
+#   ''    -> görev yok, kayıt düşürülebilir
+#   $null -> API yanıt vermedi, kayıt beklemeli
+function Resolve-AtnQueuePath([hashtable]$Config, [string]$Path, [hashtable]$Ids) {
     $match = [regex]::Match($Path, '\{\{ext:(?<key>[^}]+)\}\}')
     if (-not $match.Success) { return $Path }
 
     $key = $match.Groups['key'].Value
-    if (-not $Ids.ContainsKey($key)) { return $null }
+    if (-not $Ids.ContainsKey($key)) {
+        $id = Find-AtnTaskId $Config $key
+        if (-not $id) { return $id }
+        $Ids[$key] = $id
+    }
 
     return $Path.Replace($match.Value, $Ids[$key])
 }
@@ -226,7 +235,11 @@ function Sync-AtnQueue([hashtable]$Config) {
             continue
         }
 
-        $path = Resolve-AtnQueuePath $item.path $ids
+        $path = Resolve-AtnQueuePath $Config $item.path $ids
+        if ($null -eq $path) {
+            Write-AtnLog "kuyruk bekliyor $($files.Count - $sent) kayit: gorev kimligi sorulamadi"
+            return
+        }
         if (-not $path) {
             $itemPath = $item.path
             Write-AtnLog "kuyruk kaydi cozulemedi, dusuruldu: $itemPath"

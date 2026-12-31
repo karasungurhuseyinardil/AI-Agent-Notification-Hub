@@ -124,17 +124,21 @@ public sealed class TaskRunService : ITaskRunService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (!string.IsNullOrWhiteSpace(request.ExternalId))
+        var normalizedExternalId = string.IsNullOrWhiteSpace(request.ExternalId)
+            ? null
+            : request.ExternalId.Trim();
+
+        if (normalizedExternalId is not null)
         {
             var existing = await _tasks
-                .GetByExternalIdAsync(request.ExternalId, cancellationToken)
+                .GetByExternalIdAsync(normalizedExternalId, cancellationToken)
                 .ConfigureAwait(false);
 
             if (existing is not null)
             {
                 _logger.LogInformation(
                     "ExternalId {ExternalId} zaten var; mevcut görev {TaskRunId} döndürülüyor.",
-                    request.ExternalId,
+                    normalizedExternalId,
                     existing.Id);
 
                 return existing.ToDetail();
@@ -149,7 +153,7 @@ public sealed class TaskRunService : ITaskRunService
             Description = request.Description,
             Kind = request.Kind ?? TaskKind.Other,
             Priority = request.Priority ?? NotificationPriority.Default,
-            ExternalId = string.IsNullOrWhiteSpace(request.ExternalId) ? null : request.ExternalId.Trim(),
+            ExternalId = normalizedExternalId,
             Project = request.Project,
             Branch = request.Branch,
             CommitSha = request.CommitSha,

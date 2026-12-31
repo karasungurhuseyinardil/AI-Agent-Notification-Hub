@@ -2,7 +2,7 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { LayoutDashboard, ListTodo, Bell, Key, Settings, Sparkles, UsersRound } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useAuth } from '@/lib/auth-context';
+import { useAuth } from '@/lib/use-auth';
 
 export const Sidebar: React.FC = () => {
   const { user } = useAuth();

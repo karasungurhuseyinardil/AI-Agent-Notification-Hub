@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { AnalyticsPanel } from '@/components/dashboard/AnalyticsPanel';
-import { useTaskStreamStatus } from '@/lib/task-stream-context';
+import { useTaskStreamStatus } from '@/lib/use-task-stream-status';
 import { formatCurrency, formatDuration, formatRelativeTime, formatTokens } from '@/lib/utils';
 import { Link } from 'react-router-dom';
 import {
@@ -123,7 +123,9 @@ export const Dashboard: React.FC = () => {
     { name: 'Başarılı', value: stats.succeededCount, color: '#10b981' },
     { name: 'Hatalı', value: stats.failedCount, color: '#ef4444' },
     { name: 'Çalışıyor', value: stats.activeCount, color: '#3b82f6' },
-    { name: 'İptal/Aşım', value: stats.cancelledCount, color: '#f59e0b' },
+    { name: 'Bekliyor', value: stats.waitingCount, color: '#a855f7' },
+    { name: 'Sırada', value: stats.pendingCount, color: '#64748b' },
+    { name: 'İptal', value: stats.cancelledCount, color: '#f59e0b' },
   ].filter((d) => d.value > 0);
 
   return (
@@ -369,7 +371,12 @@ export const Dashboard: React.FC = () => {
                 <span className="text-xs font-semibold text-amber-400 flex items-center gap-1.5">
                   <Clock className="w-4 h-4" /> En Uzun Görev
                 </span>
-                {stats.longestTask && <StatusBadge status={stats.longestTask.status} />}
+                {stats.longestTask && (
+                  <StatusBadge
+                    status={stats.longestTask.status}
+                    interrupted={stats.longestTask.interruptedByUser}
+                  />
+                )}
               </div>
               {stats.longestTask ? (
                 <>

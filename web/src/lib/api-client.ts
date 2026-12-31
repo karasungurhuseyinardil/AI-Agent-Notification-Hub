@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import type {
   AuthStatus,
   BackupFile,
@@ -11,16 +12,47 @@ import type {
   TaskLog,
   ApiKeyItem,
   ApiKeyCreatedResponse,
+  ApiKeyScope,
   NotificationChannelConfig,
+  NotificationChannelType,
   NotificationRecord,
   TestNotificationResponse,
   CreateTaskRunRequest,
   PanelUser,
   UserRole,
-  SaveNotificationChannelRequest
+  SaveNotificationChannelRequest,
+  SendNotificationRequest,
 } from './types';
 
 const STORAGE_KEY = 'atn_api_key';
+
+export type AuthMode = 'api-key' | 'session';
+
+let currentAuthMode: AuthMode = 'api-key';
+
+/** Oturumlu kipte X-Api-Key başlığı gönderilmez; istekler yalnızca çerezle imzalanır. */
+export function setAuthMode(mode: AuthMode): void {
+  currentAuthMode = mode;
+}
+
+export function getAuthMode(): AuthMode {
+  return currentAuthMode;
+}
+
+const apiKeyListeners = new Set<() => void>();
+
+function notifyApiKeyChange(): void {
+  for (const listener of apiKeyListeners) {
+    listener();
+  }
+}
+
+export function subscribeApiKey(listener: () => void): () => void {
+  apiKeyListeners.add(listener);
+  return () => {
+    apiKeyListeners.delete(listener);
+  };
+}
 
 /**
  * Geliştirme kolaylığı için otomatik kullanılacak anahtar. Değer `.env.local` dosyasından
@@ -38,17 +70,24 @@ export function getStoredApiKey(): string {
   return localStorage.getItem(STORAGE_KEY) || DEV_API_KEY;
 }
 
+/** Bileşenlerin saklı anahtar değiştiğinde kendiliğinden güncellenmesini sağlar. */
+export function useStoredApiKey(): string {
+  return useSyncExternalStore(subscribeApiKey, getStoredApiKey, () => '');
+}
+
 /** Panelin istek atabilmesi için bir anahtar var mı. */
 export function hasApiKey(): boolean {
   return getStoredApiKey().length > 0;
 }
 
 export function setStoredApiKey(key: string): void {
-  if (!key) {
+  const trimmed = key.trim();
+  if (!trimmed) {
     localStorage.removeItem(STORAGE_KEY);
   } else {
-    localStorage.setItem(STORAGE_KEY, key.trim());
+    localStorage.setItem(STORAGE_KEY, trimmed);
   }
+  notifyApiKeyChange();
 }
 
 export class ApiError extends Error {
@@ -96,12 +135,61 @@ const SESSION_ENDPOINTS = [
   '/api/auth/reset-password',
 ];
 
+function shouldAttachApiKey(endpoint: string): boolean {
+  if (endpoint.startsWith('/api/auth/')) {
+    return false;
+  }
+  return currentAuthMode !== 'session';
+}
+
+async function parseErrorResponse(response: Response): Promise<{ message: string; detail?: string }> {
+  let title = `HTTP Hata: ${response.status} ${response.statusText}`;
+  let detailMessage: string | undefined;
+
+  try {
+    const errorData = (await response.json()) as {
+      title?: string;
+      detail?: string;
+      errors?: Record<string, string[]>;
+    };
+
+    if (errorData.title) {
+      title = errorData.title;
+    }
+
+    if (errorData.detail) {
+      detailMessage = errorData.detail;
+    } else if (errorData.errors && typeof errorData.errors === 'object') {
+      const messages = Object.values(errorData.errors)
+        .flat()
+        .filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+      if (messages.length > 0) {
+        detailMessage = messages.join(' ');
+      }
+    }
+  } catch {
+    // ignore json parse error
+  }
+
+  if (RETRYABLE_STATUSES.has(response.status)) {
+    title = 'Backend bağlantısı koptu';
+    detailMessage =
+      detailMessage ??
+      `Dev proxy backend'e ulaşamadı (${response.status}). API'nin http://localhost:5130 üzerinde ` +
+        'çalıştığını doğrulayın.';
+  }
+
+  // Kullanıcıya gösterilen message doğrudan en anlamlı açıklamayı taşısın (doğrulama ya da
+  // iş kuralı ayrıntısı varsa genel başlık yerine onu göster).
+  return { message: detailMessage || title, detail: detailMessage };
+}
+
 async function request<T>(
   endpoint: string,
   options: RequestInit = {},
   attempt: number = 0,
 ): Promise<T> {
-  const apiKey = getStoredApiKey();
+  const apiKey = shouldAttachApiKey(endpoint) ? getStoredApiKey() : '';
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
@@ -112,7 +200,7 @@ async function request<T>(
   }
 
   const method = (options.method ?? 'GET').toUpperCase();
-  const canRetry = IDEMPOTENT_METHODS.has(method) && attempt < MAX_RETRIES;
+  const canRetry = IDEMPOTENT_METHODS.has(method) && attempt < MAX_RETRIES && !options.signal?.aborted;
 
   let response: Response;
   try {
@@ -121,6 +209,9 @@ async function request<T>(
       headers,
     });
   } catch (networkError) {
+    if (options.signal?.aborted) {
+      throw networkError;
+    }
     if (canRetry) {
       await delay(250 * (attempt + 1));
       return request<T>(endpoint, options, attempt + 1);
@@ -143,28 +234,8 @@ async function request<T>(
   }
 
   if (!response.ok) {
-    let errorMessage = `HTTP Hata: ${response.status} ${response.statusText}`;
-    let detailMessage: string | undefined;
-
-    try {
-      const errorData = await response.json();
-      if (errorData.title || errorData.detail) {
-        errorMessage = errorData.title || errorMessage;
-        detailMessage = errorData.detail;
-      }
-    } catch {
-      // ignore json parse error
-    }
-
-    if (RETRYABLE_STATUSES.has(response.status)) {
-      errorMessage = 'Backend bağlantısı koptu';
-      detailMessage =
-        detailMessage ??
-        `Dev proxy backend'e ulaşamadı (${response.status}). API'nin http://localhost:5130 üzerinde ` +
-          'çalıştığını doğrulayın.';
-    }
-
-    throw new ApiError(response.status, errorMessage, detailMessage);
+    const { message, detail } = await parseErrorResponse(response);
+    throw new ApiError(response.status, message, detail);
   }
 
   if (response.status === 204) {
@@ -255,41 +326,50 @@ export const api = {
   createBackup: () => request<BackupFile>('/api/backups', { method: 'POST' }),
 
   /**
-   * Yedeği indirir. Düz bir bağlantı kullanılamıyor: uç nokta `X-Api-Key` başlığı istiyor,
-   * tarayıcı ise `<a href>` isteğine özel başlık koymaz. Dosya bellekte tutulup nesne
-   * adresi üzerinden kaydettiriliyor.
+   * Yedeği indirir. Anahtarlı kipte `X-Api-Key` başlığı gerekir; oturumlu kipte çerez
+   * kendiliğinden gider ve boş anahtar başlığı gönderilmez.
    */
   downloadBackup: async (fileName: string) => {
-    const response = await fetch(`/api/backups/${encodeURIComponent(fileName)}`, {
-      headers: { 'X-Api-Key': getStoredApiKey() },
-    });
+    const endpoint = `/api/backups/${encodeURIComponent(fileName)}`;
+    const apiKey = shouldAttachApiKey(endpoint) ? getStoredApiKey() : '';
+    const headers: Record<string, string> = apiKey ? { 'X-Api-Key': apiKey } : {};
+
+    const response = await fetch(endpoint, { headers });
+
+    if (response.status === 401) {
+      unauthorizedHandler?.();
+    }
 
     if (!response.ok) {
-      throw new ApiError(response.status, 'Yedek indirilemedi');
+      const { message, detail } = await parseErrorResponse(response);
+      throw new ApiError(response.status, message || 'Yedek indirilemedi', detail);
     }
 
     return response.blob();
   },
 
   // Tasks
-  getTasks: (params: {
-    status?: string;
-    kind?: string;
-    project?: string;
-    branch?: string;
-    agentName?: string;
-    onlyActive?: boolean;
-    search?: string;
-    page?: number;
-    pageSize?: number;
-  }) => {
+  getTasks: (
+    params: {
+      status?: string;
+      kind?: string;
+      project?: string;
+      branch?: string;
+      agentName?: string;
+      onlyActive?: boolean;
+      search?: string;
+      page?: number;
+      pageSize?: number;
+    },
+    signal?: AbortSignal,
+  ) => {
     const query = new URLSearchParams();
     Object.entries(params).forEach(([key, val]) => {
       if (val !== undefined && val !== null && val !== '') {
         query.append(key, String(val));
       }
     });
-    return request<PagedResponse<TaskRunSummary>>(`/api/tasks?${query.toString()}`);
+    return request<PagedResponse<TaskRunSummary>>(`/api/tasks?${query.toString()}`, { signal });
   },
 
   getTaskDetail: (id: string) => request<TaskRunDetail>(`/api/tasks/${id}`),
@@ -298,7 +378,7 @@ export const api = {
     request<TaskLog[]>(`/api/tasks/${id}/logs?limit=${limit}`),
 
   createTask: (data: CreateTaskRunRequest) =>
-    request<TaskRunSummary>('/api/tasks', {
+    request<TaskRunDetail>('/api/tasks', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
@@ -323,7 +403,7 @@ export const api = {
   // Api Keys
   getApiKeys: () => request<ApiKeyItem[]>('/api/api-keys'),
 
-  createApiKey: (name: string, scopes: string = 'Agent') =>
+  createApiKey: (name: string, scopes: ApiKeyScope = 'Agent') =>
     request<ApiKeyCreatedResponse>('/api/api-keys', {
       method: 'POST',
       body: JSON.stringify({ name, scopes }),
@@ -381,14 +461,14 @@ export const api = {
       }),
     }),
 
-  testNotificationChannel: (channel: string, message?: string) =>
+  testNotificationChannel: (channel: NotificationChannelType, message?: string) =>
     request<TestNotificationResponse>('/api/notifications/test', {
       method: 'POST',
       body: JSON.stringify({ channel, message }),
     }),
 
-  sendNotification: (data: { title: string; body: string; channel?: string; priority?: string }) =>
-    request<void>('/api/notifications', {
+  sendNotification: (data: SendNotificationRequest) =>
+    request<NotificationRecord[]>('/api/notifications', {
       method: 'POST',
       body: JSON.stringify(data),
     }),

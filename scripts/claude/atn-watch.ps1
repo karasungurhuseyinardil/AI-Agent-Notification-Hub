@@ -12,6 +12,9 @@
         {"type":"user","message":{"role":"user","content":[{"type":"text",
          "text":"[Request interrupted by user]"}]}, "sessionId":"...", "cwd":"..."}
 
+    Bir araç çalışırken durdurulduğunda metin "[Request interrupted by user for tool use]"
+    olur; o da aynı şekilde yakalanır.
+
     Bu script oturum kayıtlarını izler, o satırı görür görmez `atn-hook.ps1`'i
     `UserInterrupt` olayıyla çağırır. Görevi kapatma, jeton sayımı, kuyruğa alma gibi işlerin
     tamamı hook'ta zaten var; burada tekrarlanmıyor.
@@ -40,11 +43,17 @@ $hookPath = Join-Path $PSScriptRoot 'atn-hook.ps1'
 $atnHome = if ($env:ATN_HOME) { $env:ATN_HOME } else { Join-Path $HOME '.atn' }
 $logPath = Join-Path $atnHome 'watch.log'
 
-# Kesinti satırının imzası. Ham metinde aranıyor: her satırı JSON'a çevirmek, saniyede bir
-# yoklanan ve megabaytlara ulaşabilen kayıt dosyaları için gereksiz pahalı olurdu.
-$interruptMarker = '[Request interrupted by user]'
+# Kesinti satırının imzaları. Yanıt yazılırken durdurulursa ilki, bir araç çalışırken
+# durdurulursa ikincisi yazılır; ikisi de aynı kesintidir.
+$interruptMarkers = @('[Request interrupted by user]', '[Request interrupted by user for tool use]')
+
+# Ham metinde ortak önek aranıyor: her satırı JSON'a çevirmek, saniyede bir yoklanan ve
+# megabaytlara ulaşabilen kayıt dosyaları için gereksiz pahalı olurdu.
+$interruptPrefix = '[Request interrupted by user'
 
 function Write-WatchLog([string]$Message) {
+    Write-Host ('  {0:HH:mm}  {1}' -f (Get-Date), $Message)
+
     try {
         if (-not (Test-Path $atnHome)) {
             New-Item -ItemType Directory -Path $atnHome -Force | Out-Null
@@ -138,7 +147,7 @@ function Get-InterruptInfo([string]$Line) {
 
     # Kesinti kaydı tek parçadan oluşur ve o parça tam olarak imzadır.
     foreach ($part in $content) {
-        if ($part.type -eq 'text' -and ([string]$part.text).Trim() -eq $interruptMarker) {
+        if ($part.type -eq 'text' -and $interruptMarkers -ccontains ([string]$part.text).Trim()) {
             return @{
                 SessionId = [string]$entry.sessionId
                 Cwd       = [string]$entry.cwd
@@ -174,6 +183,13 @@ if (-not (Test-Path $hookPath)) {
     throw "Hook bulunamadı: $hookPath"
 }
 
+# Windows Terminal "-WindowStyle Hidden" ayarını yok sayabiliyor; pencere görünürse ne olduğu belli olsun.
+try { $Host.UI.RawUI.WindowTitle = 'AI Task Notifier - Watcher' } catch { }
+Write-Host "`n  AI TASK NOTIFIER - WATCHER" -ForegroundColor Green
+Write-Host '  Claude Code oturumlarını izler. Yanıtı durdurduğunda görevi kapatır ve bildirim gönderir.'
+Write-Host '  Bu pencere açık kaldığı sürece çalışır. Küçültebilirsin, kapatma.' -ForegroundColor Yellow
+Write-Host "  Kayıt: $logPath`n" -ForegroundColor DarkGray
+
 Write-WatchLog "izleme basladi: $ProjectsRoot (aralik ${IntervalSeconds}sn)"
 
 # Dosya yolu -> okunmuş bayt sayısı. Süreç ömrü boyunca bellekte; kalıcı olması gerekmiyor,
@@ -200,7 +216,7 @@ while ($true) {
                 $offsets[$file.FullName] = $result.Offset
 
                 foreach ($line in $result.Lines) {
-                    if ($line.IndexOf($interruptMarker, [StringComparison]::Ordinal) -lt 0) { continue }
+                    if ($line.IndexOf($interruptPrefix, [StringComparison]::Ordinal) -lt 0) { continue }
 
                     $info = Get-InterruptInfo $line
                     if (-not $info) { continue }

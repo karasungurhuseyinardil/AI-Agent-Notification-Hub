@@ -28,7 +28,7 @@ public static class ClaudeSettingsMerger
     /// Yazılacak yeni içerik ve değişiklik olup olmadığı. Değişiklik yoksa çağıran dosyaya
     /// hiç dokunmamalı.
     /// </returns>
-    /// <exception cref="BadRequestException">İçerik geçerli JSON değilse.</exception>
+    /// <exception cref="Exceptions.BadRequestException">İçerik geçerli JSON değilse.</exception>
     public static (string Json, bool Changed) AddHooks(string? existingJson, string command)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(command);

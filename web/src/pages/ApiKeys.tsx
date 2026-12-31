@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { api } from '@/lib/api-client';
+import { api, ApiError } from '@/lib/api-client';
+import type { ApiKeyScope } from '@/lib/types';
 import { formatRelativeTime } from '@/lib/utils';
 import {
   Key,
@@ -15,26 +16,30 @@ import {
 export const ApiKeys: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newKeyName, setNewKeyName] = useState('');
-  const [newKeyScope, setNewKeyScope] = useState('Agent');
+  const [newKeyScope, setNewKeyScope] = useState<ApiKeyScope>('Agent');
   const [createdKeyRaw, setCreatedKeyRaw] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
 
-  const { data: keys, isLoading, refetch } = useQuery({
+  const { data: keys, isLoading, isError, error: loadError, refetch } = useQuery({
     queryKey: ['api-keys'],
     queryFn: () => api.getApiKeys(),
   });
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newKeyName) return;
+    if (!newKeyName.trim() || isCreating) return;
+    setIsCreating(true);
     try {
-      const res = await api.createApiKey(newKeyName, newKeyScope);
+      const res = await api.createApiKey(newKeyName.trim(), newKeyScope);
       setCreatedKeyRaw(res.key);
       setNewKeyName('');
       setIsModalOpen(false);
       refetch();
-    } catch (err: any) {
-      alert(`API Key üretilemedi: ${err.message}`);
+    } catch (err) {
+      alert(`API Key üretilemedi: ${err instanceof Error ? err.message : 'Bilinmeyen hata'}`);
+    } finally {
+      setIsCreating(false);
     }
   };
 
@@ -104,6 +109,12 @@ export const ApiKeys: React.FC = () => {
       <div className="p-6 rounded-2xl glass-panel space-y-4">
         {isLoading ? (
           <div className="py-12 text-center text-slate-400 text-xs">Yükleniyor...</div>
+        ) : isError ? (
+          <div className="py-12 text-center text-red-400 text-xs">
+            {loadError instanceof ApiError && loadError.status === 403
+              ? 'API anahtarlarını yönetmek için Admin yetkisi gerekiyor.'
+              : `API anahtarları yüklenemedi: ${loadError instanceof Error ? loadError.message : 'Bilinmeyen hata'}`}
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -198,7 +209,7 @@ export const ApiKeys: React.FC = () => {
                 <label className="block text-slate-300 mb-1">Yetki Kapsamı (Scope)</label>
                 <select
                   value={newKeyScope}
-                  onChange={(e) => setNewKeyScope(e.target.value)}
+                  onChange={(e) => setNewKeyScope(e.target.value as ApiKeyScope)}
                   className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-blue-500"
                 >
                   <option value="Agent">Agent (TaskRead + TaskWrite + NotificationSend)</option>
@@ -213,9 +224,10 @@ export const ApiKeys: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold shadow-lg shadow-blue-600/30"
+                  disabled={isCreating}
+                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white font-semibold shadow-lg shadow-blue-600/30"
                 >
-                  Üret
+                  {isCreating ? 'Üretiliyor...' : 'Üret'}
                 </button>
               </div>
             </form>

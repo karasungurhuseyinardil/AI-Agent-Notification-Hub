@@ -1,0 +1,3 @@
+# Bash betikleri Windows'ta da LF kalmalı: CRLF ile checkout edilen betik Git Bash'te,
+# WSL'de ve Docker içinde "$'\r': command not found" diyerek çalışmaz.
+*.sh text eol=lf

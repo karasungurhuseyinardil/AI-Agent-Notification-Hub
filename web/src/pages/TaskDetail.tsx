@@ -3,8 +3,8 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api-client';
 import { StatusBadge } from '@/components/shared/StatusBadge';
-import { formatDuration, formatDate, formatTokens, formatCurrency } from '@/lib/utils';
-import { useTaskStreamStatus } from '@/lib/task-stream-context';
+import { formatDuration, formatDate, formatTime, formatTokens, formatCurrency } from '@/lib/utils';
+import { useTaskStreamStatus } from '@/lib/use-task-stream-status';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -71,6 +71,7 @@ export const TaskDetail: React.FC = () => {
   const invalidateAfterDelete = () => {
     queryClient.invalidateQueries({ queryKey: ['tasks-list'] });
     queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
+    queryClient.invalidateQueries({ queryKey: ['dashboard-analytics'] });
     queryClient.invalidateQueries({ queryKey: ['notification-history'] });
   };
 
@@ -148,6 +149,11 @@ export const TaskDetail: React.FC = () => {
             </div>
             <h1 className="text-2xl font-black text-white tracking-tight pt-1">{task.title}</h1>
             {task.description && <p className="text-xs text-slate-400">{task.description}</p>}
+            {task.summary && (
+              <p className="text-xs text-emerald-300/90 pt-1">
+                <span className="font-semibold text-emerald-400">Özet:</span> {task.summary}
+              </p>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -204,12 +210,19 @@ export const TaskDetail: React.FC = () => {
           <div>
             <span className="text-slate-400 block text-[11px]">Test Geçişi</span>
             <span className="font-mono text-emerald-400 font-bold">
-              {task.testsPassed !== null && task.testsTotal !== null
+              {task.testsPassed != null && task.testsTotal != null
                 ? `${task.testsPassed}/${task.testsTotal}`
                 : '-'}
             </span>
           </div>
         </div>
+
+        {task.errorMessage && (
+          <div className="p-3.5 rounded-xl bg-red-950/30 border border-red-500/25 text-xs space-y-1">
+            <span className="font-semibold text-red-400 block">Hata Mesajı</span>
+            <p className="font-mono text-red-200 whitespace-pre-wrap break-words">{task.errorMessage}</p>
+          </div>
+        )}
       </div>
 
       {/* Navigation Tabs */}
@@ -328,7 +341,7 @@ export const TaskDetail: React.FC = () => {
                 <div className="pt-2">
                   <span className="text-red-400 font-semibold block mb-1">Hata Konumu:</span>
                   <p className="p-2.5 rounded-xl bg-red-950/30 border border-red-500/20 font-mono text-red-300">
-                    {task.errorFile}:{task.errorLine}
+                    {task.errorLine != null ? `${task.errorFile}:${task.errorLine}` : task.errorFile}
                   </p>
                 </div>
               )}
@@ -376,7 +389,7 @@ export const TaskDetail: React.FC = () => {
               logs.map((log) => (
                 <div key={log.id} className="flex items-start gap-3 hover:bg-slate-900/60 p-1 rounded">
                   <span className="text-slate-500 shrink-0 select-none">
-                    {formatDate(log.createdAt).split(' ')[1]}
+                    {formatTime(log.createdAt)}
                   </span>
                   <span
                     className={`font-semibold shrink-0 uppercase text-[10px] px-1.5 py-0.5 rounded ${

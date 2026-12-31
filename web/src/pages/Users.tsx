@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
-import { useAuth } from '@/lib/auth-context';
+import { useAuth } from '@/lib/use-auth';
 import { formatRelativeTime } from '@/lib/utils';
 import { PasswordInput } from '@/components/shared/PasswordInput';
 import type { PanelUser, UserRole } from '@/lib/types';
@@ -25,8 +25,9 @@ export const Users: React.FC = () => {
   const [displayName, setDisplayName] = useState('');
   const [role, setRole] = useState<UserRole>('Member');
   const [error, setError] = useState<string | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
 
-  const { data: users, isLoading, refetch } = useQuery({
+  const { data: users, isLoading, isError, error: loadError, refetch } = useQuery({
     queryKey: ['users'],
     queryFn: () => api.getUsers(),
   });
@@ -41,7 +42,9 @@ export const Users: React.FC = () => {
 
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (isCreating) return;
     setError(null);
+    setIsCreating(true);
 
     try {
       await api.createUser({
@@ -56,6 +59,8 @@ export const Users: React.FC = () => {
       refetch();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Kullanıcı oluşturulamadı.');
+    } finally {
+      setIsCreating(false);
     }
   };
 
@@ -119,6 +124,10 @@ export const Users: React.FC = () => {
       <div className="p-6 rounded-2xl glass-panel space-y-4">
         {isLoading ? (
           <div className="py-12 text-center text-slate-400 text-xs">Yükleniyor...</div>
+        ) : isError ? (
+          <div className="py-12 text-center text-red-400 text-xs">
+            Kullanıcılar yüklenemedi: {loadError instanceof Error ? loadError.message : 'Bilinmeyen hata'}
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -169,7 +178,7 @@ export const Users: React.FC = () => {
                         >
                           {item.isActive ? 'Aktif' : 'Pasif'}
                         </span>
-                        {item.lockedUntil && (
+                        {item.lockedUntil && new Date(item.lockedUntil).getTime() > Date.now() && (
                           <span className="ml-2 text-[11px] text-amber-400">
                             kilitli · {formatRelativeTime(item.lockedUntil)}
                           </span>
@@ -301,9 +310,10 @@ export const Users: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold shadow-lg shadow-blue-600/30"
+                  disabled={isCreating}
+                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white font-semibold shadow-lg shadow-blue-600/30"
                 >
-                  Oluştur
+                  {isCreating ? 'Oluşturuluyor...' : 'Oluştur'}
                 </button>
               </div>
             </form>

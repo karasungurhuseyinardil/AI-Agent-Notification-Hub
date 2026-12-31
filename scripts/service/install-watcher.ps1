@@ -26,8 +26,9 @@ if (-not (Test-Path $watcher)) {
     Write-Error "Gözcü bulunamadı: $watcher"
 }
 
-$action = New-ScheduledTaskAction -Execute 'powershell.exe' `
-    -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -IntervalSeconds {1}' -f $watcher, $IntervalSeconds)
+# PowerShell yüklenene kadar pencere boş kalıyor; cmd ne olduğunu hemen yazar.
+$action = New-ScheduledTaskAction -Execute 'cmd.exe' `
+    -Argument ('/d /c "title AI Task Notifier - Watcher& echo.& echo   AI Task Notifier - Watcher: Claude Code oturumlarını izler. Yükleniyor...& powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -IntervalSeconds {1}"' -f $watcher, $IntervalSeconds)
 
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 

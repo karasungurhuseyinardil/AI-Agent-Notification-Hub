@@ -1,3 +1,4 @@
+using AiTaskNotifier.Application.Common;
 using AiTaskNotifier.Application.Contracts.ApiKeys;
 using AiTaskNotifier.Application.Contracts.Notifications;
 using FluentValidation;
@@ -19,9 +20,14 @@ public sealed class SendNotificationRequestValidator : AbstractValidator<SendNot
             .MaximumLength(4000);
 
         RuleFor(request => request.ClickUrl)
+            .MaximumLength(1000)
             .Must(BeAbsoluteUrl)
             .When(request => !string.IsNullOrWhiteSpace(request.ClickUrl))
             .WithMessage("ClickUrl mutlak bir adres olmalıdır.");
+
+        RuleFor(request => request.Tags)
+            .Must(tags => tags is null || string.Join(',', tags).Length <= 500)
+            .WithMessage("Etiketlerin toplam uzunluğu 500 karakteri aşamaz.");
     }
 
     private static bool BeAbsoluteUrl(string? value) =>
@@ -40,6 +46,10 @@ public sealed class SaveNotificationChannelRequestValidator : AbstractValidator<
             .MaximumLength(200);
 
         RuleFor(request => request.Channel).IsInEnum();
+
+        RuleFor(request => request.Settings)
+            .Must(settings => settings is null || (JsonDictionary.Serialize(settings)?.Length ?? 0) <= 4000)
+            .WithMessage("Kanal ayarları 4000 karakteri aşamaz.");
     }
 }
 

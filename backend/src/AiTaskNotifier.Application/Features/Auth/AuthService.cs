@@ -217,12 +217,25 @@ public sealed class AuthService : IAuthService
         await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         // Gönderim kayıttan sonra: e-posta gidip belirteç kaydedilmemiş olsaydı, kullanıcı
-        // elindeki bağlantının neden çalışmadığını hiç anlayamazdı.
-        await _resetNotifier
-            .SendAsync(user.Email, user.DisplayName, rawToken, cancellationToken)
-            .ConfigureAwait(false);
+        // elindeki bağlantının neden çalışmadığını hiç anlayamazdı. Gönderim hatası istemciye
+        // 500 olarak yansıtılmaz: aksi hâlde hata yalnızca kayıtlı hesaplarda çıkacağı için
+        // e-posta varlığı sorgulanabilir hâle gelirdi.
+        try
+        {
+            await _resetNotifier
+                .SendAsync(user.Email, user.DisplayName, rawToken, cancellationToken)
+                .ConfigureAwait(false);
 
-        _logger.LogInformation("Parola sıfırlama bağlantısı gönderildi: {UserId}.", user.Id);
+            _logger.LogInformation("Parola sıfırlama bağlantısı gönderildi: {UserId}.", user.Id);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Parola sıfırlama e-postası gönderilemedi: {UserId}.", user.Id);
+        }
     }
 
     /// <inheritdoc />
@@ -303,6 +316,20 @@ public sealed class AuthService : IAuthService
             ? null
             : new CurrentUserResponse(user.Id, user.Email, user.DisplayName, user.Role, user.LastLoginAt);
     }
+
+    /// <inheritdoc />
+    public async Task<string?> GetSessionStampAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var user = await _users.GetByIdAsync(userId, cancellationToken).ConfigureAwait(false);
+
+        return user is null || !user.CanSignInAt(_clock.UtcNow)
+            ? null
+            : ComputeSessionStamp(user.PasswordHash);
+    }
+
+    /// <summary>Parola türetmesinden oturum damgası üretir; ham özet çereze yazılmaz.</summary>
+    private static string ComputeSessionStamp(string passwordHash) =>
+        Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(passwordHash)));
 
     /// <inheritdoc />
     public async Task ChangePasswordAsync(

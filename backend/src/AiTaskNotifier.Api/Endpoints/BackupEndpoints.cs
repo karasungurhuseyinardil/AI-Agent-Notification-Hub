@@ -1,3 +1,4 @@
+using AiTaskNotifier.Api.Filters;
 using AiTaskNotifier.Application.Abstractions.Maintenance;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -8,8 +9,9 @@ namespace AiTaskNotifier.Api.Endpoints;
 /// </summary>
 /// <remarks>
 /// Yedek dosyası veritabanının tamamıdır: görevler, denetim kaydı, parola özetleri ve API
-/// anahtarı özetleri dâhil. Bu yüzden grup <see cref="AuthorizationPolicies.Admin"/> ister;
-/// görev okuma yetkisi olan bir anahtar buradan veri çekemez.
+/// anahtarı özetleri dâhil. Bu yüzden grup <see cref="AuthorizationPolicies.Admin"/> ve
+/// kullanıcı tanımlı kurulumlarda aktif <see cref="Domain.Enums.UserRole.Admin"/> rolü ister;
+/// görev okuma yetkisi olan bir anahtar ya da üye hesabı buradan veri çekemez.
 /// </remarks>
 public static class BackupEndpoints
 {
@@ -22,7 +24,8 @@ public static class BackupEndpoints
         var group = app.MapGroup("/api/backups")
             .WithTags("Backups")
             .RequireRateLimiting(RateLimitPolicies.PerApiKey)
-            .RequireAuthorization(AuthorizationPolicies.Admin);
+            .RequireAuthorization(AuthorizationPolicies.Admin)
+            .AddEndpointFilter<SystemAdminFilter>();
 
         group.MapGet("/", List)
             .WithName("ListBackups")

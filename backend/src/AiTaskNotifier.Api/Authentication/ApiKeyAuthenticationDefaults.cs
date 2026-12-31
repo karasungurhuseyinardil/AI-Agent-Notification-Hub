@@ -27,4 +27,10 @@ public static class ApiKeyAuthenticationDefaults
 
     /// <summary>Kullanıcının rolünü taşıyan talep türü.</summary>
     public const string RoleClaimType = "atn:role";
+
+    /// <summary>
+    /// Oturum geçerlilik damgası. Parola değiştiğinde ya da sıfırlandığında farklılaşır;
+    /// çerez her istekte bununla sınanarak eski oturumların anında düşmesi sağlanır.
+    /// </summary>
+    public const string SessionStampClaimType = "atn:stamp";
 }

@@ -254,6 +254,9 @@ düşen şu satırdır:
 {"type":"user","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user]"}]}}
 ```
 
+Bir araç çalışırken durdurduğunuzda metin `[Request interrupted by user for tool use]` olur;
+gözcü ikisini de tanır.
+
 Gözcü `~/.claude/projects` altındaki kayıtları saniyede bir yoklar, bu satırı görür görmez
 hook'u `UserInterrupt` olayıyla çağırır. Ölçülen gecikme: ~1 saniye.
 
@@ -283,7 +286,7 @@ Ayrıntılar:
 
 - **Yalnızca gerçek kesinti sayılır.** Aynı metin bir araç sonucunun ya da bir istemin
   içinde de geçebilir; gözcü satırı JSON olarak çözer ve `type=user` + tek `text` parçası
-  tam olarak imzaya eşitse tetikler. Metni içeren araç çıktıları görevi kapatmaz.
+  tam olarak bu iki imzadan birine eşitse tetikler. Metni içeren araç çıktıları görevi kapatmaz.
 - **Açık istem görevi yoksa hiçbir şey yapmaz.** Aksi hâlde bomboş bir "Claude Code
   oturumu" görevi açılıp anında kapanırdı.
 - **Açılışta geçmiş kesintiler yeniden bildirilmez.** Yeni görülen dosyalar sondan

@@ -97,12 +97,12 @@ export const ChannelFormModal: React.FC<ChannelFormModalProps> = ({ channel, onC
   const [type, setType] = useState<NotificationChannelType>(channel?.channel ?? 'Ntfy');
   const [name, setName] = useState(channel?.name ?? defaultName('Ntfy'));
   const [isEnabled, setIsEnabled] = useState(channel?.isEnabled ?? true);
-  const [server, setServer] = useState(channel?.settings['server'] ?? 'https://ntfy.sh');
-  const [topic, setTopic] = useState(channel?.settings['topic'] ?? '');
+  const [server, setServer] = useState(readSetting(channel?.settings, 'server') ?? 'https://ntfy.sh');
+  const [topic, setTopic] = useState(readSetting(channel?.settings, 'topic') ?? '');
   const [token, setToken] = useState('');
-  const [repository, setRepository] = useState(channel?.settings['repository'] ?? '');
-  const [apiUrl, setApiUrl] = useState(channel?.settings['apiUrl'] ?? '');
-  const [issueNumber, setIssueNumber] = useState(channel?.settings['issueNumber'] ?? '');
+  const [repository, setRepository] = useState(readSetting(channel?.settings, 'repository') ?? '');
+  const [apiUrl, setApiUrl] = useState(readSetting(channel?.settings, 'apiUrl') ?? '');
+  const [issueNumber, setIssueNumber] = useState(readSetting(channel?.settings, 'issueNumber') ?? '');
   const [flatten, setFlatten] = useState(
     () => readSetting(channel?.settings, 'flattenPriority') ?? DefaultFlatten,
   );
@@ -144,8 +144,9 @@ export const ChannelFormModal: React.FC<ChannelFormModalProps> = ({ channel, onC
         };
 
     if (isCommentChannel) {
-      if (apiUrl.trim().length > 0) settings['apiUrl'] = apiUrl.trim();
-      if (issueNumber.trim().length > 0) settings['issueNumber'] = issueNumber.trim();
+      // Boş bırakılan alanlar açıkça "" gönderilir ki düzenlemede önceden kayıtlı değer temizlenebilsin.
+      settings['apiUrl'] = apiUrl.trim();
+      settings['issueNumber'] = issueNumber.trim();
     }
 
     if (token.trim().length > 0) {

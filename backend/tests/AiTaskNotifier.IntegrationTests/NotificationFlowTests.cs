@@ -288,4 +288,48 @@ public sealed class NotificationFlowTests : IClassFixture<ApiFactory>
 
         notifications.ShouldBeEmpty();
     }
+
+    [Fact]
+    public async Task Kanal_guncellemede_bos_tetikleyici_listesi_varsayilana_dondurur()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateAuthenticatedClient();
+
+        var created = await (await client.PostJsonAsync("/api/notifications/channels", new
+        {
+            channel = "Ntfy",
+            name = "Tetikleyici testi",
+            isEnabled = true,
+            settings = new Dictionary<string, string> { ["topic"] = "test-topic", ["token"] = "tk_super_secret_1234" },
+            triggerStatuses = new[] { "Waiting" },
+        })).ReadAsync<NotificationChannelResponse>();
+
+        created.TriggerStatuses.ShouldBe([TaskRunStatus.Waiting]);
+
+        // Boş liste gönderilince tetikleyiciler temizlenmeli ve maskeli sır geri gelince gerçek sır korunmalı.
+        var updated = await (await client.PutJsonAsync($"/api/notifications/channels/{created.Id}", new
+        {
+            channel = "Ntfy",
+            name = "Tetikleyici testi",
+            isEnabled = true,
+            settings = new Dictionary<string, string> { ["topic"] = "test-topic", ["token"] = "****1234" },
+            triggerStatuses = Array.Empty<string>(),
+        })).ReadAsync<NotificationChannelResponse>();
+
+        updated.TriggerStatuses.ShouldBeEmpty();
+        updated.Settings["token"].ShouldBe("****1234");
+    }
+
+    [Fact]
+    public async Task Var_olmayan_goreve_bagli_serbest_bildirim_404_doner()
+    {
+        var response = await _client.PostJsonAsync("/api/notifications", new
+        {
+            title = "Dikkat",
+            body = "Gövde",
+            taskRunId = Guid.NewGuid(),
+        });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
 }

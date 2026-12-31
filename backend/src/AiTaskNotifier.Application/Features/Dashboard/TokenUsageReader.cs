@@ -53,10 +53,18 @@ public sealed class TokenUsageReader : ITokenUsageReader
         TaskRun? pending,
         CancellationToken cancellationToken)
     {
-        var totals = await _tasks.GetTokenUsageAsync(windowStart, pending?.Id, cancellationToken)
+        // Görev verildiyse (arka plan zaman aşımı dâhil) toplamı yalnızca o görevin sahibine
+        // sınırla: arka planda ICurrentActor boş olduğu için genel sorgu filtresi devre dışı
+        // kalır ve tüm kullanıcıların tüketimi tek bildirimde birleşirdi.
+        var filterByOwner = pending is not null;
+        var ownerUserId = pending?.OwnerUserId;
+
+        var totals = await _tasks
+            .GetTokenUsageAsync(windowStart, pending?.Id, ownerUserId, filterByOwner, cancellationToken)
             .ConfigureAwait(false);
 
-        var byModel = await _tasks.GetTokenUsageByModelAsync(windowStart, pending?.Id, cancellationToken)
+        var byModel = await _tasks
+            .GetTokenUsageByModelAsync(windowStart, pending?.Id, ownerUserId, filterByOwner, cancellationToken)
             .ConfigureAwait(false);
 
         // Kaydedilmemiş görev iki toplama da aynı koşulla giriyor; biri eklenip diğeri

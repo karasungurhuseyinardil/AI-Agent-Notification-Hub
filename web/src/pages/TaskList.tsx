@@ -33,12 +33,32 @@ type PageSizeChoice = (typeof PAGE_SIZE_OPTIONS)[number] | 'all';
 
 export const TaskList: React.FC = () => {
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [kindFilter, setKindFilter] = useState<string>('');
   const [onlyActive, setOnlyActive] = useState(false);
   const [pageSizeChoice, setPageSizeChoice] = useState<PageSizeChoice>(25);
   const [page, setPage] = useState(1);
   const queryClient = useQueryClient();
+
+  // Arama metnini gecikmeli uygula: her tuş vuruşunda "Hepsi" süpürmesi ya da gereksiz API çağrısı tetiklenmesin.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+      setPage(1);
+      setSelected(new Map());
+      filterGenRef.current += 1;
+      selectAbortRef.current?.abort();
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  // Filtre değiştiğinde sürmekte olan "filtredeki tümünü seç" taramasının eski sonuçları
+  // yeni filtreye sızmasın diye nesil sayacı ve iptal denetleyicisi tutulur.
+  const filterGenRef = useRef(0);
+  const selectAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => selectAbortRef.current?.abort(), []);
 
   // Silme geri alınamaz: önce onay iste. Tek satır da toplu seçim de aynı onaydan geçer,
   // o yüzden bekleyen silme her zaman bir dizidir.
@@ -56,11 +76,12 @@ export const TaskList: React.FC = () => {
   const [newTitle, setNewTitle] = useState('');
   const [newKind, setNewKind] = useState<TaskKind>('Build');
   const [newProject, setNewProject] = useState('AI Agent Hub');
+  const [isCreating, setIsCreating] = useState(false);
 
   const loadEverything = pageSizeChoice === 'all';
 
   const activeFilters = {
-    search: search || undefined,
+    search: debouncedSearch || undefined,
     status: statusFilter || undefined,
     kind: kindFilter || undefined,
     onlyActive: onlyActive || undefined,
@@ -68,15 +89,19 @@ export const TaskList: React.FC = () => {
 
   // Filtreye uyan her kaydı toplar. Sunucu tek istekte en fazla 200 satır veriyor,
   // o yüzden "Hepsi" ve "filtredeki tümünü seç" bu süpürmeyi paylaşır.
-  const sweepAllPages = async () => {
+  const sweepAllPages = async (filters: typeof activeFilters, signal?: AbortSignal) => {
     const items: TaskRunSummary[] = [];
 
     for (let cursor = 1; cursor <= MAX_PAGES_TO_SWEEP; cursor += 1) {
-      const result = await api.getTasks({
-        page: cursor,
-        pageSize: MAX_SERVER_PAGE_SIZE,
-        ...activeFilters,
-      });
+      if (signal?.aborted) break;
+      const result = await api.getTasks(
+        {
+          page: cursor,
+          pageSize: MAX_SERVER_PAGE_SIZE,
+          ...filters,
+        },
+        signal,
+      );
 
       items.push(...result.items);
       if (!result.hasNextPage) break;
@@ -85,16 +110,16 @@ export const TaskList: React.FC = () => {
     return items;
   };
 
-  const { data, isLoading, isError, isFetching, refetch } = useQuery({
-    queryKey: ['tasks-list', search, statusFilter, kindFilter, onlyActive, pageSizeChoice, page],
+  const { data, isLoading, isError, isFetching } = useQuery({
+    queryKey: ['tasks-list', debouncedSearch, statusFilter, kindFilter, onlyActive, pageSizeChoice, page],
     // Sayfa değişirken tablo boşalıp zıplamasın: yeni sayfa gelene kadar eskisi durur.
     placeholderData: keepPreviousData,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!loadEverything) {
-        return api.getTasks({ page, pageSize: pageSizeChoice, ...activeFilters });
+        return api.getTasks({ page, pageSize: pageSizeChoice, ...activeFilters }, signal);
       }
 
-      const items = await sweepAllPages();
+      const items = await sweepAllPages(activeFilters, signal);
       return { items, totalCount: items.length, totalPages: 1 };
     },
   });
@@ -110,18 +135,12 @@ export const TaskList: React.FC = () => {
   const allLoadedSelected = tasks.length > 0 && tasks.every((task) => selected.has(task.id));
   const everythingSelected = totalCount > 0 && selectedTasks.length >= totalCount;
 
-  // Filtre değişince eşleşen kayıt kümesi değişir; eski seçim artık listede olmayan
-  // satırlara işaret ediyor olabilir, görünmeyen kaydı silmek sürpriz olur. Sayfa
-  // boyutu da kümeyi yeniden diliyor, o yüzden başa dönülür — ama seçim korunur:
-  // hangi sayfada olduğun hangi kaydı seçtiğini değiştirmemeli.
-  useEffect(() => {
+  const resetForFilterChange = () => {
+    filterGenRef.current += 1;
+    selectAbortRef.current?.abort();
     setSelected(new Map());
     setPage(1);
-  }, [search, statusFilter, kindFilter, onlyActive]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [pageSizeChoice]);
+  };
 
   // Son sayfadaki kayıtlar silinince o sayfa yok olur; boş tabloda kalmamak için geri sar.
   useEffect(() => {
@@ -159,16 +178,30 @@ export const TaskList: React.FC = () => {
   // Başlıktaki kutu yalnızca açık sayfayı seçer. Filtreye uyan her kaydı — diğer
   // sayfalardakiler dâhil — seçebilmek için kayıtlar baştan sona taranır.
   const selectAllMatching = useMutation({
-    mutationFn: sweepAllPages,
-    onSuccess: (items) => {
+    mutationFn: async () => {
+      selectAbortRef.current?.abort();
+      const controller = new AbortController();
+      selectAbortRef.current = controller;
+      const generation = filterGenRef.current;
+      const snapshot = { ...activeFilters };
+      const items = await sweepAllPages(snapshot, controller.signal);
+      return { items, generation };
+    },
+    onSuccess: ({ items, generation }) => {
+      // Tarama sürerken filtre değiştiyse eski sonuçları yeni filtreye uygulama.
+      if (generation !== filterGenRef.current) return;
       setSelected(new Map(items.map((task) => [task.id, task])));
     },
-    onError: (err: Error) => setActionError(`Tüm kayıtlar seçilemedi: ${err.message}`),
+    onError: (err: Error) => {
+      if (err.name === 'AbortError') return;
+      setActionError(`Tüm kayıtlar seçilemedi: ${err.message}`);
+    },
   });
 
   const refreshLists = () => {
     queryClient.invalidateQueries({ queryKey: ['tasks-list'] });
     queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
+    queryClient.invalidateQueries({ queryKey: ['dashboard-analytics'] });
     // Görev silinince bildirim kayıtları da gider; geçmiş listesi bayat kalmasın.
     queryClient.invalidateQueries({ queryKey: ['notification-history'] });
   };
@@ -251,10 +284,11 @@ export const TaskList: React.FC = () => {
 
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle) return;
+    if (!newTitle.trim() || isCreating) return;
+    setIsCreating(true);
     try {
       await api.createTask({
-        title: newTitle,
+        title: newTitle.trim(),
         kind: newKind,
         project: newProject,
         agentName: 'web-dashboard',
@@ -265,9 +299,11 @@ export const TaskList: React.FC = () => {
       });
       setIsModalOpen(false);
       setNewTitle('');
-      refetch();
-    } catch (err: any) {
-      alert(`Görev oluşturulamadı: ${err.message}`);
+      refreshLists();
+    } catch (err) {
+      alert(`Görev oluşturulamadı: ${err instanceof Error ? err.message : 'Bilinmeyen hata'}`);
+    } finally {
+      setIsCreating(false);
     }
   };
 
@@ -319,22 +355,31 @@ export const TaskList: React.FC = () => {
           {/* Status Filter */}
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              resetForFilterChange();
+            }}
             className="px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-800 text-xs text-slate-300 focus:outline-none focus:border-blue-500"
           >
             <option value="">Tüm Durumlar</option>
+            <option value="Pending">Sırada</option>
             <option value="Running">Çalışıyor</option>
+            <option value="BuildRunning">Derleniyor</option>
+            <option value="TestsRunning">Test Ediliyor</option>
+            <option value="Waiting">Bekliyor</option>
             <option value="Succeeded">Başarılı</option>
             <option value="Failed">Hatalı</option>
             <option value="TimedOut">Zaman Aşımı</option>
             <option value="Cancelled">İptal Edildi</option>
-            <option value="Waiting">Bekliyor</option>
           </select>
 
           {/* Kind Filter */}
           <select
             value={kindFilter}
-            onChange={(e) => setKindFilter(e.target.value)}
+            onChange={(e) => {
+              setKindFilter(e.target.value);
+              resetForFilterChange();
+            }}
             className="px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-800 text-xs text-slate-300 focus:outline-none focus:border-blue-500"
           >
             <option value="">Tüm Türler</option>
@@ -344,14 +389,19 @@ export const TaskList: React.FC = () => {
             <option value="BugFix">BugFix</option>
             <option value="CodeGeneration">CodeGeneration</option>
             <option value="Migration">Migration</option>
+            <option value="Deployment">Deployment</option>
+            <option value="Review">Review</option>
+            <option value="Research">Research</option>
+            <option value="Other">Other</option>
           </select>
 
           {/* Sayfa Boyutu */}
           <select
             value={String(pageSizeChoice)}
-            onChange={(e) =>
-              setPageSizeChoice(e.target.value === 'all' ? 'all' : (Number(e.target.value) as PageSizeChoice))
-            }
+            onChange={(e) => {
+              setPageSizeChoice(e.target.value === 'all' ? 'all' : (Number(e.target.value) as PageSizeChoice));
+              setPage(1);
+            }}
             title="Bir seferde kaç görev yüklensin"
             className="px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-800 text-xs text-slate-300 focus:outline-none focus:border-blue-500"
           >
@@ -368,7 +418,10 @@ export const TaskList: React.FC = () => {
             <input
               type="checkbox"
               checked={onlyActive}
-              onChange={(e) => setOnlyActive(e.target.checked)}
+              onChange={(e) => {
+                setOnlyActive(e.target.checked);
+                resetForFilterChange();
+              }}
               className="rounded bg-slate-900 border-slate-700 text-blue-600 focus:ring-0"
             />
             <span>Sadece Çalışanlar</span>
@@ -701,6 +754,10 @@ export const TaskList: React.FC = () => {
                   <option value="BugFix">BugFix</option>
                   <option value="CodeGeneration">CodeGeneration</option>
                   <option value="Migration">Migration</option>
+                  <option value="Deployment">Deployment</option>
+                  <option value="Review">Review</option>
+                  <option value="Research">Research</option>
+                  <option value="Other">Other</option>
                 </select>
               </div>
 
@@ -724,9 +781,10 @@ export const TaskList: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="flex items-center gap-2 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold shadow-lg shadow-blue-600/30"
+                  disabled={isCreating}
+                  className="flex items-center gap-2 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white font-semibold shadow-lg shadow-blue-600/30"
                 >
-                  <Play className="w-4 h-4" /> Başlat
+                  <Play className="w-4 h-4" /> {isCreating ? 'Başlatılıyor...' : 'Başlat'}
                 </button>
               </div>
             </form>
