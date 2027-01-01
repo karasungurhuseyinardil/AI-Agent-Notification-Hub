@@ -149,7 +149,17 @@ Uygulama içinden yedek alınmaz; `POST /api/backups` 400 döner ve arka plan tu
 
 - **Supabase:** günlük yedek ücretli planlardadır (Pro'da son 7 gün). **Ücretsiz planda yedek
   yoktur**, aşağıdaki komutu kendiniz çalıştırın.
-- **Ücretsiz plan ve kendi sunucunuz:** `pg_dump` — örneğin günde bir kez cron ile:
+- **Windows bilgisayarınıza günlük yedek:** sunucuya verdiğiniz bağlantı dizesini
+  `~/.atn/secrets/postgres.txt` dosyasına yazın, sonra:
+
+  ```powershell
+  .\scripts\service\backup-postgres.ps1            # şimdi bir yedek alır
+  .\scripts\service\backup-postgres.ps1 -Install   # her gün 13:00'te, bilgisayar kapalıysa açılınca
+  ```
+
+  Son 14 yedek `~/.atn/backups/postgres` altında durur; alınamazsa telefona bildirim gider.
+  PostgreSQL istemci araçları (`pg_dump`) kurulu olmalıdır.
+- **Diğer sistemler:** `pg_dump` — örneğin günde bir kez cron ile:
 
   ```bash
   pg_dump "$ATN_CONNECTION_STRING" --format=custom --file="atn-$(date +%F).dump"

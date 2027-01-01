@@ -254,7 +254,7 @@ dağıttığı sürüme güvenmeyin.
 **Yedeği uygulama almaz.** `POST /api/backups` yalnızca SQLite kurulumlarında çalışır;
 PostgreSQL'de `400` döner. **Supabase'in ücretsiz planında da yedek yoktur**; günlük yedek
 Pro planla başlar. Ücretsiz plandaysanız ya da PostgreSQL kendi sunucunuzdaysa yedeği
-`pg_dump` ile düzenli olarak siz alın. Komut: [METRICS.md](METRICS.md#yedekleme).
+düzenli olarak siz alın; Windows için hazır script var: [METRICS.md](METRICS.md#yedekleme).
 
 Yedeğin var olduğunu sanmakla var olması arasındaki farkı kapatan tek şey geri yükleme
 denemesidir; yılda bir kez boş bir veritabanına geri yükleyip panelin açıldığını görün.
