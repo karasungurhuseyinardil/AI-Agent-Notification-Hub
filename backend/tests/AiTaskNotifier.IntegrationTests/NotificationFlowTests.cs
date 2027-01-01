@@ -44,7 +44,7 @@ public sealed class NotificationFlowTests : IClassFixture<ApiFactory>
     [Fact]
     public async Task Terminal_durum_bildirimi_kuyruga_alir()
     {
-        var task = await CreateTaskAsync(new { title = "Build", project = "Cosmalyze", branch = "main" });
+        var task = await CreateTaskAsync(new { title = "Build", project = "AcmeStore", branch = "main" });
 
         await _client.PostJsonAsync(
             $"/api/tasks/{task.Id}/complete",
@@ -55,7 +55,7 @@ public sealed class NotificationFlowTests : IClassFixture<ApiFactory>
         notifications.Count.ShouldBe(1);
         notifications[0].Channel.ShouldBe(NotificationChannel.Ntfy);
         notifications[0].Status.ShouldBe(NotificationDeliveryStatus.Pending);
-        notifications[0].Title.ShouldBe("🟢 Cosmalyze · Build");
+        notifications[0].Title.ShouldBe("🟢 AcmeStore · Build");
         notifications[0].Body.ShouldContain("Test 38/38");
 
         // Bildirime dokununca panelde görevin ayrıntısı açılmalı.
@@ -79,7 +79,7 @@ public sealed class NotificationFlowTests : IClassFixture<ApiFactory>
     [Fact]
     public async Task Hatali_gorev_yuksek_oncelikli_bildirim_uretir()
     {
-        var task = await CreateTaskAsync(new { title = "Build", project = "Cosmalyze", priority = "Low" });
+        var task = await CreateTaskAsync(new { title = "Build", project = "AcmeStore", priority = "Low" });
 
         await _client.PostJsonAsync($"/api/tasks/{task.Id}/complete", new
         {
@@ -127,7 +127,7 @@ public sealed class NotificationFlowTests : IClassFixture<ApiFactory>
     [Fact]
     public async Task Gorev_silinince_bildirim_kayitlari_da_silinir()
     {
-        var task = await CreateTaskAsync(new { title = "Silinecek", project = "Cosmalyze" });
+        var task = await CreateTaskAsync(new { title = "Silinecek", project = "AcmeStore" });
 
         await _client.PostJsonAsync($"/api/tasks/{task.Id}/complete", new { success = true });
 

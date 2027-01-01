@@ -20,7 +20,7 @@ public sealed class TaskNotificationComposerTests
         var task = new TaskRun
         {
             Title = "Refactor auth",
-            Project = "Cosmalyze",
+            Project = "AcmeStore",
             ChangedFileCount = 7,
             Summary = "Kullanıcı durdurdu.",
             InterruptedByUser = true,
@@ -33,7 +33,7 @@ public sealed class TaskNotificationComposerTests
         var draft = _composer.Compose(task, TaskRunStatus.Running);
 
         // Renk yeşilden ayrışmalı: telefonda metni okumadan hangisi olduğu anlaşılsın.
-        draft.Title.ShouldBe("🟣 Cosmalyze · Refactor auth");
+        draft.Title.ShouldBe("🟣 AcmeStore · Refactor auth");
 
         // Gerekçe ilk satırda, durum metninin yanında.
         draft.Body.ShouldStartWith("Görev tamamlandı · Kullanıcı durdurdu");
@@ -65,10 +65,10 @@ public sealed class TaskNotificationComposerTests
         var task = new TaskRun
         {
             Title = "Build",
-            Project = "Cosmalyze",
+            Project = "AcmeStore",
             Branch = "main",
             CommitSha = "abc1234567",
-            MachineName = "REPZONE",
+            MachineName = "DEV-PC",
             ChangedFileCount = 12,
             TestsPassed = 38,
             TestsTotal = 38,
@@ -80,14 +80,14 @@ public sealed class TaskNotificationComposerTests
 
         var draft = _composer.Compose(task, TaskRunStatus.TestsRunning);
 
-        draft.Title.ShouldBe("🟢 Cosmalyze · Build");
+        draft.Title.ShouldBe("🟢 AcmeStore · Build");
 
         // Ölçümler tek satırda toplanır: telefon bildiriminde her kalem ayrı satır
         // olunca alttaki kota bloğu kırpılıyordu.
         draft.Body.ShouldBe(
             "Görev tamamlandı\n" +
             "Süre: 18 dakika · 12 dosya · Test 38/38\n" +
-            "main@abc1234 · REPZONE");
+            "main@abc1234 · DEV-PC");
 
         // Satır sonu platformdan bağımsız olmalı.
         draft.Body.ShouldNotContain("\r");
@@ -178,7 +178,7 @@ public sealed class TaskNotificationComposerTests
         var task = new TaskRun
         {
             Title = "Build",
-            Project = "Cosmalyze",
+            Project = "AcmeStore",
             ErrorFile = "CustomerService.cs",
             ErrorLine = 284,
             ErrorMessage = "NullReferenceException",
@@ -190,7 +190,7 @@ public sealed class TaskNotificationComposerTests
 
         var draft = _composer.Compose(task, TaskRunStatus.BuildRunning);
 
-        draft.Title.ShouldBe("🔴 Cosmalyze · Build");
+        draft.Title.ShouldBe("🔴 AcmeStore · Build");
         draft.Body.ShouldContain("Görev başarısız");
         draft.Body.ShouldContain("CustomerService.cs:284");
         draft.Body.ShouldContain("NullReferenceException");

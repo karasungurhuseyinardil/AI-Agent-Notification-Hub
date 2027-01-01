@@ -211,6 +211,7 @@ try
     app.MapTaskStreamEndpoint();
     app.MapDashboardEndpoints();
     app.MapNotificationEndpoints();
+    app.MapDeviceEndpoints();
     app.MapApiKeyEndpoints();
     app.MapBackupEndpoints();
     app.MapMetricsEndpoints();

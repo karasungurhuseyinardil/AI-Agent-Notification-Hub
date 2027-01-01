@@ -8,11 +8,13 @@ namespace AiTaskNotifier.Application.Abstractions.Notifications;
 /// <param name="ProviderMessageId">Sağlayıcının döndürdüğü referans.</param>
 /// <param name="Error">Hata açıklaması.</param>
 /// <param name="IsRetryable">Hata geçici mi.</param>
+/// <param name="IsTargetGone">Hedef kalıcı olarak yok mu; öyleyse kanal kapatılır.</param>
 public sealed record NotificationResult(
     bool IsSuccess,
     string? ProviderMessageId = null,
     string? Error = null,
-    bool IsRetryable = false)
+    bool IsRetryable = false,
+    bool IsTargetGone = false)
 {
     /// <summary>Başarılı sonuç üretir.</summary>
     /// <param name="providerMessageId">Sağlayıcı referansı.</param>
@@ -28,4 +30,11 @@ public sealed record NotificationResult(
     /// <param name="error">Hata açıklaması.</param>
     public static NotificationResult Permanent(string error) =>
         new(false, null, error, IsRetryable: false);
+
+    /// <summary>
+    /// Hedef kalıcı olarak yok (ör. uygulama telefondan kaldırıldı). Dağıtıcı kanalı kapatır.
+    /// </summary>
+    /// <param name="error">Hata açıklaması.</param>
+    public static NotificationResult Gone(string error) =>
+        new(false, null, error, IsRetryable: false, IsTargetGone: true);
 }

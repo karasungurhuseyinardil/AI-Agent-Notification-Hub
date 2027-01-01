@@ -21,7 +21,7 @@ public sealed class GitCommentProviderTests
         new(
             Guid.NewGuid(),
             NotificationChannel.GitHub,
-            "🟢 Cosmalyze · Build",
+            "🟢 AcmeStore · Build",
             "Görev tamamlandı\nSüre: 18 dakika",
             NotificationPriority.Default,
             [],
@@ -50,7 +50,7 @@ public sealed class GitCommentProviderTests
         handler.Request.Headers.Authorization.Parameter.ShouldBe("ghp_test");
 
         var body = JsonDocument.Parse(handler.Body!).RootElement.GetProperty("body").GetString()!;
-        body.ShouldContain("**🟢 Cosmalyze · Build**");
+        body.ShouldContain("**🟢 AcmeStore · Build**");
         body.ShouldContain("Görev tamamlandı");
         body.ShouldContain("[Görev ayrıntısı](https://atn.test/tasks/abc)");
     }

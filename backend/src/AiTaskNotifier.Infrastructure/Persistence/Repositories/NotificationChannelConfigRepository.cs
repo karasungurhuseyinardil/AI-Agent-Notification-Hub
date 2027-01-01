@@ -50,4 +50,12 @@ public sealed class NotificationChannelConfigRepository
             .Where(config => config.Channel == channel)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<NotificationChannelConfig>> ListDevicesForAllOwnersAsync(
+        CancellationToken cancellationToken = default) =>
+        await Set.IgnoreQueryFilters()
+            .Where(config => config.Channel == NotificationChannel.MobileApp)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
 }

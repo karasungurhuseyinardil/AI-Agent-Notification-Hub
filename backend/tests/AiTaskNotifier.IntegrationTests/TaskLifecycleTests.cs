@@ -25,7 +25,7 @@ public sealed class TaskLifecycleTests : IClassFixture<ApiFactory>
     {
         var response = await _client.PostJsonAsync(
             "/api/tasks",
-            payload ?? new { title = "Build", project = "Cosmalyze", branch = "main" });
+            payload ?? new { title = "Build", project = "AcmeStore", branch = "main" });
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await response.ReadAsync<TaskRunDetailResponse>();
@@ -38,7 +38,7 @@ public sealed class TaskLifecycleTests : IClassFixture<ApiFactory>
 
         task.Status.ShouldBe(TaskRunStatus.Running);
         task.IsTerminal.ShouldBeFalse();
-        task.Project.ShouldBe("Cosmalyze");
+        task.Project.ShouldBe("AcmeStore");
         task.StatusHistory.Count.ShouldBe(1);
         task.StatusHistory[0].FromStatus.ShouldBe(TaskRunStatus.Pending);
         task.StatusHistory[0].ToStatus.ShouldBe(TaskRunStatus.Running);
@@ -222,7 +222,7 @@ public sealed class TaskLifecycleTests : IClassFixture<ApiFactory>
     [Fact]
     public async Task Patch_yalnizca_gonderilen_alanlari_degistirir()
     {
-        var task = await CreateTaskAsync(new { title = "Özgün", project = "Cosmalyze", branch = "main" });
+        var task = await CreateTaskAsync(new { title = "Özgün", project = "AcmeStore", branch = "main" });
 
         var updated = await (await _client.PatchAsync(
             $"/api/tasks/{task.Id}",

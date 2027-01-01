@@ -36,7 +36,7 @@ public sealed class TaskRun : BaseEntity, IAuditableEntity, IOwnedEntity
 
     // --- Bağlam ---
 
-    /// <summary>Proje veya depo adı (ör. "Cosmalyze").</summary>
+    /// <summary>Proje veya depo adı (ör. "AcmeStore").</summary>
     public string? Project { get; set; }
 
     /// <summary>Git dalı.</summary>

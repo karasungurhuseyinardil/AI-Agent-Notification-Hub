@@ -4,6 +4,7 @@ using AiTaskNotifier.Application.Abstractions.Notifications;
 using AiTaskNotifier.Application.Features.ApiKeys;
 using AiTaskNotifier.Application.Features.Auth;
 using AiTaskNotifier.Application.Features.Dashboard;
+using AiTaskNotifier.Application.Features.Devices;
 using AiTaskNotifier.Application.Features.Notifications;
 using AiTaskNotifier.Application.Features.TaskRuns;
 using AiTaskNotifier.Application.Features.Users;
@@ -31,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<ITokenUsageReader, TokenUsageReader>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IApiKeyService, ApiKeyService>();
+        services.AddScoped<IDeviceService, DeviceService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<INotificationQueue, NotificationQueue>();

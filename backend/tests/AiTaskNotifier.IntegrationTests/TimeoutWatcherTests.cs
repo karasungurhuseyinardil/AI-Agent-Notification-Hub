@@ -67,7 +67,7 @@ public sealed class TimeoutWatcherTests : IClassFixture<ApiFactory>
     [Fact]
     public async Task Sessiz_kalan_gorev_zaman_asimina_ugrar()
     {
-        var task = await CreateTaskAsync(new { title = "Asılı kalan build", project = "Cosmalyze" });
+        var task = await CreateTaskAsync(new { title = "Asılı kalan build", project = "AcmeStore" });
         await SilenceAsync(task.Id, TimeSpan.FromMinutes(ApiFactory.DefaultTimeoutMinutes + 5));
 
         (await Watcher.SweepAsync()).ShouldBe(1);
@@ -83,7 +83,7 @@ public sealed class TimeoutWatcherTests : IClassFixture<ApiFactory>
     [Fact]
     public async Task Zaman_asimi_bildirim_uretir()
     {
-        var task = await CreateTaskAsync(new { title = "Asılı kalan test", project = "Cosmalyze" });
+        var task = await CreateTaskAsync(new { title = "Asılı kalan test", project = "AcmeStore" });
         await SilenceAsync(task.Id, TimeSpan.FromMinutes(ApiFactory.DefaultTimeoutMinutes + 5));
 
         await Watcher.SweepAsync();

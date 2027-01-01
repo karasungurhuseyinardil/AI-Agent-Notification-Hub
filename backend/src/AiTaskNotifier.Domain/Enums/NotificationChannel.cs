@@ -31,4 +31,7 @@ public enum NotificationChannel
 
     /// <summary>GitLab merge request / issue notu.</summary>
     GitLab = 8,
+
+    /// <summary>Kendi mobil uygulamamız (Firebase Cloud Messaging).</summary>
+    MobileApp = 9,
 }

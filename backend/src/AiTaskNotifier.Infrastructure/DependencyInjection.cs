@@ -12,6 +12,7 @@ using AiTaskNotifier.Infrastructure.Monitoring;
 using AiTaskNotifier.Infrastructure.Pricing;
 using AiTaskNotifier.Infrastructure.Notifications;
 using AiTaskNotifier.Infrastructure.Realtime;
+using AiTaskNotifier.Infrastructure.Notifications.Fcm;
 using AiTaskNotifier.Infrastructure.Notifications.Git;
 using AiTaskNotifier.Infrastructure.Notifications.Ntfy;
 using AiTaskNotifier.Infrastructure.Persistence;
@@ -49,6 +50,7 @@ public static class DependencyInjection
         services.Configure<PersistenceOptions>(configuration.GetSection(PersistenceOptions.SectionName));
         services.Configure<SecurityOptions>(configuration.GetSection(SecurityOptions.SectionName));
         services.Configure<NtfyBootstrapOptions>(configuration.GetSection(NtfyBootstrapOptions.SectionName));
+        services.Configure<FcmOptions>(configuration.GetSection(FcmOptions.SectionName));
         services.Configure<NotificationDispatcherOptions>(
             configuration.GetSection(NotificationDispatcherOptions.SectionName));
         services.Configure<TaskMonitoringOptions>(configuration.GetSection(TaskMonitoringOptions.SectionName));
@@ -209,6 +211,14 @@ public static class DependencyInjection
 
         services.AddSingleton<INotificationProvider, GitHubCommentProvider>();
         services.AddSingleton<INotificationProvider, GitLabCommentProvider>();
+
+        // Kendi mobil uygulamamız. Yapılandırılmamışsa da kayıtlı: gönderim açıklayıcı bir
+        // hatayla düşer, "sağlayıcı yok" yerine neyin eksik olduğu panelde görünür.
+        services.AddHttpClient(FcmNotificationProvider.HttpClientName, client =>
+            client.Timeout = TimeSpan.FromSeconds(20));
+        services.AddSingleton<FcmCredentials>();
+        services.AddSingleton<INotificationProvider, FcmNotificationProvider>();
+        services.AddSingleton<IPushClientConfigProvider, PushClientConfigProvider>();
 
         services.AddSingleton<INotificationProviderResolver, NotificationProviderResolver>();
         services.AddHostedService<NotificationDispatcherService>();

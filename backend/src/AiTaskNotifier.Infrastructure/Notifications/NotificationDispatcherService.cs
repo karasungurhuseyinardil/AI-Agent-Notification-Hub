@@ -158,7 +158,8 @@ public sealed class NotificationDispatcherService : BackgroundService
             SplitTags(record.Tags),
             record.ClickUrl,
             record.ChannelConfig?.SettingsJson ?? "{}",
-            JsonDictionary.Deserialize(record.ContextJson));
+            JsonDictionary.Deserialize(record.ContextJson),
+            record.TaskRunId);
 
         record.AttemptCount++;
 
@@ -197,6 +198,12 @@ public sealed class NotificationDispatcherService : BackgroundService
         }
 
         record.LastError = Truncate(result.Error, 2000);
+
+        if (result.IsTargetGone && record.ChannelConfig is { } goneChannel)
+        {
+            goneChannel.IsEnabled = false;
+            _logger.LogInformation("Hedefi artık olmayan kanal kapatıldı: {ChannelId}.", goneChannel.Id);
+        }
 
         var attemptsExhausted = record.AttemptCount >= Math.Max(1, settings.MaxAttempts);
 

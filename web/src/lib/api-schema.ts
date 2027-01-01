@@ -279,6 +279,16 @@ export interface DashboardStatsResponse {
   generatedAt: string;
 }
 
+/** Kayıtlı cihaz. */
+export interface DeviceResponse {
+  /** Cihazın kanal kimliği. */
+  id: string;
+  /** Cihaz adı. */
+  name: string;
+  /** Bildirim alıyor mu. */
+  isEnabled: boolean;
+}
+
 /** Aynı imzaya düşen hataların toplamı. */
 export interface ErrorGroup {
   /** Sınıflandırma anahtarı; genelde istisna tipi. */
@@ -333,7 +343,8 @@ export type NotificationChannel =
   | 'WhatsApp'
   | 'Webhook'
   | 'GitHub'
-  | 'GitLab';
+  | 'GitLab'
+  | 'MobileApp';
 
 /** Kanal yapılandırmasının dış temsili. */
 export interface NotificationChannelResponse {
@@ -429,6 +440,30 @@ export interface NotificationResponsePagedResult {
   hasNextPage: boolean;
   /** Önceki sayfa var mı. */
   hasPreviousPage: boolean;
+}
+
+/** Mobil uygulamanın Firebase istemci ayarları. */
+export interface PushClientConfigResponse {
+  /** Sunucu anlık bildirim gönderebiliyor mu. */
+  enabled: boolean;
+  /** Firebase proje kimliği. */
+  projectId?: string | null;
+  /** Android uygulama kimliği. */
+  appId?: string | null;
+  /** İstemci API anahtarı. */
+  apiKey?: string | null;
+  /** Gönderen kimliği. */
+  senderId?: string | null;
+}
+
+/** Telefonu bildirim almak üzere kaydetme isteği. */
+export interface RegisterDeviceRequest {
+  /** Firebase kurulum kimliği (FID). */
+  token: string;
+  /** Panelde görünecek cihaz adı. */
+  name: string;
+  /** Platform (`android` / `ios`). */
+  platform?: string | null;
 }
 
 /** Kendi kendine kayıt isteği. */

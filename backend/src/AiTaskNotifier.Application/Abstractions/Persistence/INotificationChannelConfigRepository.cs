@@ -32,4 +32,12 @@ public interface INotificationChannelConfigRepository : IRepository<Notification
     Task<IReadOnlyList<NotificationChannelConfig>> GetByChannelAsync(
         NotificationChannel channel,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Tüm kullanıcıların kayıtlı telefonlarını izlenen varlıklar olarak döner. Sahiplik
+    /// filtresini atlar; yalnızca bir telefonun hesap değiştirdiğini anlamak için kullanılır.
+    /// </summary>
+    /// <param name="cancellationToken">İptal belirteci.</param>
+    Task<IReadOnlyList<NotificationChannelConfig>> ListDevicesForAllOwnersAsync(
+        CancellationToken cancellationToken = default);
 }
