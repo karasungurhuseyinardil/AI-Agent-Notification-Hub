@@ -201,7 +201,7 @@ public sealed class FirstRunInstaller
             }
 
             File.WriteAllText(settingsPath, json, new UTF8Encoding(false));
-            Step("Claude hook'ları", "kuruldu (UserPromptSubmit, Notification, Stop)");
+            Step("Claude hook'ları", $"kuruldu ({string.Join(", ", ClaudeSettingsMerger.Events)})");
         }
         catch (Exception exception)
         {

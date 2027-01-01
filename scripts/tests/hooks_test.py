@@ -107,6 +107,8 @@ class Sandbox:
             "USERPROFILE": str(self.home),
             "HOMEDRIVE": drive,
             "HOMEPATH": path,
+            # Sahte ev dizininde PowerShell önbelleğini çalışma klasörüne, yani depoya yazıyor.
+            "PSModuleAnalysisCachePath": str(self.home / "module-cache"),
             "ATN_URL": f"http://127.0.0.1:{self.api.server.server_port}",
             "ATN_KEY": "test",
         }
@@ -197,6 +199,28 @@ def test_background_turns(kind):
     check(f"{kind} sonraki gerçek istem görev açar", box.api.paths == [CREATE, COMPLETE], box.api.calls)
 
 
+def test_failures_and_interrupts(kind):
+    """API hatası görevi hatalı kapatır; kesinti olayı görevi bir kez kapatır."""
+    box = Sandbox(kind)
+    box.prompt("istem")
+    box.fire("StopFailure", error="rate_limit", last_assistant_message='API Error: "limit" doldu')
+    path, body = box.api.calls[-1]
+    passed = path == COMPLETE and body["success"] is False
+    passed = passed and body["errorMessage"] == 'Claude API hatası (rate_limit): API Error: "limit" doldu'
+    check(f"{kind} API hatası görevi hatalı kapatır", passed, box.api.calls)
+    check(f"{kind} görevin zaman sınırı var", box.api.calls[0][1]["timeoutMinutes"] == 720, box.api.calls[0])
+    box.fire("Stop")
+    check(f"{kind} hatadan sonra devam eden tur sessiz", box.api.paths == [CREATE, COMPLETE], box.api.calls)
+
+    box = Sandbox(kind)
+    box.prompt("istem")
+    box.fire("Interrupt", source="user", reason="stop", via="client")
+    box.fire("UserInterrupt")
+    body = box.api.calls[-1][1]
+    passed = box.api.paths == [CREATE, COMPLETE] and body["success"] and body["interruptedByUser"]
+    check(f"{kind} kesinti görevi bir kez kapatır", passed, box.api.calls)
+
+
 def test_watcher(_):
     """Gözcü iki gerçek kesinti biçimini yakalar, metnin içinde geçen sahtesini yakalamaz."""
     box = Sandbox()
@@ -237,7 +261,7 @@ def test_watcher(_):
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    jobs = [(test, kind) for test in (test_queue, test_prompt_text, test_background_turns) for kind in HOOKS]
+    jobs = [(test, kind) for test in (test_queue, test_prompt_text, test_background_turns, test_failures_and_interrupts) for kind in HOOKS]
     jobs.append((test_watcher, None))
 
     with ThreadPoolExecutor(max_workers=4) as pool:

@@ -15,7 +15,7 @@ namespace AiTaskNotifier.Application.Common;
 public static class ClaudeSettingsMerger
 {
     /// <summary>Hook'un bağlanacağı olaylar. Prompt kipi bu üçlüyle çalışır.</summary>
-    public static readonly string[] Events = ["UserPromptSubmit", "Notification", "Stop"];
+    public static readonly string[] Events = ["UserPromptSubmit", "Notification", "Stop", "StopFailure", "Interrupt"];
 
     private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
 

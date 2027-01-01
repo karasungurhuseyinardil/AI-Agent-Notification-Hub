@@ -553,11 +553,12 @@ context_fields() {
 }
 
 # Oturum görevini açar ya da mevcut olanı geri alır (aynı externalId ikinci görev açmaz).
-# Oturum saatlerce sürebilir: timeoutMinutes=0 zaman aşımını kapatır.
+# Oturum saatlerce sürebilir; yine de sınır var: çöken oturumun görevi açık kalmasın.
+TASK_TIMEOUT_MINUTES=720
 session_task_id() {
   local body
-  body=$(printf '{"title":%s,"externalId":%s,"agentName":"claude-code","kind":"CodeGeneration","timeoutMinutes":0%s%s}' \
-    "$(escape 'Claude Code oturumu')" "$(escape "claude-${SESSION}")" "$(context_fields)" "$(quota_fields)")
+  body=$(printf '{"title":%s,"externalId":%s,"agentName":"claude-code","kind":"CodeGeneration","timeoutMinutes":%s%s%s}' \
+    "$(escape 'Claude Code oturumu')" "$(escape "claude-${SESSION}")" "$TASK_TIMEOUT_MINUTES" "$(context_fields)" "$(quota_fields)")
   post_or_queue /api/tasks "$body"
   field "$ATN_RESPONSE" id
 }
@@ -623,9 +624,9 @@ case "$EVENT" in
     if [ ${#PROMPT_DESC} -gt 3900 ]; then PROMPT_DESC="$(printf '%.3900s' "$PROMPT_DESC")..."; fi
 
     # notify:true — madde alındı bildirimi
-    BODY=$(printf '{"title":%s,"description":%s,"externalId":%s,"agentName":"claude-code","kind":"CodeGeneration","timeoutMinutes":0,"notify":true%s%s%s}' \
+    BODY=$(printf '{"title":%s,"description":%s,"externalId":%s,"agentName":"claude-code","kind":"CodeGeneration","timeoutMinutes":%s,"notify":true%s%s%s}' \
       "$(escape "$SHORT")" "$(escape "$PROMPT_DESC")" \
-      "$(escape "$EXTERNAL_ID")" "$(context_fields)" "$MODEL_FIELD" "$(quota_fields)")
+      "$(escape "$EXTERNAL_ID")" "$TASK_TIMEOUT_MINUTES" "$(context_fields)" "$MODEL_FIELD" "$(quota_fields)")
 
     # API kapalıysa kimlik boş gelir ama istek kuyrukta durur: externalId'yi sakla,
     # sonraki olaylar işaretçiyle bağlansın.
@@ -650,10 +651,42 @@ case "$EVENT" in
       "$(printf '{"status":"Waiting","message":%s,"notify":true}' "$(escape "$MESSAGE")")" > /dev/null
     ;;
 
-  UserInterrupt)
-    # Claude Code kullanıcı kesintisinde hiçbir hook çalıştırmaz; bu olayı atn-watch.ps1
-    # üretir (oturum kaydına düşen "[Request interrupted by user]" satırını görünce).
-    #
+  StopFailure)
+    # Tur API hatasıyla bitti (kota, sunucu hatası, oturum düşmesi): Stop çalışmaz.
+    if [ -f "$BACKGROUND_MARKER" ]; then rm -f "$BACKGROUND_MARKER"; finish; fi
+
+    read_usage "$(state_usage_line)"
+    TASK_REF=$(resolve_task_ref)
+    [ -n "$TASK_REF" ] || finish
+
+    REASON=$(field "$PAYLOAD" error)
+    DETAIL=$(field "$PAYLOAD" last_assistant_message)
+    [ -n "$DETAIL" ] || DETAIL=$(field "$PAYLOAD" error_details)
+    MESSAGE="Claude API hatası (${REASON:-unknown})"
+    [ -n "$DETAIL" ] && MESSAGE="${MESSAGE}: ${DETAIL}"
+
+    COMPLETE=$(printf '{"success":false,"errorMessage":%s' "$(escape "${MESSAGE:0:1000}")")
+    [ -n "$CHANGED" ] && COMPLETE+=$(printf ',"changedFileCount":%s' "$CHANGED")
+    COMPLETE+=$(usage_fields)
+    COMPLETE+=$(quota_fields)
+    COMPLETE+='}'
+    post_or_queue "/api/tasks/${TASK_REF}/complete" "$COMPLETE" > /dev/null
+    rm -f "$STATE_FILE"
+
+    # Claude Code kota açılınca tura kendiliğinden devam edebilir. O turun Stop'u sessiz
+    # geçmeli: yoksa boş bir görev açıp tüketimi baştan sayardı.
+    mkdir -p "${ATN_HOME}/state"
+    : > "$BACKGROUND_MARKER"
+    ;;
+
+  Interrupt|UserInterrupt)
+    # Interrupt'ı yeni Claude Code sürümleri kendisi yollar. UserInterrupt'ı atn-watch.ps1
+    # üretir: eski sürümler kesintide hiçbir hook çalıştırmıyor. İkisi birden gelirse
+    # ikincisi açık görev bulamaz ve sessizce çıkar.
+    if [ "$EVENT" = "Interrupt" ]; then
+      log "kesinti olayi: kaynak=$(field "$PAYLOAD" source) neden=$(field "$PAYLOAD" reason) yol=$(field "$PAYLOAD" via)"
+    fi
+
     # resolve_task_ref bilerek kullanılmıyor: açık istem görevi yoksa o çağrı bomboş bir
     # oturum görevi açar ve anında kapatırdı.
     read_usage "$(state_usage_line)"

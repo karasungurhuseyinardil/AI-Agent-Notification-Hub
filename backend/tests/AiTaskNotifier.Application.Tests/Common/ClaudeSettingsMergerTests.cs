@@ -10,14 +10,14 @@ public sealed class ClaudeSettingsMergerTests
     private const string Command = @"powershell -NoProfile -File ""C:\atn\agent-scripts\claude\atn-hook.ps1""";
 
     [Fact]
-    public void Bos_dosyaya_uc_olayi_da_ekler()
+    public void Bos_dosyaya_butun_olaylari_ekler()
     {
         var (json, changed) = ClaudeSettingsMerger.AddHooks(null, Command);
 
         changed.ShouldBeTrue();
 
         var hooks = JsonNode.Parse(json)!["hooks"]!.AsObject();
-        hooks.Count.ShouldBe(3);
+        hooks.Count.ShouldBe(ClaudeSettingsMerger.Events.Length);
 
         foreach (var name in ClaudeSettingsMerger.Events)
         {
@@ -88,6 +88,6 @@ public sealed class ClaudeSettingsMergerTests
         var (json, changed) = ClaudeSettingsMerger.AddHooks("""{ "hooks": "yanlis" }""", Command);
 
         changed.ShouldBeTrue();
-        JsonNode.Parse(json)!["hooks"]!.AsObject().Count.ShouldBe(3);
+        JsonNode.Parse(json)!["hooks"]!.AsObject().Count.ShouldBe(ClaudeSettingsMerger.Events.Length);
     }
 }

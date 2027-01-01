@@ -113,6 +113,8 @@ Hook script'i Claude Code'un işini göreve bağlar. **İki kip vardır; hangisi
 | `SessionStart` | Oturum başına tek görev açılır (oturum kipi) |
 | `Notification` | Görev `Waiting` olur ve **bildirim gider** — Claude izin/girdi bekliyor |
 | `Stop` | Görev başarıyla kapanır, **"Görev tamamlandı" bildirimi gider**, değişen dosya sayısı yazılır |
+| `StopFailure` | Tur API hatasıyla bitti (kota, sunucu hatası): görev **hatalı** kapanır, bildirim gider |
+| `Interrupt` | Yanıtı siz durdurdunuz: görev "Kullanıcı durdurdu" diye kapanır (bkz. [Kesintiler](#kesintiler)) |
 | `SessionEnd` | Görev hâlâ açıksa kapatılır |
 
 Prompt kipinde döngü şudur: madde yazarsınız → 🔵 "Görev başladı" → (gerekirse 🟡 "Görev
@@ -171,6 +173,26 @@ yazın:
       }
     ],
     "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:/path/to/AI-Agent-Notification-Hub/scripts/claude/atn-hook.ps1\""
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:/path/to/AI-Agent-Notification-Hub/scripts/claude/atn-hook.ps1\""
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
       {
         "hooks": [
           {
@@ -238,23 +260,24 @@ macOS/Linux'ta komut yerine:
 - **Türkçe istemler bozulmaz.** PowerShell 5.1 stdin'i konsolun OEM kod sayfasıyla çözer
   (Türkçe Windows'ta `ibm857`), Claude Code ise UTF-8 gönderir; hook bu çözümü geri sarıp
   metni UTF-8 olarak yeniden okur. Yoksa görev başlıkları `gÃ¶rev` diye kaydedilir.
-- Oturum görevlerinde `timeoutMinutes = 0`: bir Claude oturumu saatlerce açık kalabilir,
-  zaman aşımı gözcüsü bunlara dokunmaz.
+- Görevler `timeoutMinutes = 720` ile açılır: 12 saat sinyal gelmezse oturum çökmüş sayılır
+  ve görev zaman aşımına düşer.
+- **API hatasından sonra kendiliğinden süren tur sessizdir.** Görev `StopFailure` ile zaten
+  kapanmıştır; devam eden turun `Stop` olayı ikinci bir görev ya da bildirim üretmez.
 - Teşhis için hook stderr'e tek satır hata yazar (`claude --debug` ile görürsünüz) ve
   `~/.atn/hook.log` dosyasına kuyruk hareketlerini yazar.
 
 ### Kesintiler
 
-Yanıtı durdurma düğmesiyle (ya da Esc / Ctrl+C) kestiğinizde **Claude Code hiçbir hook
-çalıştırmaz**. `Stop` olayının belgeleri bunu açıkça söyler: *"Does not run if the stoppage
-occurred due to a user interrupt."* Kullanıcı kesintisi için ayrı bir olay da yok
-([#9516](https://github.com/anthropics/claude-code/issues/9516),
-[#45289](https://github.com/anthropics/claude-code/issues/45289) hâlâ açık istekler).
+Yanıtı durdurma düğmesiyle (ya da Esc / Ctrl+C) kestiğinizde `Stop` olayı çalışmaz. Yeni
+Claude Code sürümleri bunun yerine `Interrupt` olayını yollar; hook görevi onunla kapatır ve
+`~/.atn/hook.log` dosyasına `kesinti olayi` satırı yazar.
 
-Sonuç: görev sunucuda sonsuza dek "çalışıyor" görünür ve telefona bildirim düşmez.
+Eski sürümlerde bu olay yoktur: görev açık kalır ve telefona bildirim düşmez. Günlükte o
+satırı görmüyorsanız gözcüyü kurun. İkisi birden çalışırsa sorun olmaz; ikinci gelen açık
+görev bulamaz ve sessizce çıkar.
 
-`claude/atn-watch.ps1` bu boşluğu kapatır. Kesintinin tek güvenilir izi oturum kaydına
-düşen şu satırdır:
+`claude/atn-watch.ps1` oturum kaydına düşen şu satırı arar:
 
 ```json
 {"type":"user","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user]"}]}}

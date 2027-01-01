@@ -23,6 +23,8 @@
       SessionStart      oturum görevi açar (oturum kipi)
       Notification      görevi Waiting yapar ve BİLDİRİM GÖNDERİR (Claude sizi bekliyor)
       Stop              görevi başarıyla kapatır ve bildirim gönderir
+      StopFailure       görevi hatalı kapatır: tur API hatasıyla bitti
+      Interrupt         görevi "Kullanıcı durdurdu" diye kapatır
       SessionEnd        görev hâlâ açıksa kapatır
 
     API kapalıyken olay kaybolmaz: istek ~/.atn/queue altına yazılır ve API'ye ulaşılan
@@ -68,6 +70,9 @@ $AtnLog = Join-Path $AtnHome 'hook.log'
 # Kuyruk sınırsız büyümesin: API günlerce kapalı kalsa bile disk şişmesin.
 $AtnQueueMaxItems = 200
 $AtnQueueMaxAgeDays = 7
+
+# Uzun işler saatlerce sürebilir; yine de sınır var: çöken oturumun görevi açık kalmasın.
+$AtnTaskTimeoutMinutes = 720
 
 function Write-AtnLog([string]$Message) {
     try {
@@ -665,7 +670,7 @@ try {
             agentName      = 'claude-code'
             machineName    = $env:COMPUTERNAME
             kind           = 'CodeGeneration'
-            timeoutMinutes = 0        # oturum saatlerce sürebilir; zaman aşımı kapalı
+            timeoutMinutes = $AtnTaskTimeoutMinutes
         }
 
         foreach ($pair in $git.GetEnumerator()) {
@@ -716,7 +721,7 @@ try {
                 agentName      = 'claude-code'
                 machineName    = $env:COMPUTERNAME
                 kind           = 'CodeGeneration'
-                timeoutMinutes = 0
+                timeoutMinutes = $AtnTaskTimeoutMinutes
                 notify         = $true    # madde alındı bildirimi
             }
 
@@ -783,12 +788,43 @@ try {
             Clear-PromptState $sessionId
         }
 
-        'UserInterrupt' {
-            # Claude Code interrupt anında hiçbir hook çalıştırmıyor (Stop olayı belgelerde
-            # açıkça "kullanıcı kesintisinde çalışmaz" diyor). Bu olayı atn-watch.ps1
-            # üretiyor: transcript'e düşen "[Request interrupted by user]" satırını görür
-            # görmez bu script'i bu olay adıyla çağırır.
-            #
+        'StopFailure' {
+            # Tur API hatasıyla bitti (kota, sunucu hatası, oturum düşmesi): Stop çalışmaz.
+            if (Clear-BackgroundMarker $sessionId) { exit 0 }
+
+            $state = Get-PromptState $sessionId
+            $cursor = if ($state) { $state.usageLine } else { 0 }
+            $taskRef = Resolve-TaskRef
+
+            $reason = if ($payload.error) { [string]$payload.error } else { 'unknown' }
+            $detail = if ($payload.last_assistant_message) { [string]$payload.last_assistant_message } else { [string]$payload.error_details }
+            $message = "Claude API hatası ($reason)"
+            if ($detail) { $message += ": $detail" }
+            if ($message.Length -gt 1000) { $message = $message.Substring(0, 1000) }
+
+            $complete = @{ success = $false; errorMessage = $message }
+            if ($null -ne $changedFileCount) { $complete.changedFileCount = $changedFileCount }
+
+            Add-UsageFields $complete (Get-TranscriptUsage $transcriptPath $cursor)
+            Add-QuotaMetadata $complete
+
+            Invoke-AtnOrQueue -Config $config -Method Post -Path "/api/tasks/$taskRef/complete" -Body $complete | Out-Null
+            Clear-PromptState $sessionId
+
+            # Claude Code kota açılınca tura kendiliğinden devam edebilir. O turun Stop'u
+            # sessiz geçmeli: yoksa boş bir görev açıp tüketimi baştan sayardı.
+            [IO.File]::WriteAllText((Get-BackgroundMarkerPath $sessionId), '')
+        }
+
+        { $_ -in 'Interrupt', 'UserInterrupt' } {
+            # Interrupt'ı yeni Claude Code sürümleri kendisi yollar. UserInterrupt'ı
+            # atn-watch.ps1 üretir: eski sürümler kesintide hiçbir hook çalıştırmıyor, gözcü
+            # transcript'e düşen "[Request interrupted by user]" satırını arıyor. İkisi birden
+            # gelirse ikincisi açık görev bulamaz ve sessizce çıkar.
+            if ($event -eq 'Interrupt') {
+                Write-AtnLog "kesinti olayi: kaynak=$($payload.source) neden=$($payload.reason) yol=$($payload.via)"
+            }
+
             # Resolve-TaskRef bilerek kullanılmıyor: açık bir istem görevi yoksa o çağrı
             # bomboş bir "Claude Code oturumu" görevi açar ve anında kapatırdı.
             $taskRef = Get-PromptTaskRef $sessionId
