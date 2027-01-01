@@ -134,7 +134,7 @@ istek yeni kayıt açmaz, mevcut görevi döner.
   "status": "Running",            // varsayılan Running
   "priority": "Default",          // Min|Low|Default|High|Urgent
   "externalId": "session-42",     // idempotency anahtarı
-  "project": "Cosmalyze",
+  "project": "AcmeStore",
   "branch": "main",
   "commitSha": "abc1234",
   "machineName": "ARDIL-PC",
@@ -225,7 +225,7 @@ Yetki: `TaskRead`
 |---|---|
 | `status` | `Succeeded` |
 | `kind` | `Build` |
-| `project`, `branch`, `agentName` | `Cosmalyze` |
+| `project`, `branch`, `agentName` | `AcmeStore` |
 | `externalId` | tam eşleşme; benzersiz olduğu için en çok bir sonuç döner |
 | `onlyActive` | `true` — yalnızca çalışanlar |
 | `from`, `to` | ISO-8601 tarih |
@@ -418,7 +418,7 @@ Kayıtlı sağlayıcıların kanal listesi: `["Ntfy"]`
 `minimumPriority` çağıranın `notify` isteğini de bağlar: eşiğin altındaki bildirim, agent
 açıkça istese bile gönderilmez. Başlangıç bildirimleri (`Low`) böyle susturulur.
 
-**Sağlayıcısı yazılmış kanallar:** `Ntfy`, `GitHub`, `GitLab`. Diğer değerler kaydedilebilir
+**Sağlayıcısı yazılmış kanallar:** `Ntfy`, `GitHub`, `GitLab`, `MobileApp`. Diğer değerler kaydedilebilir
 ama bildirim üretmez.
 
 #### GitHub / GitLab yorum kanalı
@@ -447,6 +447,23 @@ Görev sonucunu pull request / merge request'e yorum olarak yazar.
 - Yorum geri çekilmez. Görev silinse bile PR'daki yorum kalır — insanların okuduğu tartışmayı
   geriye dönük değiştirmek doğru olmazdı.
 
+### Mobil cihazlar — yetki: `TaskRead`
+
+Her telefon `MobileApp` türünde bir kanaldır; panelde adı, öncelik eşiği ve tetikleyicileri
+diğer kanallar gibi değiştirilir. Kaydı uygulama açar.
+
+| Uç nokta | İş |
+|---|---|
+| `GET /api/devices/push-config` | Uygulamanın Firebase istemci ayarları. Sunucuda Firebase yoksa `{ "enabled": false }` |
+| `POST /api/devices` | Telefonu kaydet: `{ "token": "<Firebase kurulum kimliği>", "name": "Pixel 7", "platform": "android" }` |
+| `DELETE /api/devices/{id}` | Kaydı sil |
+| `POST /api/devices/{id}/test` | Yalnızca bu telefona deneme bildirimi |
+
+- Kayıt tekrarlanabilir: aynı telefon ikinci kez kaydolunca ad ve duraklatma korunur.
+- Telefon başka bir hesapla kaydolursa önceki hesabın kaydı silinir; eski sahibin bildirimleri
+  o telefona düşmez.
+- Firebase hedefin artık var olmadığını söylerse kanal kendiliğinden kapatılır.
+
 ---
 
 ## API Anahtarları — yetki: `Admin`
@@ -456,6 +473,7 @@ Görev sonucunu pull request / merge request'e yorum olarak yazar.
 | `POST /api/api-keys` | Üret. Ham anahtar **yalnızca bu yanıtta** döner. |
 | `GET /api/api-keys` | Listele (maskeli) |
 | `DELETE /api/api-keys/{id}` | İptal et |
+| `DELETE /api/api-keys/current` | İsteği yapan anahtarı iptal eder. Yetki: `TaskRead`; mobil uygulama çıkışta çağırır. |
 
 `{ "name": "claude-code", "scopes": "Agent", "expiresAt": null }`
 

@@ -63,8 +63,9 @@ services:
       Notifications__Ntfy__Topic: ${ATN_NTFY_TOPIC:-}
 
       Swagger__AlwaysOn: "true"
+    # Yukarıdaki varsayılan parola ve anahtar herkesçe biliniyor: port ağa açılmaz.
     ports:
-      - "5130:8080"
+      - "127.0.0.1:5130:8080"
     volumes:
       - api-logs:/app/logs
     healthcheck:

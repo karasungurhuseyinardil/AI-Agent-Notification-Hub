@@ -146,15 +146,21 @@ iki farklı dosya adına çözülür ve görev bir daha bulunamazdı. `-creplace
 
 ---
 
-## Sprint 6 — Flutter Mobil
+## Sprint 6 — Flutter Mobil (Android)
 
 Çıktı: cepte native uygulama.
 
-- Material 3, dark-first, Riverpod, Dio + interceptor
-- API key ile login, secure storage
-- Dashboard, task list, task detail, notification geçmişi
-- ntfy topic subscribe ile canlı push
-- Pull-to-refresh, offline cache
+- [x] E-posta + parola ya da API anahtarıyla giriş. Parola saklanmaz; telefona özel, panelden
+      iptal edilebilen bir anahtar alınır ve Keystore ile şifreli durur
+- [x] Özet (son 12 saatin zaman şeridi), görev listesi, ayrıntı, bildirim geçmişi, ayarlar
+- [x] Uygulama açıkken canlı akış (SSE), çek-yenile, sunucuya ulaşılamayınca son veri
+- [x] Backend: `MobileApp` kanalı, `/api/devices`, FCM HTTP v1 sağlayıcısı
+- [x] Firebase ayarı uygulamaya gömülmez, sunucudan gelir: herkes kendi projesini kullanır
+- [ ] Gerçek bir Firebase projesiyle uçtan uca bildirim denemesi
+- [ ] iOS
+
+**ntfy yerine neden FCM:** ntfy'nin canlı aboneliği uygulamanın arka planda sürekli açık
+bağlantı tutmasını ister; Android bunu kısıtlar, pil tüketir. ntfy kanalı seçenek olarak kalır.
 
 ---
 

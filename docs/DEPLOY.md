@@ -232,6 +232,13 @@ Görev Zamanlayıcı görevi varsa kaldırabilirsiniz.
 Unregister-ScheduledTask -TaskName 'AI Task Notifier Backend' -Confirm:$false
 ```
 
+### Android uygulamasını bağlama (isteğe bağlı)
+
+Uygulama girişte yalnızca sunucu adresini ister. Anlık bildirim için bir Firebase projesi
+gerekir; adımlar [mobile/README.md](../mobile/README.md#anlık-bildirim-firebase) içinde. Render'da
+dört değişken girilir: `Notifications__Fcm__ServiceAccountJson`, `Notifications__Fcm__Client__AppId`,
+`Notifications__Fcm__Client__ApiKey`, `Notifications__Fcm__Client__SenderId`.
+
 ---
 
 ## 5. Sonraki dağıtımlar
@@ -269,10 +276,11 @@ döner — grafikteki boşluklar kesinti değil, uyku olabilir.
   sınırı vardır.
 - **API anahtarları ayrı bir yol.** Hook'lar ve `atn` CLI'ı `X-Api-Key` ile gelir, panel
   oturumuyla ilgileri yoktur. Anahtar sızarsa panelden iptal edilir; oturumunuz etkilenmez.
-- **Kayıt açıktır.** Panel adresini bilen herkes hesap açabilir. Açılan hesap her zaman
-  üye rolündedir ve yalnızca kendi verisini görür; kimse başkasının görevlerine
-  erişemez. Kötüye kullanım görürseniz `Security__AllowRegistration=false` yapın —
-  mevcut hesaplar etkilenmez. Kayıt denemeleri IP başına dakikada 10 istekle sınırlıdır.
+- **Kayıt kapalıdır.** `render.yaml` `Security__AllowRegistration=false` verir; hesapları
+  yönetici açar. Blueprint'i daha önce kurduysanız değer Render panelinde `true` kalmış
+  olabilir, oradan kontrol edin. Açarsanız adresi bilen herkes hesap açabilir; açılan hesap
+  üye rolündedir ve yalnızca kendi verisini görür. Kayıt denemeleri IP başına dakikada 10
+  istekle sınırlıdır.
 - **ntfy konu adı hâlâ bir paroladır.** Konuyu bilen herkes bildirimlerinizi okuyabilir.
   Bu, uygulamanın kimlik doğrulamasından bağımsızdır.
 - **Swagger varsayılan olarak kapalı.** Yalnızca `ASPNETCORE_ENVIRONMENT=Development`
@@ -283,7 +291,7 @@ döner — grafikteki boşluklar kesinti değil, uyku olabilir.
 
 Kurulum çok kullanıcılıdır: görevler, API anahtarları ve bildirim kanalları yalnızca
 sahibine görünür, yönetici dâhil kimse başkasının verisini göremez. Hesapları panelin
-**Kullanıcılar** ekranından yönetici açar; ayrıntı: [README](../README.md#çok-kullanıcı).
+**Kullanıcılar** ekranından yönetici açar; ayrıntı: [README](../README.tr.md#çok-kullanıcı).
 
 Yükseltme yapıyorsanız migration mevcut kayıtları var olan ilk kullanıcıya bağlar ve o
 hesabı yönetici yapar — panelde bir şey kaybolmaz.

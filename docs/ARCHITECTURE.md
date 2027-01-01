@@ -221,6 +221,7 @@ AI Agent Notification Hub/
 │  │  ├─ AiTaskNotifier.Infrastructure/
 │  │  │  ├─ Persistence/       AppDbContext, Configurations/, Repositories/, Migrations/
 │  │  │  ├─ Notifications/     NtfyNotificationProvider, Dispatcher, Resolver
+│  │  │  │  ├─ Fcm/            mobil uygulamaya Firebase (HTTP v1) gönderimi
 │  │  │  │  └─ Git/            GitHub/GitLab PR yorum sağlayıcıları
 │  │  │  ├─ Maintenance/       DataRetentionService, DatabaseBackupService + zamanlayıcı
 │  │  │  ├─ Realtime/          TaskEventStream (bellek içi SSE yayını)
@@ -246,6 +247,7 @@ AI Agent Notification Hub/
 │  └─ service/                 oturum açılışında başlatan Görev Zamanlayıcı kurulumu
 ├─ editor/vscode/              VS Code eklentisi (Sprint 7)
 ├─ web/                        React + Vite (Sprint 3)
+├─ mobile/                     Flutter Android uygulaması (Sprint 6)
 ├─ Dockerfile                  panel + API tek kapsayıcıda (Sprint 5)
 ├─ docker-compose.yml          yerel yığın: API + PostgreSQL (Sprint 9)
 └─ render.yaml                 Render Blueprint (Sprint 5)
