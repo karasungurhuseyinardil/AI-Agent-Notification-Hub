@@ -14,7 +14,7 @@ namespace AiTaskNotifier.Application.Common;
 /// </remarks>
 public static class ClaudeSettingsMerger
 {
-    /// <summary>Hook'un bağlanacağı olaylar. Prompt kipi bu üçlüyle çalışır.</summary>
+    /// <summary>Hook'un bağlanacağı olaylar. Prompt kipi bunlarla çalışır.</summary>
     public static readonly string[] Events = ["UserPromptSubmit", "Notification", "Stop", "StopFailure", "Interrupt"];
 
     private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
@@ -57,14 +57,15 @@ public static class ClaudeSettingsMerger
                 continue;
             }
 
-            matchers.Add(new JsonObject
+            var entry = new JsonObject { ["type"] = "command", ["command"] = command };
+
+            // Claude Code hook'un bitmesini beklemesin. Interrupt'ta bu ayar yok sayılıyor.
+            if (eventName != "Interrupt")
             {
-                ["hooks"] = new JsonArray(new JsonObject
-                {
-                    ["type"] = "command",
-                    ["command"] = command,
-                }),
-            });
+                entry["async"] = true;
+            }
+
+            matchers.Add(new JsonObject { ["hooks"] = new JsonArray(entry) });
 
             changed = true;
         }

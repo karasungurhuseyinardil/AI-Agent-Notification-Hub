@@ -135,6 +135,8 @@ export interface CompleteTaskRunRequest {
   notify?: boolean | null;
   /** Yanıtı kullanıcı yarıda kestiyse true. */
   interruptedByUser?: boolean | null;
+  /** Olayın gerçekleştiği an. Olayı biriktirip sonra yollayan istemciler verir; verilmezse isteğin geldiği an sayılır. */
+  occurredAt?: string | null;
 }
 
 /** Yeni API anahtarı isteği. */
@@ -197,6 +199,8 @@ export interface CreateTaskRunRequest {
   timeoutMinutes?: number | null;
   /** Görev açılışında bildirim gönderilsin mi. */
   notify: boolean;
+  /** Olayın gerçekleştiği an. Olayı biriktirip sonra yollayan istemciler verir; verilmezse isteğin geldiği an sayılır. */
+  occurredAt?: string | null;
 }
 
 /** Yeni kullanıcı isteği. Yalnızca AiTaskNotifier.Domain.Enums.UserRole.Admin çağırabilir. */
@@ -852,6 +856,8 @@ export interface UpdateTaskStatusRequest {
   errorMessage?: string | null;
   /** Bildirim davranışı: true zorla gönder, false hiç gönderme, null varsayılan kural (yalnızca terminal durumlarda gönder). */
   notify?: boolean | null;
+  /** Olayın gerçekleştiği an. Olayı biriktirip sonra yollayan istemciler verir; verilmezse isteğin geldiği an sayılır. */
+  occurredAt?: string | null;
 }
 
 /** Kullanıcı güncelleme isteği. Verilmeyen alanlar değişmez. */

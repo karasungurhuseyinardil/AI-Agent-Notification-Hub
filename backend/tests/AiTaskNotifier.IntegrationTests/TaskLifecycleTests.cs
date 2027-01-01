@@ -71,6 +71,46 @@ public sealed class TaskLifecycleTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Gec_ulasan_olaylar_gerceklestikleri_zamanla_yazilir()
+    {
+        var startedAt = DateTimeOffset.UtcNow.AddHours(-3);
+        var task = await CreateTaskAsync(new { title = "Çevrimdışı", occurredAt = startedAt });
+        task.StartedAt.ShouldBe(startedAt, TimeSpan.FromMilliseconds(1));
+
+        var completed = await (await _client.PostJsonAsync(
+                $"/api/tasks/{task.Id}/complete",
+                new { success = true, occurredAt = startedAt.AddMinutes(4) }))
+            .ReadAsync<TaskRunDetailResponse>();
+
+        completed.DurationMs.ShouldNotBeNull().ShouldBeInRange(239_990, 240_010);
+    }
+
+    [Fact]
+    public async Task Olay_zamani_gorevin_baslangicindan_once_olamaz()
+    {
+        var task = await CreateTaskAsync();
+
+        var completed = await (await _client.PostJsonAsync(
+                $"/api/tasks/{task.Id}/complete",
+                new { success = true, occurredAt = DateTimeOffset.UtcNow.AddHours(-1) }))
+            .ReadAsync<TaskRunDetailResponse>();
+
+        completed.DurationMs.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(-24 * 8)]
+    public async Task Gelecekteki_ya_da_cok_eski_olay_zamani_422_doner(int hours)
+    {
+        var response = await _client.PostJsonAsync(
+            "/api/tasks",
+            new { title = "Saat hatası", occurredAt = DateTimeOffset.UtcNow.AddHours(hours) });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+    }
+
+    [Fact]
     public async Task Ayni_externalId_ikinci_kez_gorev_acmaz()
     {
         var externalId = $"idem-{Guid.NewGuid():N}";

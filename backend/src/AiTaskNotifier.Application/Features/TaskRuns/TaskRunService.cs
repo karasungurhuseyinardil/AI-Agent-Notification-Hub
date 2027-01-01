@@ -117,6 +117,23 @@ public sealed class TaskRunService : ITaskRunService
         task.CostUsd = _costs.Calculate(usage) ?? task.CostUsd;
     }
 
+    /// <summary>
+    /// Olayın işleneceği an. Geç ulaşan olay kendi zamanıyla yazılır, yoksa görevin süresi
+    /// bekleme kadar uzun görünürdü. Zaman geriye akmaz: görevin son sinyalinden eskisi ve
+    /// saati ileri olan istemcinin gelecekteki anı sınıra çekilir.
+    /// </summary>
+    private DateTimeOffset ResolveMoment(DateTimeOffset? occurredAt, DateTimeOffset? notBefore = null)
+    {
+        var now = _clock.UtcNow;
+
+        if (occurredAt is null || occurredAt > now)
+        {
+            return now;
+        }
+
+        return occurredAt < notBefore ? notBefore.Value : occurredAt.Value.ToUniversalTime();
+    }
+
     /// <inheritdoc />
     public async Task<TaskRunDetailResponse> CreateAsync(
         CreateTaskRunRequest request,
@@ -153,7 +170,7 @@ public sealed class TaskRunService : ITaskRunService
             }
         }
 
-        var now = _clock.UtcNow;
+        var now = ResolveMoment(request.OccurredAt);
 
         var task = new TaskRun
         {
@@ -300,7 +317,7 @@ public sealed class TaskRunService : ITaskRunService
 
         var task = await LoadAsync(id, cancellationToken).ConfigureAwait(false);
         var previous = task.Status;
-        var now = _clock.UtcNow;
+        var now = ResolveMoment(request.OccurredAt, task.LastHeartbeatAt);
 
         var transition = task.ApplyStatus(next, now, request.Message);
         await TrackTransitionAsync(transition, cancellationToken).ConfigureAwait(false);
@@ -356,7 +373,7 @@ public sealed class TaskRunService : ITaskRunService
 
         var task = await LoadAsync(id, cancellationToken).ConfigureAwait(false);
         var previous = task.Status;
-        var now = _clock.UtcNow;
+        var now = ResolveMoment(request.OccurredAt, task.LastHeartbeatAt);
 
         task.Summary = request.Summary ?? task.Summary;
         task.ErrorMessage = request.ErrorMessage ?? task.ErrorMessage;

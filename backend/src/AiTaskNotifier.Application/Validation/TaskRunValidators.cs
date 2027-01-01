@@ -3,6 +3,21 @@ using FluentValidation;
 
 namespace AiTaskNotifier.Application.Validation;
 
+/// <summary>Olay zamanının ortak kuralı.</summary>
+internal static class OccurredAtRule
+{
+    /// <summary>Hook kuyruğu olayları en fazla bu kadar saklar.</summary>
+    private static readonly TimeSpan MaximumAge = TimeSpan.FromDays(7);
+
+    /// <summary>İstemci saatinin sunucudan ileri olabileceği pay.</summary>
+    private static readonly TimeSpan ClockSkew = TimeSpan.FromMinutes(5);
+
+    public static void MustBeRecent<T>(this IRuleBuilder<T, DateTimeOffset?> rule) =>
+        rule.Must(value => value is null
+                           || (value <= DateTimeOffset.UtcNow + ClockSkew && value >= DateTimeOffset.UtcNow - MaximumAge))
+            .WithMessage("Olay zamanı gelecekte ya da 7 günden eski olamaz.");
+}
+
 /// <summary>Yeni görev isteğini doğrular.</summary>
 public sealed class CreateTaskRunRequestValidator : AbstractValidator<CreateTaskRunRequest>
 {
@@ -22,6 +37,7 @@ public sealed class CreateTaskRunRequestValidator : AbstractValidator<CreateTask
         RuleFor(request => request.AgentName).MaximumLength(200);
         RuleFor(request => request.AiModel).MaximumLength(200);
         RuleFor(request => request.PromptName).MaximumLength(200);
+        RuleFor(request => request.OccurredAt).MustBeRecent();
 
         RuleFor(request => request.TimeoutMinutes)
             .InclusiveBetween(0, 10080) // en fazla bir hafta
@@ -72,6 +88,7 @@ public sealed class UpdateTaskStatusRequestValidator : AbstractValidator<UpdateT
             .MaximumLength(50);
 
         RuleFor(request => request.Message).MaximumLength(4000);
+        RuleFor(request => request.OccurredAt).MustBeRecent();
         RuleFor(request => request.ErrorMessage).MaximumLength(4000);
     }
 }
@@ -85,6 +102,7 @@ public sealed class CompleteTaskRunRequestValidator : AbstractValidator<Complete
         RuleFor(request => request.Summary).MaximumLength(4000);
         RuleFor(request => request.ErrorMessage).MaximumLength(4000);
         RuleFor(request => request.ErrorFile).MaximumLength(500);
+        RuleFor(request => request.OccurredAt).MustBeRecent();
         RuleFor(request => request.ErrorLine).GreaterThan(0).When(r => r.ErrorLine.HasValue);
         RuleFor(request => request.ChangedFileCount).GreaterThanOrEqualTo(0).When(r => r.ChangedFileCount.HasValue);
         RuleFor(request => request.TestsPassed).GreaterThanOrEqualTo(0).When(r => r.TestsPassed.HasValue);

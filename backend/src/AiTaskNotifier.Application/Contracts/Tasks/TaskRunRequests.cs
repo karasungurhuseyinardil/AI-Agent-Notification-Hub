@@ -25,6 +25,10 @@ namespace AiTaskNotifier.Application.Contracts.Tasks;
 /// zaman aşımı devre dışı.
 /// </param>
 /// <param name="Notify">Görev açılışında bildirim gönderilsin mi.</param>
+/// <param name="OccurredAt">
+/// Olayın gerçekleştiği an. Olayı biriktirip sonra yollayan istemciler verir; verilmezse
+/// isteğin geldiği an sayılır.
+/// </param>
 public sealed record CreateTaskRunRequest(
     string Title,
     string? Description = null,
@@ -41,7 +45,8 @@ public sealed record CreateTaskRunRequest(
     string? PromptName = null,
     Dictionary<string, string>? Metadata = null,
     int? TimeoutMinutes = null,
-    bool Notify = false);
+    bool Notify = false,
+    DateTimeOffset? OccurredAt = null);
 
 /// <summary>
 /// Görevin bağlam ve sayaç alanlarını günceller. <see langword="null"/> alanlar dokunulmadan bırakılır.
@@ -95,11 +100,16 @@ public sealed record UpdateTaskRunRequest(
 /// Bildirim davranışı: <see langword="true"/> zorla gönder, <see langword="false"/> hiç gönderme,
 /// <see langword="null"/> varsayılan kural (yalnızca terminal durumlarda gönder).
 /// </param>
+/// <param name="OccurredAt">
+/// Olayın gerçekleştiği an. Olayı biriktirip sonra yollayan istemciler verir; verilmezse
+/// isteğin geldiği an sayılır.
+/// </param>
 public sealed record UpdateTaskStatusRequest(
     string Status,
     string? Message = null,
     string? ErrorMessage = null,
-    bool? Notify = null);
+    bool? Notify = null,
+    DateTimeOffset? OccurredAt = null);
 
 /// <summary>
 /// Görevi sonlandırma isteği.
@@ -125,6 +135,10 @@ public sealed record UpdateTaskStatusRequest(
 /// <param name="Metadata">Serbest biçimli ek veri.</param>
 /// <param name="Notify">Bildirim gönderilsin mi. Varsayılan: evet.</param>
 /// <param name="InterruptedByUser">Yanıtı kullanıcı yarıda kestiyse <see langword="true"/>.</param>
+/// <param name="OccurredAt">
+/// Olayın gerçekleştiği an. Olayı biriktirip sonra yollayan istemciler verir; verilmezse
+/// isteğin geldiği an sayılır.
+/// </param>
 public sealed record CompleteTaskRunRequest(
     bool Success = true,
     string? Summary = null,
@@ -142,7 +156,8 @@ public sealed record CompleteTaskRunRequest(
     string? AiModel = null,
     Dictionary<string, string>? Metadata = null,
     bool? Notify = null,
-    bool? InterruptedByUser = null);
+    bool? InterruptedByUser = null,
+    DateTimeOffset? OccurredAt = null);
 
 /// <summary>Görev iptal isteği.</summary>
 /// <param name="Reason">İptal gerekçesi.</param>

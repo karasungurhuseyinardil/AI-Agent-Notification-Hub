@@ -21,8 +21,9 @@ public sealed class ClaudeSettingsMergerTests
 
         foreach (var name in ClaudeSettingsMerger.Events)
         {
-            hooks[name]!.AsArray()[0]!["hooks"]!.AsArray()[0]!["command"]!.GetValue<string>()
-                .ShouldBe(Command);
+            var entry = hooks[name]!.AsArray()[0]!["hooks"]!.AsArray()[0]!;
+            entry["command"]!.GetValue<string>().ShouldBe(Command);
+            (entry["async"]?.GetValue<bool>() ?? false).ShouldBe(name != "Interrupt");
         }
     }
 

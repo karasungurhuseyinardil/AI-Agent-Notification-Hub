@@ -147,6 +147,10 @@ istek yeni kayıt açmaz, mevcut görevi döner.
 }
 ```
 
+**Olay zamanı.** Olayları biriktirip sonra yollayan istemciler `occurredAt` (ISO 8601)
+verebilir; görev açma, `/status` ve `/complete` isteklerinde geçerlidir. Verilmezse isteğin
+geldiği an sayılır. Gelecekteki ya da 7 günden eski değer `422` döner.
+
 **Zaman aşımı.** Görev `timeoutMinutes` boyunca (varsayılan:
 `Tasks:Monitoring:DefaultTimeoutMinutes`, 120 dk) durum güncellemesi veya log göndermezse
 arka plandaki gözcü onu `TimedOut` yapar ve bildirir. Çöken bir agent'ın görevi böylece

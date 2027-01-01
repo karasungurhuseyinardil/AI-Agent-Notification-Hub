@@ -2207,6 +2207,12 @@
             "type": "boolean",
             "description": "Yanıtı kullanıcı yarıda kestiyse true.",
             "nullable": true
+          },
+          "occurredAt": {
+            "type": "string",
+            "description": "Olayın gerçekleştiği an. Olayı biriktirip sonra yollayan istemciler verir; verilmezse\r\nisteğin geldiği an sayılır.",
+            "format": "date-time",
+            "nullable": true
           }
         },
         "additionalProperties": false,
@@ -2334,6 +2340,12 @@
           "notify": {
             "type": "boolean",
             "description": "Görev açılışında bildirim gönderilsin mi."
+          },
+          "occurredAt": {
+            "type": "string",
+            "description": "Olayın gerçekleştiği an. Olayı biriktirip sonra yollayan istemciler verir; verilmezse\r\nisteğin geldiği an sayılır.",
+            "format": "date-time",
+            "nullable": true
           }
         },
         "additionalProperties": false,
@@ -4032,6 +4044,12 @@
           "notify": {
             "type": "boolean",
             "description": "Bildirim davranışı: true zorla gönder, false hiç gönderme,\r\nnull varsayılan kural (yalnızca terminal durumlarda gönder).",
+            "nullable": true
+          },
+          "occurredAt": {
+            "type": "string",
+            "description": "Olayın gerçekleştiği an. Olayı biriktirip sonra yollayan istemciler verir; verilmezse\r\nisteğin geldiği an sayılır.",
+            "format": "date-time",
             "nullable": true
           }
         },
