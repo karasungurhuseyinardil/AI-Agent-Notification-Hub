@@ -48,13 +48,13 @@ dakikayı bulabilir. Elle ayarlamak isterseniz `ATN_TIMEOUT_SEC`. Kurulum:
 PowerShell profilinize:
 
 ```powershell
-function atn { & "C:\Users\ArdilKarasungur\Desktop\AI Agent Notification Hub\scripts\atn.ps1" @args }
+function atn { & "C:\path\to\AI-Agent-Notification-Hub\scripts\atn.ps1" @args }
 ```
 
 bash için `~/.bashrc`:
 
 ```bash
-alias atn='"/c/Users/ArdilKarasungur/Desktop/AI Agent Notification Hub/scripts/atn.sh"'
+alias atn='"/path/to/AI-Agent-Notification-Hub/scripts/atn.sh"'
 ```
 
 ---
@@ -155,7 +155,7 @@ yazın:
         "hooks": [
           {
             "type": "command",
-            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:/Users/ArdilKarasungur/Desktop/AI Agent Notification Hub/scripts/claude/atn-hook.ps1\""
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:/path/to/AI-Agent-Notification-Hub/scripts/claude/atn-hook.ps1\""
           }
         ]
       }
@@ -165,7 +165,7 @@ yazın:
         "hooks": [
           {
             "type": "command",
-            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:/Users/ArdilKarasungur/Desktop/AI Agent Notification Hub/scripts/claude/atn-hook.ps1\""
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:/path/to/AI-Agent-Notification-Hub/scripts/claude/atn-hook.ps1\""
           }
         ]
       }
@@ -175,7 +175,7 @@ yazın:
         "hooks": [
           {
             "type": "command",
-            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:/Users/ArdilKarasungur/Desktop/AI Agent Notification Hub/scripts/claude/atn-hook.ps1\""
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:/path/to/AI-Agent-Notification-Hub/scripts/claude/atn-hook.ps1\""
           }
         ]
       }
@@ -229,6 +229,12 @@ macOS/Linux'ta komut yerine:
   yoksa token alanları hiç gönderilmez — görev yine açılıp kapanır. `atn-hook.ps1`'in ek
   gereksinimi yoktur.
 - **Yapılandırma yoksa çalışmaz.** `~/.atn/config` veya `ATN_KEY` yoksa hiçbir şey yapmaz.
+- **Arka plan işleri görev açmaz.** Arka plandaki bir komut ya da alt ajan bitince Claude
+  Code oturumu `<task-notification>` ile başlayan bir metinle uyandırır ve bu metin de
+  `UserPromptSubmit` olayından geçer. Hook onu istem saymaz: görev açılmaz, bildirim
+  gitmez, açık görev kapanmaz. O sırada açık görev yoksa turun `Stop` olayı da sessiz
+  geçer ve turun token tüketimi hiçbir göreve yazılmaz. Claude bu turda izin ya da girdi
+  isterse `Notification` yine telefonu titretir.
 - **Türkçe istemler bozulmaz.** PowerShell 5.1 stdin'i konsolun OEM kod sayfasıyla çözer
   (Türkçe Windows'ta `ibm857`), Claude Code ise UTF-8 gönderir; hook bu çözümü geri sarıp
   metni UTF-8 olarak yeniden okur. Yoksa görev başlıkları `gÃ¶rev` diye kaydedilir.
@@ -263,10 +269,10 @@ hook'u `UserInterrupt` olayıyla çağırır. Ölçülen gecikme: ~1 saniye.
 Telefona düşen bildirim normal bitişten ayrılır:
 
 ```
-🟣 Cosmalyze · Refactor auth
+🟣 AcmeStore · Refactor auth
 Görev tamamlandı · Kullanıcı durdurdu
 Süre: 4 dk 12 sn · 7 dosya
-main@abc1234 · REPZONE
+main@abc1234 · DEV-PC
 ```
 
 Mor renk "yarıda kesildi" demek (yeşil "işini bitirdi", kırmızı "patladı"). Gerekçe alt

@@ -84,15 +84,17 @@ function Write-AtnLog([string]$Message) {
 function Get-AtnConfig {
     $url = $env:ATN_URL
     $key = $env:ATN_KEY
+    $quota = $env:ATN_QUOTA
     $configPath = Join-Path $HOME '.atn/config'
 
-    if ((-not $url -or -not $key) -and (Test-Path $configPath)) {
+    if (Test-Path $configPath) {
         foreach ($line in Get-Content $configPath) {
             if ($line -notmatch '=' -or $line -match '^\s*#') { continue }
             $name, $value = $line -split '=', 2
             switch ($name.Trim([char]0xFEFF, ' ', "`t").ToUpperInvariant()) {
                 'URL' { if (-not $url) { $url = $value.Trim() } }
                 'KEY' { if (-not $key) { $key = $value.Trim() } }
+                'QUOTA' { if (-not $quota) { $quota = $value.Trim() } }
             }
         }
     }
@@ -107,7 +109,7 @@ function Get-AtnConfig {
     $isLocal = $resolved -match '^https?://(localhost|127\.0\.0\.1|\[::1\])(:|/|$)'
     $timeout = if ($env:ATN_TIMEOUT_SEC) { [int]$env:ATN_TIMEOUT_SEC } elseif ($isLocal) { 10 } else { 60 }
 
-    return @{ Url = $resolved; Key = $key; TimeoutSec = $timeout }
+    return @{ Url = $resolved; Key = $key; TimeoutSec = $timeout; Quota = ($quota -eq '1') }
 }
 
 function Invoke-Atn {
@@ -372,6 +374,28 @@ function Clear-PromptState([string]$SessionId) {
     if (Test-Path $path) { Remove-Item $path -Force -ErrorAction SilentlyContinue }
 }
 
+# Claude Code, arka plandaki bir komut ya da alt ajan bitince oturumu uyandırmak için
+# <task-notification> ile başlayan bir metni istem gibi yollar. Onu kullanıcı yazmadı:
+# görev açmamalı, telefona bildirim düşürmemeli, açık görevi de kapatmamalıdır.
+function Test-BackgroundPrompt([string]$Prompt) {
+    return $Prompt.TrimStart().StartsWith('<task-notification>', [StringComparison]::Ordinal)
+}
+
+# Açık görev yokken gelen arka plan turunun işareti. Stop bunu görünce sessizce geçer;
+# işaret olmasa Resolve-TaskRef bomboş bir "Claude Code oturumu" görevi açıp bildirirdi.
+function Get-BackgroundMarkerPath([string]$SessionId) {
+    return [IO.Path]::ChangeExtension((Get-PromptStatePath $SessionId), '.background')
+}
+
+# İşaret vardıysa siler ve $true döner.
+function Clear-BackgroundMarker([string]$SessionId) {
+    $path = Get-BackgroundMarkerPath $SessionId
+    if (-not (Test-Path -LiteralPath $path)) { return $false }
+
+    Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+    return $true
+}
+
 # Görev listesi tek satır gösterir: istemi tek satıra indir ve makul bir yerden kes.
 #
 # Adresler alan adına indirgenir. Tam URL başlıkta iki işi birden bozuyordu: telefon
@@ -478,7 +502,12 @@ function Resolve-TranscriptPath {
     return $null
 }
 
+# Claude aboneliğinin doluluk oranı. Varsayılan KAPALI: Claude Code'un oturum belirtecini
+# okuyup Anthropic'in belgelenmemiş bir uç noktasına gönderir. Kullanıcı bunu bilerek açmalı
+# (~/.atn/config içinde QUOTA=1 ya da ATN_QUOTA=1). Belirteç ATN sunucusuna hiç gitmez.
 function Get-AnthropicUsageQuota {
+    if (-not $config.Quota) { return $null }
+
     $credFile = Join-Path $HOME '.claude\.credentials.json'
     if (-not (Test-Path $credFile)) { return $null }
 
@@ -493,7 +522,7 @@ function Get-AnthropicUsageQuota {
 
         $headers = @{
             'Authorization' = "Bearer $token"
-            'User-Agent'    = 'claude-code/0.2.29'
+            'User-Agent'    = 'AiTaskNotifier/1.0'
             'Accept'        = 'application/json'
             'anthropic-beta' = 'oauth-2025-04-20'
         }
@@ -664,8 +693,19 @@ try {
 
     switch ($event) {
         'UserPromptSubmit' {
-            # Her istem kendi görevini açar; başlık istemin kendisi olur.
             $prompt = [string]$payload.prompt
+
+            if (Test-BackgroundPrompt $prompt) {
+                # Açık görev varsa tur ona aittir: Stop onu her zamanki gibi kapatır.
+                if (-not (Get-PromptState $sessionId)) {
+                    [IO.File]::WriteAllText((Get-BackgroundMarkerPath $sessionId), '')
+                }
+                exit 0
+            }
+
+            Clear-BackgroundMarker $sessionId | Out-Null
+
+            # Her istem kendi görevini açar; başlık istemin kendisi olur.
             $externalId = "claude-$sessionId-$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())"
             $description = if ($prompt.Length -gt 3900) { $prompt.Substring(0, 3900) + '...' } else { $prompt }
 
@@ -717,10 +757,16 @@ try {
             # Claude izin ya da girdi bekliyor — telefonu titretmenin tam yeri.
             $message = if ($payload.message) { [string]$payload.message } else { 'Claude girdi bekliyor.' }
 
+            # Arka plan turu kullanıcıyı çağırdıysa artık sessiz değildir: Stop, burada
+            # açılan görevi kapatabilsin.
+            Clear-BackgroundMarker $sessionId | Out-Null
+
             Invoke-AtnOrQueue -Config $config -Method Post -Path "/api/tasks/$(Resolve-TaskRef)/status" -Body @{ status = 'Waiting'; message = $message; notify = $true } | Out-Null
         }
 
         'Stop' {
+            if (Clear-BackgroundMarker $sessionId) { exit 0 }
+
             $state = Get-PromptState $sessionId
             $cursor = if ($state) { $state.usageLine } else { 0 }
             $taskRef = Resolve-TaskRef
@@ -767,6 +813,8 @@ try {
         }
 
         'SessionEnd' {
+            Clear-BackgroundMarker $sessionId | Out-Null
+
             # Kapanışta YENİ görev açılmaz. Stop az önce maddeyi kapatıp durum dosyasını
             # sildiyse, Resolve-TaskRef burada boş bir "Claude Code oturumu" görevi açar,
             # transcript'i imleçsiz baştan sayar ve aynı tüketimi ikinci kez raporlar

@@ -37,7 +37,7 @@ finish() { exit 0; }
 trap finish ERR
 
 load_config() {
-  local url="${ATN_URL:-}" key="${ATN_KEY:-}" name value
+  local url="${ATN_URL:-}" key="${ATN_KEY:-}" quota="${ATN_QUOTA:-}" name value
 
   if [ -f "${ATN_HOME}/config" ]; then
     while IFS='=' read -r name value; do
@@ -46,11 +46,13 @@ load_config() {
       value=$(printf '%s' "$value" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
       [ "$name" = "URL" ] && [ -z "$url" ] && url="$value"
       [ "$name" = "KEY" ] && [ -z "$key" ] && key="$value"
+      [ "$name" = "QUOTA" ] && [ -z "$quota" ] && quota="$value"
     done < "${ATN_HOME}/config"
   fi
 
   ATN_BASE="${url:-http://localhost:5130}"; ATN_BASE="${ATN_BASE%/}"
   ATN_TOKEN="$key"
+  ATN_QUOTA_ENABLED="$quota"
   [ -n "$ATN_TOKEN" ] || finish   # yapılandırılmamış: sessizce çekil
 
   # Uzak sunucuda zaman aşımı çok daha uzun olmalı. Ücretsiz barındırma katmanları
@@ -315,6 +317,7 @@ fi
 # Dosya "<taskId>\t<externalId>" tutar: API kapalıyken görev oluşturulamadığı için kimlik
 # henüz yoktur, ama externalId zaten bellidir ve sonraki istekler ona işaretçiyle bağlanır.
 STATE_FILE="${ATN_HOME}/state/claude-$(printf '%s' "$SESSION" | tr -c 'A-Za-z0-9._-' '_').task"
+BACKGROUND_MARKER="${STATE_FILE%.task}.background"
 
 # Üçüncü alan usageLine: bu göreve kadar sayılmış transcript satırı. Bir sonraki görev
 # oradan devam eder, aynı tüketim iki göreve yazılmaz.
@@ -478,7 +481,13 @@ resolve_transcript_path() {
   [ -n "$found" ] && printf '%s' "$found"
 }
 
+# Claude aboneliğinin doluluk oranı. Varsayılan KAPALI: Claude Code'un oturum belirtecini
+# okuyup Anthropic'in belgelenmemiş bir uç noktasına gönderir. Kullanıcı bunu bilerek açmalı
+# (~/.atn/config içinde QUOTA=1 ya da ATN_QUOTA=1). Belirteç ATN sunucusuna hiç gitmez.
 get_anthropic_quota() {
+  QUOTA_FIELDS=""
+  [ "${ATN_QUOTA_ENABLED:-}" = "1" ] || return 0
+
   local cred_file="${HOME}/.claude/.credentials.json" res token session_percent session_resets weekly_percent weekly_resets
   [ -f "$cred_file" ] || return 0
 
@@ -491,7 +500,7 @@ get_anthropic_quota() {
   [ -n "$token" ] || return 0
 
   res=$(curl -sS --max-time 5 -H "Authorization: Bearer $token" \
-    -H "User-Agent: claude-code/0.2.29" \
+    -H "User-Agent: AiTaskNotifier/1.0" \
     -H "Accept: application/json" \
     -H "anthropic-beta: oauth-2025-04-20" \
     "https://api.anthropic.com/api/oauth/usage" 2>/dev/null)
@@ -572,6 +581,19 @@ case "$EVENT" in
   UserPromptSubmit)
     PROMPT=$(field "$PAYLOAD" prompt)
 
+    # Claude Code, arka plandaki bir komut ya da alt ajan bitince oturumu uyandırmak için
+    # <task-notification> ile başlayan bir metni istem gibi yollar. Onu kullanıcı yazmadı:
+    # görev açmaz, bildirim göndermez, açık görevi kapatmaz. Açık görev yoksa işaret
+    # bırakılır; yoksa Stop bomboş bir "Claude Code oturumu" görevi açıp bildirirdi.
+    if [[ "$PROMPT" =~ ^[[:space:]]*\<task-notification\> ]]; then
+      if [ ! -s "$STATE_FILE" ]; then
+        mkdir -p "${ATN_HOME}/state"
+        : > "$BACKGROUND_MARKER"
+      fi
+      finish
+    fi
+    rm -f "$BACKGROUND_MARKER"
+
     # Görev listesi tek satır gösterir: istemi tek satıra indir ve makul bir yerden kes.
     # Adresler alan adına iner: tam URL telefon bildiriminde bağlantıya dönüşüp başlığı
     # satırlarca sarıyor, kalan karakteri de istemin asıl cümlesinden çalıyordu. İstemin
@@ -616,6 +638,10 @@ case "$EVENT" in
     ;;
 
   Notification)
+    # Arka plan turu kullanıcıyı çağırdıysa artık sessiz değildir: Stop, burada açılan
+    # görevi kapatabilsin.
+    rm -f "$BACKGROUND_MARKER"
+
     TASK_REF=$(resolve_task_ref)
     [ -n "$TASK_REF" ] || finish
     MESSAGE=$(field "$PAYLOAD" message)
@@ -646,6 +672,11 @@ case "$EVENT" in
     ;;
 
   Stop|SessionEnd)
+    if [ -f "$BACKGROUND_MARKER" ]; then
+      rm -f "$BACKGROUND_MARKER"
+      [ "$EVENT" = "Stop" ] && finish
+    fi
+
     # İmleci görev kapanmadan önce oku. Oturum kipinde imleç yoktur (0): transcript'in
     # tamamı bu tek göreve aittir, ikinci kapanışta toplam yeniden yazılır.
     read_usage "$(state_usage_line)"
