@@ -19,4 +19,10 @@ public sealed class TaskMonitoringOptions
     /// <c>0</c> tüm görevler için zaman aşımını kapatır.
     /// </summary>
     public int DefaultTimeoutMinutes { get; set; } = 120;
+
+    /// <summary>
+    /// Zaman aşımı kapalı olsa da bu kadar gün sessiz kalan görev bildirimsiz iptal edilir:
+    /// agent çökmüştür ve görevi artık kimse kapatmayacaktır. <c>0</c> kapatır.
+    /// </summary>
+    public int AbandonAfterDays { get; set; } = 7;
 }

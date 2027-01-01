@@ -114,8 +114,11 @@ son yaşam sinyali + tolerans < şimdi  →  TimedOut  →  bildirim
 
 Yaşam sinyalini durum güncellemesi ve log yazımı tazeler. Tolerans görev başına
 `timeoutMinutes` ile verilebilir (`0` = kapalı); verilmezse
-`Tasks:Monitoring:DefaultTimeoutMinutes` geçerlidir. Claude oturum görevleri `0` kullanır —
-bir oturum saatlerce açık kalabilir.
+`Tasks:Monitoring:DefaultTimeoutMinutes` geçerlidir. Claude Code görevleri 720 (12 saat)
+kullanır: uzun işler yarıda kesilmesin, çöken oturumun görevi de açık kalmasın.
+
+Toleransı ne olursa olsun `Tasks:Monitoring:AbandonAfterDays` (7) gün sessiz kalan görev
+terk edilmiş sayılır: `Cancelled` olur, bitiş zamanı son sinyalidir ve bildirim gitmez.
 
 Eşik filtresi bellekte uygulanır: her görevin kendi toleransı olabildiği için tek bir SQL
 karşılaştırması yetmez, aktif görev sayısı da doğası gereği küçüktür.

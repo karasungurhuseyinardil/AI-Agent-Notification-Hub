@@ -278,10 +278,10 @@ public sealed class TaskRunRepository : Repository<TaskRun>, ITaskRunRepository
             .FirstOrDefaultAsync(cancellationToken);
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<TaskRun>> GetActiveAsync(CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<TaskRun>> GetUnfinishedAsync(CancellationToken cancellationToken = default) =>
         await Set
             .Include(task => task.StatusHistory)
-            .Where(task => ActiveStatuses.Contains(task.Status))
+            .Where(task => task.CompletedAt == null)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 

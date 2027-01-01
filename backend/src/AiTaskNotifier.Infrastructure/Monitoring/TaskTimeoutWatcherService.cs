@@ -6,6 +6,7 @@ using AiTaskNotifier.Application.Common;
 using AiTaskNotifier.Application.Mapping;
 using AiTaskNotifier.Domain.Entities;
 using AiTaskNotifier.Domain.Enums;
+using AiTaskNotifier.Domain.Rules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -104,9 +105,9 @@ public sealed class TaskTimeoutWatcherService : BackgroundService
         var notifications = scope.ServiceProvider.GetRequiredService<INotificationQueue>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
-        var active = await tasks.GetActiveAsync(cancellationToken).ConfigureAwait(false);
+        var unfinished = await tasks.GetUnfinishedAsync(cancellationToken).ConfigureAwait(false);
 
-        if (active.Count == 0)
+        if (unfinished.Count == 0)
         {
             return 0;
         }
@@ -114,35 +115,44 @@ public sealed class TaskTimeoutWatcherService : BackgroundService
         var now = _clock.UtcNow;
         var timedOut = 0;
 
-        foreach (var task in active)
+        foreach (var task in unfinished)
         {
             var tolerance = ResolveTolerance(task, settings);
+            var silence = now - task.LastHeartbeatAt;
+            var isAbandoned = settings.AbandonAfterDays > 0 && silence > TimeSpan.FromDays(settings.AbandonAfterDays);
 
-            if (tolerance is null || now - task.LastHeartbeatAt < tolerance.Value)
+            if (!isAbandoned && (tolerance is null || silence < tolerance.Value))
             {
                 continue;
             }
 
-            var silence = now - task.LastHeartbeatAt;
             var previous = task.Status;
+            var silenceText = DurationFormatter.Humanize((long)silence.TotalMilliseconds);
 
-            var transition = task.ApplyStatus(
-                TaskRunStatus.TimedOut,
-                now,
-                $"{DurationFormatter.Humanize((long)silence.TotalMilliseconds)} boyunca sinyal alınamadı.");
+            // Terk edilmiş görev son sinyalinde bitmiş sayılır; bugünün tarihiyle kapansaydı
+            // süresi aylar görünür ve ortalamayı bozardı.
+            var transition = isAbandoned
+                ? task.ApplyStatus(
+                    TaskRunStatus.Cancelled,
+                    task.LastHeartbeatAt,
+                    $"{silenceText} boyunca sinyal alınamadı, takip kapatıldı.")
+                : task.ApplyStatus(TaskRunStatus.TimedOut, now, $"{silenceText} boyunca sinyal alınamadı.");
 
             if (transition is null)
             {
                 continue;
             }
 
-            task.ErrorMessage ??=
-                $"Görev {DurationFormatter.Humanize((long)silence.TotalMilliseconds)} boyunca sinyal göndermedi.";
-
             await tasks.AddStatusHistoryAsync(transition, cancellationToken).ConfigureAwait(false);
-            await notifications
-                .EnqueueForTaskAsync(task, previous, force: false, cancellationToken)
-                .ConfigureAwait(false);
+
+            if (!isAbandoned)
+            {
+                task.ErrorMessage ??= $"Görev {silenceText} boyunca sinyal göndermedi.";
+
+                await notifications
+                    .EnqueueForTaskAsync(task, previous, force: false, cancellationToken)
+                    .ConfigureAwait(false);
+            }
 
             try
             {
@@ -158,9 +168,10 @@ public sealed class TaskTimeoutWatcherService : BackgroundService
             _events.Publish(new TaskEvent("updated", task.Id, task.OwnerUserId, task.ToSummary(), now));
 
             _logger.LogWarning(
-                "Görev {TaskRunId} '{Title}' zaman aşımına uğradı ({Silence} sessizlik).",
+                "Görev {TaskRunId} '{Title}' sinyal gelmediği için kapatıldı: {Status} ({Silence} sessizlik).",
                 task.Id,
                 task.Title,
+                task.Status,
                 silence);
 
             timedOut++;
@@ -175,6 +186,12 @@ public sealed class TaskTimeoutWatcherService : BackgroundService
     /// </summary>
     private static TimeSpan? ResolveTolerance(TaskRun task, TaskMonitoringOptions settings)
     {
+        // Kullanıcıyı bekleyen görev sessizdir ama takılmış değildir.
+        if (!TaskStatusRules.IsActive(task.Status))
+        {
+            return null;
+        }
+
         var minutes = task.TimeoutMinutes ?? settings.DefaultTimeoutMinutes;
         return minutes <= 0 ? null : TimeSpan.FromMinutes(minutes);
     }

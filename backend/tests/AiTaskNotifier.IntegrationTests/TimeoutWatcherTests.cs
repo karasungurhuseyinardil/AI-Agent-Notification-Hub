@@ -169,6 +169,39 @@ public sealed class TimeoutWatcherTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Terk_edilmis_gorev_toleransi_kapali_olsa_da_bildirimsiz_iptal_edilir()
+    {
+        var task = await CreateTaskAsync(new { title = "Çöken oturum", timeoutMinutes = 0 });
+        await SilenceAsync(task.Id, TimeSpan.FromDays(8));
+
+        (await Watcher.SweepAsync()).ShouldBe(1);
+
+        var closed = await GetTaskAsync(task.Id);
+        closed.Status.ShouldBe(TaskRunStatus.Cancelled);
+
+        // Bitiş anı son sinyaldir, bugün değil.
+        closed.CompletedAt.ShouldNotBeNull().ShouldBeLessThan(DateTimeOffset.UtcNow.AddDays(-7));
+
+        (await (await _client.GetAsync($"/api/notifications?taskRunId={task.Id}"))
+            .ReadAsync<PagedResult<NotificationResponse>>()).Items.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Bekleyen_gorev_zaman_asimina_ugramaz_ama_terk_edilince_iptal_edilir()
+    {
+        var task = await CreateTaskAsync(new { title = "Yanıt bekliyor" });
+        await _client.PostJsonAsync($"/api/tasks/{task.Id}/status", new { status = "waiting", notify = false });
+
+        await SilenceAsync(task.Id, TimeSpan.FromDays(3));
+        (await Watcher.SweepAsync()).ShouldBe(0);
+        (await GetTaskAsync(task.Id)).Status.ShouldBe(TaskRunStatus.Waiting);
+
+        await SilenceAsync(task.Id, TimeSpan.FromDays(8));
+        (await Watcher.SweepAsync()).ShouldBe(1);
+        (await GetTaskAsync(task.Id)).Status.ShouldBe(TaskRunStatus.Cancelled);
+    }
+
+    [Fact]
     public async Task Tamamlanmis_gorev_zaman_asimina_ugramaz()
     {
         var task = await CreateTaskAsync(new { title = "Biten görev" });

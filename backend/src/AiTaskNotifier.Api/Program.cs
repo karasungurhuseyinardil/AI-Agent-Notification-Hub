@@ -118,6 +118,13 @@ try
 
     var app = builder.Build();
 
+    // Port kontrolünden önce: servis çalışırken de kullanılabilsin.
+    if (PasswordResetCommand.IsRequested(args))
+    {
+        return await PasswordResetCommand.RunAsync(
+            app.Services, args.ElementAtOrDefault(1), PasswordResetCommand.AskOnConsole, Console.Out);
+    }
+
     // Taşınabilir kipte ikinci kopya: port zaten dinleniyorsa uygulama "address already in
     // use" ile ölür ve pencere kapanır — kullanıcı hiçbir şey anlamaz. Bunun yerine çalışan
     // kopyanın paneli açılır. Kontrol veritabanından önce: aynı SQLite dosyasına ikinci bir

@@ -135,6 +135,8 @@ olan bir anahtar buradan veri çekemez.
 
 - **`Directory`** göreli yol çalışma dizinine göre çözülür; taşınabilir dağıtımda bu exe'nin
   klasörüdür, yani yedekler de flash bellekte kalır.
+- **`IntervalHours`** son yedekten sayılır, uygulamanın açılışından değil. Her gün kapanan
+  bilgisayarda süresi geçmiş yedek, açılıştan yaklaşık bir dakika sonra alınır.
 - **`RetainCount`** tavanını aşan en eski dosyalar her yedekten sonra silinir. `0` temizliği
   kapatır — o zaman diski kendiniz izleyin.
 - **`RunOnStartup`** varsayılan kapalı: sık yeniden başlayan bir kurulumda her açılış bir
@@ -143,10 +145,11 @@ olan bir anahtar buradan veri çekemez.
 ### PostgreSQL
 
 Uygulama içinden yedek alınmaz; `POST /api/backups` 400 döner ve arka plan turu hiç
-çalışmaz. Yönetilen veritabanının anlık görüntüsü sağlayıcının işidir:
+çalışmaz.
 
-- **Supabase:** Project Settings → Database → Backups (ücretsiz katmanda günlük).
-- **Kendi sunucunuz:** `pg_dump` — örneğin günde bir kez cron ile:
+- **Supabase:** günlük yedek ücretli planlardadır (Pro'da son 7 gün). **Ücretsiz planda yedek
+  yoktur**, aşağıdaki komutu kendiniz çalıştırın.
+- **Ücretsiz plan ve kendi sunucunuz:** `pg_dump` — örneğin günde bir kez cron ile:
 
   ```bash
   pg_dump "$ATN_CONNECTION_STRING" --format=custom --file="atn-$(date +%F).dump"

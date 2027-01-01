@@ -2,6 +2,7 @@ using System.Net;
 using AiTaskNotifier.Api.Endpoints;
 using AiTaskNotifier.Application.Abstractions.Maintenance;
 using AiTaskNotifier.Application.Contracts.Tasks;
+using AiTaskNotifier.Infrastructure.Maintenance;
 using AiTaskNotifier.IntegrationTests.Infrastructure;
 using Microsoft.Data.Sqlite;
 using Shouldly;
@@ -36,6 +37,20 @@ public sealed class BackupTests : IClassFixture<ApiFactory>
 
         list.IsSupported.ShouldBeTrue();
         list.Items.ShouldContain(item => item.FileName == created.FileName);
+    }
+
+    [Theory]
+    [InlineData(null, 1)] // hiç yedek yok
+    [InlineData(-3000, 1)] // süresi çoktan geçmiş
+    [InlineData(-600, 14 * 60)] // 10 saat önce alınmış, 14 saat kaldı
+    [InlineData(600, 24 * 60)] // saat geri alınmış
+    public void Ilk_yedek_son_yedegin_tarihine_gore_zamanlanir(int? lastBackupMinutes, int expectedMinutes)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var last = lastBackupMinutes is { } minutes ? now.AddMinutes(minutes) : (DateTimeOffset?)null;
+
+        BackupSchedulerService.FirstDelay(last, now, TimeSpan.FromHours(24))
+            .ShouldBe(TimeSpan.FromMinutes(expectedMinutes));
     }
 
     [Fact]

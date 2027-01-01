@@ -1,4 +1,5 @@
 using AiTaskNotifier.Application.Abstractions.Maintenance;
+using AiTaskNotifier.Application.Abstractions.Time;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -13,19 +14,23 @@ public sealed class BackupSchedulerService : BackgroundService
 {
     private readonly IDatabaseBackupService _backups;
     private readonly IOptionsMonitor<BackupOptions> _options;
+    private readonly IDateTimeProvider _clock;
     private readonly ILogger<BackupSchedulerService> _logger;
 
     /// <summary>Yeni bir <see cref="BackupSchedulerService"/> oluşturur.</summary>
     /// <param name="backups">Yedekleme servisi.</param>
     /// <param name="options">Yedekleme ayarları.</param>
+    /// <param name="clock">Zaman kaynağı.</param>
     /// <param name="logger">Günlükçü.</param>
     public BackupSchedulerService(
         IDatabaseBackupService backups,
         IOptionsMonitor<BackupOptions> options,
+        IDateTimeProvider clock,
         ILogger<BackupSchedulerService> logger)
     {
         _backups = backups;
         _options = options;
+        _clock = clock;
         _logger = logger;
     }
 
@@ -55,7 +60,9 @@ public sealed class BackupSchedulerService : BackgroundService
 
         if (!_options.CurrentValue.RunOnStartup)
         {
-            if (!await DelayAsync(stoppingToken).ConfigureAwait(false))
+            var lastBackupAt = _backups.List().Select(file => (DateTimeOffset?)file.CreatedAt).Max();
+
+            if (!await DelayAsync(FirstDelay(lastBackupAt, _clock.UtcNow, Interval), stoppingToken).ConfigureAwait(false))
             {
                 return;
             }
@@ -77,7 +84,7 @@ public sealed class BackupSchedulerService : BackgroundService
                 _logger.LogError(exception, "Yedekleme başarısız oldu.");
             }
 
-            if (!await DelayAsync(stoppingToken).ConfigureAwait(false))
+            if (!await DelayAsync(Interval, stoppingToken).ConfigureAwait(false))
             {
                 break;
             }
@@ -86,14 +93,28 @@ public sealed class BackupSchedulerService : BackgroundService
         _logger.LogInformation("Yedekleme durdu.");
     }
 
-    /// <summary>Bir sonraki tura kadar bekler. Uygulama kapanıyorsa <see langword="false"/> döner.</summary>
-    private async Task<bool> DelayAsync(CancellationToken stoppingToken)
-    {
-        var interval = TimeSpan.FromHours(Math.Max(1, _options.CurrentValue.IntervalHours));
+    private TimeSpan Interval => TimeSpan.FromHours(Math.Max(1, _options.CurrentValue.IntervalHours));
 
+    /// <summary>
+    /// Açılıştan ilk yedeğe kadar beklenecek süre. Aralık son yedekten sayılır, açılıştan
+    /// değil: her gün kapanan bilgisayarda açılıştan sayılan 24 saat hiç dolmuyor ve yedek
+    /// aylarca alınmıyordu.
+    /// </summary>
+    public static TimeSpan FirstDelay(DateTimeOffset? lastBackupAt, DateTimeOffset now, TimeSpan interval)
+    {
+        var settleTime = TimeSpan.FromMinutes(1);
+        var remaining = lastBackupAt is null ? TimeSpan.Zero : lastBackupAt.Value + interval - now;
+
+        // Saat geri alınmışsa son yedek gelecekte görünür; bir aralıktan fazla beklenmez.
+        return remaining < settleTime ? settleTime : remaining > interval ? interval : remaining;
+    }
+
+    /// <summary>Verilen süre kadar bekler. Uygulama kapanıyorsa <see langword="false"/> döner.</summary>
+    private static async Task<bool> DelayAsync(TimeSpan delay, CancellationToken stoppingToken)
+    {
         try
         {
-            await Task.Delay(interval, stoppingToken).ConfigureAwait(false);
+            await Task.Delay(delay, stoppingToken).ConfigureAwait(false);
             return true;
         }
         catch (OperationCanceledException)

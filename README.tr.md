@@ -57,6 +57,9 @@ Klasörü kopyalayın, exe'yi çift tıklayın, <http://localhost:5130> adresini
 API anahtarı ve ntfy konusu exe'nin yanındaki `ILK-CALISTIRMA.txt` dosyasına yazılır —
 paneldeki anahtar kutusuna oradaki değeri yapıştırın. Ayrıntılar çıktıdaki `BENIOKU.txt`'de.
 
+Parolanızı unuttuysanız uygulamayı kapatıp `AiTaskNotifier.exe --reset-password <e-posta>`
+çalıştırın; yeni parolayı sorar. Ağdan erişilemez, yalnızca o bilgisayarın başında çalışır.
+
 Veritabanı ve günlükler exe'nin yanındaki `data\` ve `logs\` klasörlerinde durur; sisteme
 hiçbir şey yazılmaz, kaldırmak için klasörü silmek yeterlidir. Klasörün tamamını
 kopyalarsanız görev geçmişiniz de taşınır.
@@ -148,8 +151,9 @@ Hook'ları kurun, bir daha hiçbir şey yazmayın:
 - **Claude izin isterken** telefonunuz titrer — başka odadayken en çok işe yarayan bu.
 - **İş bittiğinde** "Görev tamamlandı" gelir (değişen dosya sayısı dâhil).
 - **Yanıtı siz durdurursanız** mor renkli "Görev tamamlandı · Kullanıcı durdurdu" gelir.
-  Claude Code kesintide hiçbir hook çalıştırmadığı için bunu ayrı bir gözcü yakalar:
+  Yeni Claude Code sürümleri bunun için `Interrupt` olayı yollar; eskilerinde gözcü gerekir:
   `.\scripts\service\install-watcher.ps1 -StartNow` · [ayrıntı](scripts/README.md#kesintiler)
+- **Claude API hatasıyla biten tur** (kota, sunucu hatası) kırmızı "hata" bildirimi üretir.
 - **Token tüketimi** aynı bildirimde: o maddenin tüketimi, altında günlük ve son 7 günlük
   toplam. Ayrıntı: [Token tüketimi](#token-tüketimi).
 - **Bildirime dokununca** panelde o görevin ayrıntısı açılır — `Panel:BaseUrl` doluysa.
@@ -282,7 +286,8 @@ yapardı.
 Bir agent çökerse görev sonsuza dek "çalışıyor" görünmez: zaman aşımı gözcüsü
 `Tasks:Monitoring:DefaultTimeoutMinutes` (varsayılan 120) boyunca sinyal göndermeyen
 görevleri `TimedOut` yapar ve bildirir. Görev başına `timeoutMinutes` ile değiştirilir,
-`0` kapatır (Claude oturum görevleri bunu kullanır).
+`0` kapatır. Claude Code görevleri 12 saat kullanır. Yedi gün sessiz kalan görev ise her
+durumda bildirimsiz iptal edilir.
 
 ---
 
@@ -352,8 +357,8 @@ Ayrıntı: **[docs/METRICS.md](docs/METRICS.md)**. Özet:
 - **Prometheus** `GET /metrics` adresini kazır (kimlik doğrulaması ister, `TaskRead` yeter).
   Hazır Grafana panosu: [docs/grafana/atn-dashboard.json](docs/grafana/atn-dashboard.json).
 - **Yedek** SQLite kurulumlarında `VACUUM INTO` ile alınır: günde bir kez otomatik, ayrıca
-  `POST /api/backups` ile elle. Son 7 dosya saklanır. PostgreSQL'de yedek sağlayıcının
-  işidir; uç nokta orada 400 döner ve bunu açıkça söyler.
+  `POST /api/backups` ile elle. Son 7 dosya saklanır. PostgreSQL'de uç nokta 400 döner;
+  yedeği `pg_dump` ile siz alırsınız (Supabase'in ücretsiz planında yedek yoktur).
 
 ---
 
@@ -439,6 +444,7 @@ Veritabanı: `backend/src/AiTaskNotifier.Api/data/aitasknotifier.db`
 | `Notifications:Fcm:Client:*` | *(boş)* | Uygulamaya verilen `AppId`, `ApiKey`, `SenderId` |
 | `Notifications:Dispatcher:MaxAttempts` | `5` | Bildirim yeniden deneme sayısı |
 | `Tasks:Monitoring:DefaultTimeoutMinutes` | `120` | Sessiz kalan görevin zaman aşımı; `0` kapatır |
+| `Tasks:Monitoring:AbandonAfterDays` | `7` | Bu kadar gün sessiz kalan görev bildirimsiz iptal edilir; `0` kapatır |
 | `Retention:TaskDays` | `90` | Bitmiş görevlerin saklanma süresi; `0` görev temizliğini kapatır |
 | `Retention:NotificationDays` | `30` | Bildirim kayıtlarının saklanma süresi; `0` kapatır |
 | `Retention:Enabled` | `true` | Temizlik servisi; kapalıyken hiçbir kayıt silinmez |

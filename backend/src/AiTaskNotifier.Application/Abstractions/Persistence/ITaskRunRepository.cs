@@ -109,12 +109,12 @@ public interface ITaskRunRepository : IRepository<TaskRun>
     Task<TaskRun?> GetLatestFailureAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Çalışmakta olan görevleri durum geçmişiyle birlikte, izlenir hâlde döner.
-    /// Zaman aşımı gözcüsü her tur bunu okur; her görevin kendi toleransı olabildiği için
-    /// eşik filtresi bellekte uygulanır (aktif görev sayısı doğası gereği küçüktür).
+    /// Bitmemiş (çalışan, bekleyen ve başlamamış) görevleri durum geçmişiyle birlikte,
+    /// izlenir hâlde döner. Zaman aşımı gözcüsü her tur bunu okur; her görevin kendi
+    /// toleransı olabildiği için eşik filtresi bellekte uygulanır (sayıları küçüktür).
     /// </summary>
     /// <param name="cancellationToken">İptal belirteci.</param>
-    Task<IReadOnlyList<TaskRun>> GetActiveAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<TaskRun>> GetUnfinishedAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Göreve ait log satırlarını kronolojik döner.</summary>
     /// <param name="taskRunId">Görev kimliği.</param>
