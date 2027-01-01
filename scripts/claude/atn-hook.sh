@@ -581,11 +581,11 @@ case "$EVENT" in
   UserPromptSubmit)
     PROMPT=$(field "$PAYLOAD" prompt)
 
-    # Claude Code, arka plandaki bir komut ya da alt ajan bitince oturumu uyandırmak için
-    # <task-notification> ile başlayan bir metni istem gibi yollar. Onu kullanıcı yazmadı:
+    # Claude Code, arka plandaki bir iş bitince <task-notification>, bir alt ajan yazınca
+    # <agent-message from="..."> ile başlayan metni istem gibi yollar. Onu kullanıcı yazmadı:
     # görev açmaz, bildirim göndermez, açık görevi kapatmaz. Açık görev yoksa işaret
     # bırakılır; yoksa Stop bomboş bir "Claude Code oturumu" görevi açıp bildirirdi.
-    if [[ "$PROMPT" =~ ^[[:space:]]*\<task-notification\> ]]; then
+    if [[ "$PROMPT" =~ ^[[:space:]]*\<(task-notification\>|agent-message[[:space:]]) ]]; then
       if [ ! -s "$STATE_FILE" ]; then
         mkdir -p "${ATN_HOME}/state"
         : > "$BACKGROUND_MARKER"

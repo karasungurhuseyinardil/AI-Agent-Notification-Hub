@@ -374,11 +374,11 @@ function Clear-PromptState([string]$SessionId) {
     if (Test-Path $path) { Remove-Item $path -Force -ErrorAction SilentlyContinue }
 }
 
-# Claude Code, arka plandaki bir komut ya da alt ajan bitince oturumu uyandırmak için
-# <task-notification> ile başlayan bir metni istem gibi yollar. Onu kullanıcı yazmadı:
+# Claude Code, arka plandaki bir iş bitince <task-notification>, bir alt ajan yazınca
+# <agent-message from="..."> ile başlayan metni istem gibi yollar. Onu kullanıcı yazmadı:
 # görev açmamalı, telefona bildirim düşürmemeli, açık görevi de kapatmamalıdır.
 function Test-BackgroundPrompt([string]$Prompt) {
-    return $Prompt.TrimStart().StartsWith('<task-notification>', [StringComparison]::Ordinal)
+    return $Prompt -cmatch '^\s*<(task-notification>|agent-message\s)'
 }
 
 # Açık görev yokken gelen arka plan turunun işareti. Stop bunu görünce sessizce geçer;

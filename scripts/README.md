@@ -229,9 +229,9 @@ macOS/Linux'ta komut yerine:
   yoksa token alanları hiç gönderilmez — görev yine açılıp kapanır. `atn-hook.ps1`'in ek
   gereksinimi yoktur.
 - **Yapılandırma yoksa çalışmaz.** `~/.atn/config` veya `ATN_KEY` yoksa hiçbir şey yapmaz.
-- **Arka plan işleri görev açmaz.** Arka plandaki bir komut ya da alt ajan bitince Claude
-  Code oturumu `<task-notification>` ile başlayan bir metinle uyandırır ve bu metin de
-  `UserPromptSubmit` olayından geçer. Hook onu istem saymaz: görev açılmaz, bildirim
+- **Arka plan işleri görev açmaz.** Arka plandaki bir iş bitince ya da bir alt ajan mesaj
+  yollayınca Claude Code oturumu `<task-notification>` veya `<agent-message …>` ile
+  başlayan bir metinle uyandırır ve bu metin de `UserPromptSubmit` olayından geçer. Hook onu istem saymaz: görev açılmaz, bildirim
   gitmez, açık görev kapanmaz. O sırada açık görev yoksa turun `Stop` olayı da sessiz
   geçer ve turun token tüketimi hiçbir göreve yazılmaz. Claude bu turda izin ya da girdi
   isterse `Notification` yine telefonu titretir.
