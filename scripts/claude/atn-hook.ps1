@@ -27,17 +27,19 @@
       Interrupt         görevi "Kullanıcı durdurdu" diye kapatır
       SessionEnd        görev hâlâ açıksa kapatır
 
-    API kapalıyken olay kaybolmaz: istek ~/.atn/queue altına yazılır ve API'ye ulaşılan
-    ilk olayda sırayla tekrar oynatılır. Görevler externalId ile idempotent açıldığı için
-    tekrar oynatma kopya görev üretmez.
+    Hook ağı beklemez: her istek ~/.atn/queue altına yazılır ve arka planda açılan tek bir
+    gönderici (-Flush) kuyruğu sırayla yollar. Sunucuya ulaşılamazsa on dakika kadar
+    yeniden dener, sonra sıradaki olay devralır. Görevler externalId ile idempotent
+    açıldığı için tekrar gönderim kopya görev üretmez.
 
     Hook hiçbir koşulda oturumu bozmaz: tüm hatalar yutulur, çıkış kodu her zaman 0.
 
 .NOTES
     Yapılandırma: ATN_URL / ATN_KEY ortam değişkenleri veya ~/.atn/config
     Teşhis günlüğü: ~/.atn/hook.log
+    ATN_INLINE=1: gönderici ayrı süreç açmaz, kuyruk hook içinde bir kez denenir (testler).
 #>
-param()
+param([switch]$Flush)
 
 $ErrorActionPreference = 'Stop'
 
@@ -47,7 +49,7 @@ $ErrorActionPreference = 'Stop'
 # İkisini de destekle; hiçbiri yoksa sessizce çık.
 $raw = (@($input) | Out-String).Trim()
 
-if (-not $raw -and [Console]::IsInputRedirected) {
+if (-not $Flush -and -not $raw -and [Console]::IsInputRedirected) {
     $raw = [Console]::In.ReadToEnd()
 }
 
@@ -70,6 +72,10 @@ $AtnLog = Join-Path $AtnHome 'hook.log'
 # Kuyruk sınırsız büyümesin: API günlerce kapalı kalsa bile disk şişmesin.
 $AtnQueueMaxItems = 200
 $AtnQueueMaxAgeDays = 7
+
+# Sunucuya ulaşılamadığında denemeler arası bekleme (saniye). Toplam on dakika: uyuyan
+# sunucu uyanır, kısa ağ kopması geçer; "bitti" bildirimi sıradaki istemi beklemez.
+$AtnRetryDelays = @(5, 15, 30, 60, 60, 60, 120, 120, 120)
 
 # Uzun işler saatlerce sürebilir; yine de sınır var: çöken oturumun görevi açık kalmasın.
 $AtnTaskTimeoutMinutes = 720
@@ -139,31 +145,52 @@ function Get-AtnTaskByExternalId {
         -TimeoutSec $Config.TimeoutSec
 }
 
-# API'ye hiç ulaşılamadı mı, yoksa ulaşıldı da hata mı döndü? Ayrım kritik: ulaşılamayan
-# istek kuyrukta beklemeli, 400/404 gibi kalıcı hatalar ise düşmeli.
-function Test-AtnUnreachable($ErrorRecord) {
-    $exception = $ErrorRecord.Exception
+# Yeniden denemeye değer mi? Yanıt hiç gelmediyse, sunucu uyanıyor ya da yeniden
+# dağıtılıyorsa (502-504), istek sınırı dolduysa (429) ya da anahtar geçersizse (401: yeni
+# anahtar yazılınca geçer) kayıt beklemeli. 400/404 gibi kalıcı hatalar ise düşmeli.
+function Test-AtnRetryable($ErrorRecord) {
+    $response = $ErrorRecord.Exception.Response
+    if ($null -eq $response) { return $true }
 
-    while ($exception) {
-        if ($exception -is [Net.WebException]) { return ($null -eq $exception.Response) }
-        if ($exception -is [Net.Sockets.SocketException]) { return $true }
-        $exception = $exception.InnerException
+    return [int]$response.StatusCode -in 401, 408, 429, 502, 503, 504
+}
+
+# Kilidi alan dosyayı açık tutar; süreç ölürse işletim sistemi kilidi kendisi bırakır.
+# Süre dolarsa $null döner.
+function Open-AtnLock([string]$Name, [int]$WaitSeconds) {
+    $path = Join-Path $AtnHome $Name
+    $deadline = (Get-Date).AddSeconds($WaitSeconds)
+
+    while ($true) {
+        try { return [IO.File]::Open($path, 'OpenOrCreate', 'ReadWrite', 'None') }
+        catch {
+            if ((Get-Date) -ge $deadline) { return $null }
+            Start-Sleep -Milliseconds 100
+        }
     }
-
-    return $false
 }
 
 function Add-AtnQueueItem([string]$Method, [string]$Path, $Body) {
     if (-not (Test-Path $AtnQueue)) { New-Item -ItemType Directory -Path $AtnQueue -Force | Out-Null }
 
-    # Dosya adı sıralamayı taşır: 13 haneli unix ms sözlük sırasında da kronolojiktir.
-    $name = '{0}-{1}.json' -f `
+    # Dosya adı sıralamayı taşır: 13 haneli unix ms sözlük sırasında da kronolojiktir, sıra
+    # numarası aynı milisaniyede yazılan iki kaydı ayırır.
+    $script:AtnQueueSequence++
+    $name = '{0}-{1:D3}-{2}.json' -f `
         [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(), `
+        $script:AtnQueueSequence, `
         [guid]::NewGuid().ToString('N').Substring(0, 8)
+
+    # İstek geç ulaşsa da süreler doğru kalsın diye olayın kendi zamanı gider.
+    $Body.occurredAt = $AtnEventTime
 
     $item = @{ method = $Method; path = $Path; body = $Body }
     $json = $item | ConvertTo-Json -Depth 8 -Compress
-    [IO.File]::WriteAllText((Join-Path $AtnQueue $name), $json, [Text.UTF8Encoding]::new($false))
+
+    # Önce başka adla yazılır: gönderici yarım dosyayı okuyup bozuk diye silmesin.
+    $target = Join-Path $AtnQueue $name
+    [IO.File]::WriteAllText("$target.tmp", $json, [Text.UTF8Encoding]::new($false))
+    [IO.File]::Move("$target.tmp", $target)
 
     # Taşma ve bayatlama temizliği.
     $stale = [DateTimeOffset]::UtcNow.AddDays(-$AtnQueueMaxAgeDays).UtcDateTime
@@ -177,28 +204,6 @@ function Add-AtnQueueItem([string]$Method, [string]$Path, $Body) {
     if ($files.Count -gt $AtnQueueMaxItems) {
         $files[0..($files.Count - $AtnQueueMaxItems - 1)] |
             ForEach-Object { Remove-Item $_.FullName -Force -ErrorAction SilentlyContinue }
-    }
-}
-
-# İsteği dener; API'ye ulaşılamıyorsa kuyruğa alıp $null döner. Çağıranlar dönen değerin
-# $null olabileceğini varsaymalı.
-function Invoke-AtnOrQueue {
-    param([hashtable]$Config, [string]$Method, [string]$Path, $Body)
-
-    try {
-        return Invoke-Atn -Config $Config -Method $Method -Path $Path -Body $Body
-    }
-    catch {
-        if (Test-AtnUnreachable $_) {
-            Add-AtnQueueItem -Method $Method -Path $Path -Body $Body
-            $msg = $_.Exception.Message
-            Write-AtnLog "kuyruga alindi: $Method $Path ($msg)"
-            return $null
-        }
-
-        $msg = $_.Exception.Message
-        Write-AtnLog "kalici hata: $Method $Path — $msg"
-        return $null
     }
 }
 
@@ -224,14 +229,14 @@ function Resolve-AtnQueuePath([hashtable]$Config, [string]$Path, [hashtable]$Ids
     return $Path.Replace($match.Value, $Ids[$key])
 }
 
-# Kuyruğu sırayla oynatır. İlk "ulaşılamıyor" hatasında durur: sıra korunmalı, yoksa
-# görev kapatma isteği kendisinden önceki oluşturma isteğinden önce gidebilir.
+function Get-AtnQueueFiles {
+    return @(Get-ChildItem $AtnQueue -Filter '*.json' -ErrorAction SilentlyContinue | Sort-Object Name)
+}
+
+# Kuyruğu sırayla yollar. Yeniden denenecek ilk hatada durur ve $false döner: sıra
+# korunmalı, yoksa kapatma isteği kendisinden önceki oluşturma isteğinden önce gidebilir.
 function Sync-AtnQueue([hashtable]$Config) {
-    if (-not (Test-Path $AtnQueue)) { return }
-
-    $files = @(Get-ChildItem $AtnQueue -Filter '*.json' -ErrorAction SilentlyContinue | Sort-Object Name)
-    if ($files.Count -eq 0) { return }
-
+    $files = @(Get-AtnQueueFiles)
     $ids = @{}
     $sent = 0
 
@@ -245,7 +250,7 @@ function Sync-AtnQueue([hashtable]$Config) {
         $path = Resolve-AtnQueuePath $Config $item.path $ids
         if ($null -eq $path) {
             Write-AtnLog "kuyruk bekliyor $($files.Count - $sent) kayit: gorev kimligi sorulamadi"
-            return
+            return $false
         }
         if (-not $path) {
             $itemPath = $item.path
@@ -258,10 +263,9 @@ function Sync-AtnQueue([hashtable]$Config) {
             $response = Invoke-Atn -Config $Config -Method $item.method -Path $path -Body $item.body
         }
         catch {
-            if (Test-AtnUnreachable $_) {
-                $rem = $files.Count - $sent
-                Write-AtnLog "kuyruk bekliyor ${rem} kayit: API kapali"
-                return
+            if (Test-AtnRetryable $_) {
+                Write-AtnLog "kuyruk bekliyor $($files.Count - $sent) kayit: $($_.Exception.Message)"
+                return $false
             }
 
             $m = $item.method
@@ -278,7 +282,41 @@ function Sync-AtnQueue([hashtable]$Config) {
         $sent++
     }
 
-    if ($sent -gt 0) { Write-AtnLog "kuyruktan $sent kayit gonderildi" }
+    return $true
+}
+
+# Kuyruğu boşaltır. Aynı anda tek gönderici çalışır; kilidi alamayan hemen çıkar, çünkü
+# kilidi tutan yeni yazılan kaydı da görür.
+function Send-AtnQueue([hashtable]$Config, [int[]]$Delays) {
+    while (@(Get-AtnQueueFiles).Count -gt 0) {
+        $lock = Open-AtnLock 'send.lock' 0
+        if (-not $lock) { return }
+
+        try {
+            $attempt = 0
+            while (-not (Sync-AtnQueue $Config)) {
+                if ($attempt -ge $Delays.Count) { return }
+                Start-Sleep -Seconds $Delays[$attempt]
+                $attempt++
+            }
+        }
+        finally { $lock.Dispose() }
+
+        # Döngü başa döner: kilit bırakılırken yazılan kaydı başka kimse yollamazdı.
+    }
+}
+
+# Göndericiyi ayrı ve penceresiz bir süreçte açar; Claude Code ağı beklemez.
+function Start-AtnSender([hashtable]$Config) {
+    if (@(Get-AtnQueueFiles).Count -eq 0) { return }
+
+    if ($env:ATN_INLINE -eq '1') {
+        Send-AtnQueue $Config @()
+        return
+    }
+
+    Start-Process -FilePath (Get-Process -Id $PID).Path -WindowStyle Hidden -ArgumentList `
+        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Flush'
 }
 
 # Prompt kipinde açık görevin kimliği oturum başına bir dosyada tutulur; Notification ve
@@ -299,10 +337,10 @@ function Get-PromptStatePath([string]$SessionId) {
     return Join-Path $directory "claude-$safe.task"
 }
 
-# Durum dosyası görev kimliğini, externalId'yi ve transcript imlecini tutar: API kapalıyken
-# görev oluşturulamadığı için kimlik henüz yoktur, ama externalId zaten bellidir ve sonraki
-# istekler ona işaretçiyle bağlanabilir. usageLine, bu göreve kadar sayılmış transcript
-# satırıdır — bir sonraki görev oradan devam eder.
+# Durum dosyası görevin externalId'sini ve transcript imlecini tutar; sonraki istekler göreve
+# externalId işaretçisiyle bağlanır. usageLine, bu göreve kadar sayılmış transcript
+# satırıdır — bir sonraki görev oradan devam eder. taskId yalnızca eski sürümlerin yazdığı
+# dosyalarda dolu olur.
 function Get-PromptState([string]$SessionId) {
     $path = Get-PromptStatePath $SessionId
     if (-not (Test-Path $path)) { return $null }
@@ -334,43 +372,23 @@ function Find-AtnTaskId([hashtable]$Config, [string]$ExternalId) {
         return [string](@($result.items) | Select-Object -First 1).id
     }
     catch {
-        if (Test-AtnUnreachable $_) { return $null }
         Write-AtnLog "externalId aranamadi: $ExternalId — $($_.Exception.Message)"
         return $null
     }
 }
 
-# Görevi yol içinde nasıl adresleyeceğimiz: kimlik varsa kimlik, yoksa kuyrukta
-# çözülecek işaretçi.
-#
-# Kritik durum: görev API kapalıyken kuyruğa alındıysa durum dosyasında kimlik yoktur.
-# Kuyruk bu arada boşalmış (görev gerçekten oluşmuş) olabilir; işaretçiyi düz metin
-# olarak göndermek 404 verir ve görev sonsuza dek açık kalır. O yüzden önce canlı arama
-# yapılır ve durum dosyası gerçek kimlikle tamir edilir.
+# Görevi yol içinde nasıl adresleyeceğimiz: kuyruk gönderilirken çözülecek işaretçi.
 function Get-PromptTaskRef([string]$SessionId) {
     $state = Get-PromptState $SessionId
     if (-not $state) { return $null }
     if ($state.taskId) { return $state.taskId }
     if (-not $state.externalId) { return $null }
 
-    $resolved = Find-AtnTaskId $config $state.externalId
-
-    if ($resolved) {
-        Set-PromptState $SessionId $resolved $state.externalId $state.usageLine
-        return $resolved
-    }
-
-    # API'ye ulaşılamadı: istek kuyruğa düşsün, işaretçi orada çözülür.
-    if ($null -eq $resolved) { return "{{ext:$($state.externalId)}}" }
-
-    # API yanıt verdi ama görev yok: adreslenecek bir şey kalmamış.
-    Write-AtnLog "durum dosyasindaki gorev bulunamadi, birakildi: $($state.externalId)"
-    Clear-PromptState $SessionId
-    return $null
+    return "{{ext:$($state.externalId)}}"
 }
 
-function Set-PromptState([string]$SessionId, [string]$TaskId, [string]$ExternalId, [int]$UsageLine = 0) {
-    $json = @{ taskId = $TaskId; externalId = $ExternalId; usageLine = $UsageLine } | ConvertTo-Json -Compress
+function Set-PromptState([string]$SessionId, [string]$ExternalId, [int]$UsageLine = 0) {
+    $json = @{ externalId = $ExternalId; usageLine = $UsageLine } | ConvertTo-Json -Compress
     [IO.File]::WriteAllText((Get-PromptStatePath $SessionId), $json, [Text.UTF8Encoding]::new($false))
 }
 
@@ -634,12 +652,21 @@ function Add-RepositoryMetadata([hashtable]$Body, [hashtable]$Git, [string]$Work
     finally { Pop-Location }
 }
 
-try {
-    if (-not $raw) { exit 0 }
+$AtnEventTime = [DateTimeOffset]::UtcNow.ToString('o')
+$AtnQueueSequence = 0
+$eventLock = $null
 
-    $payload = $raw | ConvertFrom-Json
+try {
     $config = Get-AtnConfig
     if (-not $config) { exit 0 }   # yapılandırılmamış: sessizce çekil
+
+    if ($Flush) {
+        Send-AtnQueue $config $AtnRetryDelays
+        exit 0
+    }
+
+    if (-not $raw) { exit 0 }
+    $payload = $raw | ConvertFrom-Json
 
     $event = $payload.hook_event_name
     $sessionId = $payload.session_id
@@ -647,6 +674,11 @@ try {
     $transcriptPath = [string]$payload.transcript_path
     $transcriptPath = Resolve-TranscriptPath $transcriptPath $sessionId
     if (-not $sessionId) { exit 0 }
+
+    # Hook'lar eşzamansız çalışabilir: kısa bir turda Stop, hâlâ git bilgisi toplayan
+    # UserPromptSubmit'i geçerse görevi bulamazdı. Olaylar sırayla işlenir.
+    if (-not (Test-Path $AtnHome)) { New-Item -ItemType Directory -Path $AtnHome -Force | Out-Null }
+    $eventLock = Open-AtnLock 'hook.lock' 15
 
     $git = Get-GitContext $workingDirectory
     $changedFileCount = $git.changedFileCount
@@ -656,10 +688,6 @@ try {
     $repository = @{}
     if ($git.repositoryUrl) { $repository.repositoryUrl = $git.repositoryUrl }
     $git.Remove('repositoryUrl') | Out-Null
-
-    # Önce birikmiş kuyruğu boşalt: API yeni ayağa kalkmışsa kaçan olaylar bu olayla
-    # birlikte sisteme düşsün.
-    Sync-AtnQueue $config
 
     # Oturum görevini açar ya da mevcut olanı geri alır (aynı externalId ikinci görev açmaz).
     function New-SessionTask {
@@ -680,19 +708,16 @@ try {
         Add-RepositoryMetadata $body $repository $workingDirectory
         Add-QuotaMetadata $body
 
-        return Invoke-AtnOrQueue -Config $config -Method Post -Path '/api/tasks' -Body $body
+        Add-AtnQueueItem -Method Post -Path '/api/tasks' -Body $body
     }
 
     # Notification ve Stop için "hangi görev": önce prompt kipinin açık görevi,
-    # yoksa oturum kipine düş. API kapalıysa kimlik yerine kuyrukta çözülecek
-    # işaretçi döner.
+    # yoksa oturum kipine düş.
     function Resolve-TaskRef {
         $existing = Get-PromptTaskRef $sessionId
         if ($existing) { return $existing }
 
-        $session = New-SessionTask
-        if ($session -and $session.id) { return [string]$session.id }
-
+        New-SessionTask
         return "{{ext:claude-$sessionId}}"
     }
 
@@ -744,19 +769,16 @@ try {
                 $close = @{ success = $true; summary = 'Yeni istem geldi.'; notify = $false }
                 Add-UsageFields $close $usage
 
-                Invoke-AtnOrQueue -Config $config -Method Post -Path "/api/tasks/$previous/complete" `
-                    -Body $close | Out-Null
+                Add-AtnQueueItem -Method Post -Path "/api/tasks/$previous/complete" -Body $close
             }
 
             if ($usage.model) { $body.aiModel = $usage.model }
 
-            # API kapalıysa $task $null gelir ama istek kuyrukta durur: kimliği boş
-            # bırakıp externalId'yi sakla, sonraki olaylar işaretçiyle bağlansın.
-            $task = Invoke-AtnOrQueue -Config $config -Method Post -Path '/api/tasks' -Body $body
-            Set-PromptState $sessionId ([string]$task.id) $externalId $usage.lineCount
+            Add-AtnQueueItem -Method Post -Path '/api/tasks' -Body $body
+            Set-PromptState $sessionId $externalId $usage.lineCount
         }
 
-        'SessionStart' { New-SessionTask | Out-Null }
+        'SessionStart' { New-SessionTask }
 
         'Notification' {
             # Claude izin ya da girdi bekliyor — telefonu titretmenin tam yeri.
@@ -766,7 +788,8 @@ try {
             # açılan görevi kapatabilsin.
             Clear-BackgroundMarker $sessionId | Out-Null
 
-            Invoke-AtnOrQueue -Config $config -Method Post -Path "/api/tasks/$(Resolve-TaskRef)/status" -Body @{ status = 'Waiting'; message = $message; notify = $true } | Out-Null
+            $taskRef = Resolve-TaskRef
+            Add-AtnQueueItem -Method Post -Path "/api/tasks/$taskRef/status" -Body @{ status = 'Waiting'; message = $message; notify = $true }
         }
 
         'Stop' {
@@ -784,7 +807,7 @@ try {
             Add-UsageFields $complete (Get-TranscriptUsage $transcriptPath $cursor)
             Add-QuotaMetadata $complete
 
-            Invoke-AtnOrQueue -Config $config -Method Post -Path "/api/tasks/$taskRef/complete" -Body $complete | Out-Null
+            Add-AtnQueueItem -Method Post -Path "/api/tasks/$taskRef/complete" -Body $complete
             Clear-PromptState $sessionId
         }
 
@@ -808,7 +831,7 @@ try {
             Add-UsageFields $complete (Get-TranscriptUsage $transcriptPath $cursor)
             Add-QuotaMetadata $complete
 
-            Invoke-AtnOrQueue -Config $config -Method Post -Path "/api/tasks/$taskRef/complete" -Body $complete | Out-Null
+            Add-AtnQueueItem -Method Post -Path "/api/tasks/$taskRef/complete" -Body $complete
             Clear-PromptState $sessionId
 
             # Claude Code kota açılınca tura kendiliğinden devam edebilir. O turun Stop'u
@@ -842,8 +865,7 @@ try {
             Add-UsageFields $complete (Get-TranscriptUsage $transcriptPath $cursor)
             Add-QuotaMetadata $complete
 
-            Invoke-AtnOrQueue -Config $config -Method Post -Path "/api/tasks/$taskRef/complete" `
-                -Body $complete | Out-Null
+            Add-AtnQueueItem -Method Post -Path "/api/tasks/$taskRef/complete" -Body $complete
 
             Clear-PromptState $sessionId
         }
@@ -861,19 +883,18 @@ try {
 
             $taskRef = Get-PromptTaskRef $sessionId
             if (-not $taskRef) {
-                # Oturum kipi: SessionStart'ın açtığı görev varsa onu kapat, yoksa hiçbir şey yapma.
-                $taskRef = Find-AtnTaskId $config "claude-$sessionId"
+                # Oturum kipi: SessionStart'ın açtığı görev varsa o kapanır, yoksa gönderici
+                # kaydı düşürür.
+                $taskRef = "{{ext:claude-$sessionId}}"
             }
 
-            if ($taskRef) {
-                $complete = @{ success = $true }
-                if ($null -ne $changedFileCount) { $complete.changedFileCount = $changedFileCount }
+            $complete = @{ success = $true }
+            if ($null -ne $changedFileCount) { $complete.changedFileCount = $changedFileCount }
 
-                Add-UsageFields $complete (Get-TranscriptUsage $transcriptPath $cursor)
-                Add-QuotaMetadata $complete
+            Add-UsageFields $complete (Get-TranscriptUsage $transcriptPath $cursor)
+            Add-QuotaMetadata $complete
 
-                Invoke-AtnOrQueue -Config $config -Method Post -Path "/api/tasks/$taskRef/complete" -Body $complete | Out-Null
-            }
+            Add-AtnQueueItem -Method Post -Path "/api/tasks/$taskRef/complete" -Body $complete
 
             Clear-PromptState $sessionId
         }
@@ -885,6 +906,12 @@ catch {
     # Hook, oturumu asla düşürmemeli. Teşhis için stderr'e ve günlüğe tek satır bırak.
     [Console]::Error.WriteLine("atn-hook: $($_.Exception.Message)")
     Write-AtnLog "beklenmeyen hata: $($_.Exception.Message)"
+}
+finally {
+    if ($eventLock) { $eventLock.Dispose() }
+
+    # exit ile çıkılan dallarda da çalışır: önceki turdan kalan kayıtlar beklemesin.
+    if ($config -and -not $Flush) { try { Start-AtnSender $config } catch { Write-AtnLog "gonderici acilamadi: $($_.Exception.Message)" } }
 }
 
 exit 0

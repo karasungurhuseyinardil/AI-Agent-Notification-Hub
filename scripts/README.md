@@ -8,7 +8,7 @@
 | `claude/atn-hook.*` | Claude Code'a takılan **otomatik** köprü. Hiçbir şey yazmanıza gerek kalmaz. |
 | `claude/atn-watch.ps1` | Kesinti gözcüsü — durdurma düğmesine bastığınızda görevi kapatır (bkz. [Kesintiler](#kesintiler)). |
 | `build-portable.ps1` | Taşınabilir tek dosya sürümü üretir. |
-| `service/*.ps1` | Backend'i ve gözcüyü Windows oturum açılışında arka planda başlatır. |
+| `service/*.ps1` | Backend'i ve gözcüyü Windows oturum açılışında arka planda başlatır; buluttaki PostgreSQL'i yedekler. |
 
 İkisi de aynı yapılandırmayı okur.
 
@@ -38,9 +38,10 @@ her zaman dosyadan önce gelir.
 .\scripts\atn.ps1 config atn_ANAHTARINIZ https://<ad>.onrender.com
 ```
 
-Uzak adres verildiğinde hook'lar zaman aşımını kendiliğinden 10 saniyeden 60 saniyeye
-çıkarır: ücretsiz barındırma katmanları hareketsiz uygulamayı uyutur ve uyanış yarım
-dakikayı bulabilir. Elle ayarlamak isterseniz `ATN_TIMEOUT_SEC`. Kurulum:
+Uzak adres verildiğinde istek zaman aşımı kendiliğinden 10 saniyeden 60 saniyeye çıkar:
+ücretsiz barındırma katmanları hareketsiz uygulamayı uyutur ve uyanış yarım dakikayı
+bulabilir. Hook bunu beklemez, istekleri arka plandaki gönderici yollar. Elle ayarlamak
+isterseniz `ATN_TIMEOUT_SEC`. Kurulum:
 [docs/DEPLOY.md](../docs/DEPLOY.md).
 
 ### 2. PATH'e alın (isteğe bağlı, ama `atn` yazabilmek için gerekli)
@@ -157,6 +158,7 @@ yazın:
         "hooks": [
           {
             "type": "command",
+            "async": true,
             "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:/path/to/AI-Agent-Notification-Hub/scripts/claude/atn-hook.ps1\""
           }
         ]
@@ -167,6 +169,7 @@ yazın:
         "hooks": [
           {
             "type": "command",
+            "async": true,
             "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:/path/to/AI-Agent-Notification-Hub/scripts/claude/atn-hook.ps1\""
           }
         ]
@@ -177,6 +180,7 @@ yazın:
         "hooks": [
           {
             "type": "command",
+            "async": true,
             "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:/path/to/AI-Agent-Notification-Hub/scripts/claude/atn-hook.ps1\""
           }
         ]
@@ -187,6 +191,7 @@ yazın:
         "hooks": [
           {
             "type": "command",
+            "async": true,
             "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:/path/to/AI-Agent-Notification-Hub/scripts/claude/atn-hook.ps1\""
           }
         ]
@@ -206,6 +211,8 @@ yazın:
 }
 ```
 
+`"async": true` Claude Code'un hook'u beklememesini sağlar; `Interrupt` olayında yok sayılır.
+
 macOS/Linux'ta komut yerine:
 
 ```json
@@ -222,20 +229,21 @@ macOS/Linux'ta komut yerine:
 ### Hook davranışı hakkında
 
 - **Oturumu asla düşürmez.** Tüm hatalar yutulur, çıkış kodu her zaman `0`.
-- **API kapalıyken olay kaybolmaz.** İstek `~/.atn/queue` altına yazılır ve API'ye
-  ulaşılan ilk hook olayında sırayla tekrar oynatılır. Görevler `externalId` ile
-  idempotent açıldığı için tekrar oynatma kopya görev üretmez. Kuyruk en fazla 200 kayıt
-  ve 7 gün tutar; `400`/`404` gibi kalıcı hatalar kuyruktan düşürülür.
-- **Kuyruk sırası korunur.** İlk "ulaşılamıyor" hatasında oynatma durur; yoksa görev
+- **Ağı beklemez.** Her istek önce `~/.atn/queue` altına yazılır; ayrı ve penceresiz bir
+  süreç (`atn-hook -Flush`) kuyruğu sırayla yollar. Aynı anda tek gönderici çalışır
+  (`~/.atn/send.lock`).
+- **API kapalıyken olay kaybolmaz.** Gönderici on dakika kadar yeniden dener, sonra sıradaki
+  hook olayı devralır. Görevler `externalId` ile idempotent açıldığı için tekrar gönderim
+  kopya görev üretmez. Kuyruk en fazla 200 kayıt ve 7 gün tutar. `401`, `429` ve `502`-`504`
+  beklenir; `400`/`404` gibi kalıcı hatalar kuyruktan düşürülür.
+- **Süreler doğru kalır.** Her kayıt olayın kendi zamanını (`occurredAt`) taşır; üç saat geç
+  ulaşan dört dakikalık görev panelde yine dört dakikadır.
+- **Kuyruk sırası korunur.** Yeniden denenecek ilk hatada gönderim durur; yoksa görev
   kapatma isteği, kendisinden önce gelmesi gereken oluşturma isteğinden önce gidebilir.
-  Henüz oluşturulmamış görevin yolu `{{ext:<externalId>}}` işaretçisi taşır ve oynatma
-  sırasında gerçek kimlikle değiştirilir.
-- **Durum dosyası kendini tamir eder.** Görev API kapalıyken açıldıysa durum dosyasında
-  kimlik yoktur, yalnızca `externalId` vardır. Kuyruk sonradan boşalınca görev gerçekten
-  oluşur; hook bir sonraki olayda `GET /api/tasks?externalId=…` ile kimliği bulup dosyaya
-  yazar. Bu olmadan istekler `{{ext:…}}` işaretçisini düz metin olarak gönderip `404`
-  alır ve görev sonsuza dek "çalışıyor" görünür. Görev panelden silinmişse durum dosyası
-  bırakılır, hook yeni istemle sıfırdan başlar.
+  İsteklerin yolu `{{ext:<externalId>}}` işaretçisi taşır ve gönderim sırasında görevin
+  kimliğiyle değiştirilir. Görev panelden silinmişse kayıt düşürülür.
+- **Olaylar sırayla işlenir** (`~/.atn/hook.lock`): eşzamansız çalışan `Stop`, kendisinden
+  önce gelen `UserPromptSubmit` bitmeden başlamaz.
 - **Token tüketimi oturum kaydından okunur.** Olayla gelen `transcript_path` dosyası
   (JSONL) taranır, `message.usage` alanları toplanır ve görev kapanırken API'ye yazılır.
   İki tuzak vardır, ikisi de ele alınmıştır:

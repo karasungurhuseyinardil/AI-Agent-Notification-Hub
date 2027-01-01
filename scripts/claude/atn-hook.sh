@@ -20,9 +20,12 @@
 #   Stop              görevi başarıyla kapatır ve bildirim gönderir
 #   SessionEnd        görev hâlâ açıksa kapatır
 #
-# API kapalıyken olay kaybolmaz: istek ~/.atn/queue altına yazılır ve API'ye ulaşılan ilk
-# olayda sırayla tekrar oynatılır. Görevler externalId ile idempotent açıldığı için tekrar
-# oynatma kopya görev üretmez.
+# Hook ağı beklemez: her istek ~/.atn/queue altına yazılır ve arka planda açılan tek bir
+# gönderici (--flush) kuyruğu sırayla yollar. Sunucuya ulaşılamazsa on dakika kadar yeniden
+# dener, sonra sıradaki olay devralır. Görevler externalId ile idempotent açıldığı için
+# tekrar gönderim kopya görev üretmez.
+#
+# ATN_INLINE=1: gönderici ayrı süreç açmaz, kuyruk hook içinde bir kez denenir (testler).
 #
 # Hook hiçbir koşulda oturumu bozmaz: hatalar yutulur, çıkış kodu her zaman 0.
 
@@ -33,7 +36,18 @@ ATN_LOG="${ATN_HOME}/hook.log"
 # Kuyruk sınırsız büyümesin: API günlerce kapalı kalsa bile disk şişmesin.
 ATN_QUEUE_MAX=200
 
-finish() { exit 0; }
+# Sunucuya ulaşılamadığında denemeler arası bekleme (saniye); toplam on dakika.
+ATN_RETRY_DELAYS="5 15 30 60 60 60 120 120 120"
+
+# Çıkışta olay kilidi bırakılır ve gönderici açılır: önceki turdan kalan kayıtlar beklemesin.
+ATN_EVENT_LOCK=""
+ATN_READY=""
+finish() {
+  trap - ERR
+  if [ -n "$ATN_EVENT_LOCK" ]; then rm -rf "$ATN_EVENT_LOCK"; ATN_EVENT_LOCK=""; fi
+  if [ -n "$ATN_READY" ]; then start_sender; fi
+  exit 0
+}
 trap finish ERR
 
 load_config() {
@@ -81,8 +95,6 @@ log() {
 #
 # ATN_RESPONSE gövdeyi, ATN_HTTP durum kodunu taşır. Dönüş değeri curl'ün çıkış kodudur:
 # sıfırdan farklıysa API'ye hiç ulaşılamamıştır (7 bağlantı reddedildi, 28 zaman aşımı).
-# Bu ayrım kritik: ulaşılamayan istek kuyrukta beklemeli, 400/404 gibi kalıcı hatalar
-# ise düşmelidir.
 post_call() {
   local payload out rc
   payload=$(mktemp); out=$(mktemp)
@@ -124,35 +136,49 @@ find_task_id() {
   return 0
 }
 
-# Kuyruk kaydı: ilk satır yol, kalanı gövde. Dosya adı sıralamayı taşır.
+# Yeniden denemeye değer mi? Sunucu uyanıyor ya da yeniden dağıtılıyorsa (502-504), istek
+# sınırı dolduysa (429) ya da anahtar geçersizse (401: yeni anahtar yazılınca geçer) kayıt
+# beklemeli. 400/404 gibi kalıcı hatalar ise düşmeli.
+retryable() {
+  case "$1" in 000|401|408|429|502|503|504) return 0 ;; *) return 1 ;; esac
+}
+
+# Klasör açmak tek adımlık bir işlemdir, kilit yerine geçer. İçindeki süreç numarası artık
+# yaşamıyorsa kilit bayattır ve kaldırılır.
+#   $1 kilit klasörü, $2 en fazla bekleme (saniye). Çıkış 1 -> alınamadı
+take_lock() {
+  local deadline=$((SECONDS + $2)) owner
+  mkdir -p "$ATN_HOME" 2>/dev/null
+
+  while ! mkdir "$1" 2>/dev/null; do
+    owner=$(cat "$1/pid" 2>/dev/null)
+    if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then rm -rf "$1"; continue; fi
+    if [ -n "$(find "$1" -maxdepth 0 -mmin +30 2>/dev/null)" ]; then rm -rf "$1"; continue; fi
+    [ "$SECONDS" -ge "$deadline" ] && return 1
+    sleep 0.1
+  done
+
+  printf '%s' "$$" > "$1/pid"
+  return 0
+}
+
+queue_files() { ls "$ATN_QUEUE"/*.req 2>/dev/null | sort; }
+
+# Kuyruk kaydı: ilk satır yol, kalanı gövde. Dosya adı sıralamayı taşır. Gövdeye olayın kendi
+# zamanı eklenir: istek geç ulaşsa da süreler doğru kalır.
 enqueue() {
   mkdir -p "$ATN_QUEUE" 2>/dev/null || return 0
-  printf '%s\n%s' "$1" "$2" > "${ATN_QUEUE}/$(date +%s%N).req"
 
-  local files count
-  files=$(ls "$ATN_QUEUE"/*.req 2>/dev/null | sort)
+  # Önce başka adla yazılır: gönderici yarım dosyayı okumasın.
+  local target="${ATN_QUEUE}/$(date +%s%N).req" files count
+  printf '%s\n%s,"occurredAt":"%s"}' "$1" "${2%\}}" "$EVENT_TIME" > "${target}.tmp"
+  mv -f "${target}.tmp" "$target"
+
+  files=$(queue_files)
   count=$(printf '%s\n' "$files" | grep -c '[^[:space:]]' || true)
   if [ "$count" -gt "$ATN_QUEUE_MAX" ]; then
     printf '%s\n' "$files" | head -n "$((count - ATN_QUEUE_MAX))" | xargs -r rm -f
   fi
-}
-
-# İsteği dener; API'ye ulaşılamıyorsa kuyruğa alır. Başarılı yanıt ATN_RESPONSE'ta kalır,
-# aksi halde boşaltılır.
-post_or_queue() {
-  if ! post_call "$1" "$2"; then
-    enqueue "$1" "$2"
-    log "kuyruga alindi: $1"
-    ATN_RESPONSE=""
-    return 0
-  fi
-
-  case "$ATN_HTTP" in
-    2*) ;;
-    *) log "kalici hata ($ATN_HTTP): $1"; ATN_RESPONSE="" ;;
-  esac
-
-  return 0
 }
 
 # Kuyruktaki istek, kimliği henüz bilinmeyen bir göreve gidiyor olabilir; yol
@@ -177,15 +203,14 @@ resolve_queue_path() {
   printf '%s' "${path%%\{\{ext:*}${id}${path#*\}\}}"
 }
 
-# Kuyruğu sırayla oynatır. İlk "ulaşılamıyor" hatasında durur: sıra korunmalı, yoksa
-# görev kapatma isteği kendisinden önceki oluşturma isteğinden önce gidebilir.
+# Kuyruğu sırayla yollar. Yeniden denenecek ilk hatada durur ve 1 döner: sıra korunmalı,
+# yoksa kapatma isteği kendisinden önceki oluşturma isteğinden önce gidebilir.
 sync_queue() {
-  [ -d "$ATN_QUEUE" ] || return 0
-
-  local map file path body resolved id rc sent=0
+  local map file path body resolved id rc
   map=$(mktemp)
 
-  for file in $(ls "$ATN_QUEUE"/*.req 2>/dev/null | sort); do
+  while IFS= read -r file; do
+    [ -n "$file" ] || continue
     path=$(head -1 "$file")
     body=$(tail -n +2 "$file")
 
@@ -195,7 +220,7 @@ sync_queue() {
     if [ "$rc" -eq 2 ]; then
       log "kuyruk bekliyor: gorev kimligi sorulamadi"
       rm -f "$map"
-      return 0
+      return 1
     fi
 
     if [ "$rc" -ne 0 ]; then
@@ -204,10 +229,10 @@ sync_queue() {
       continue
     fi
 
-    if ! post_call "$resolved" "$body"; then
-      log "kuyruk bekliyor: API kapali"
+    if ! post_call "$resolved" "$body" || retryable "$ATN_HTTP"; then
+      log "kuyruk bekliyor: API yanit vermiyor ($ATN_HTTP)"
       rm -f "$map"
-      return 0
+      return 1
     fi
 
     case "$ATN_HTTP" in
@@ -217,17 +242,49 @@ sync_queue() {
         if [ -n "$id" ]; then
           printf '%s\t%s\n' "$(field "$body" externalId)" "$id" >> "$map"
         fi
-        sent=$((sent + 1))
         ;;
       *) log "kuyruk kaydi kalici hata aldi ($ATN_HTTP), dusuruldu: $resolved" ;;
     esac
 
     rm -f "$file"
-  done
+  done <<EOF
+$(queue_files)
+EOF
 
   rm -f "$map"
-  [ "$sent" -gt 0 ] && log "kuyruktan $sent kayit gonderildi"
   return 0
+}
+
+# Kuyruğu boşaltır. Aynı anda tek gönderici çalışır; kilidi alamayan hemen çıkar, çünkü
+# kilidi tutan yeni yazılan kaydı da görür.
+send_queue() {
+  local lock="${ATN_HOME}/send.lock" delay delays
+
+  # Döngü başa döner: kilit bırakılırken yazılan kaydı başka kimse yollamazdı.
+  while [ -n "$(queue_files)" ]; do
+    take_lock "$lock" 0 || return 0
+
+    delays="$1"
+    until sync_queue; do
+      delay=${delays%% *}
+      if [ -z "$delay" ]; then rm -rf "$lock"; return 0; fi
+      delays=${delays#"$delay"}; delays=${delays# }
+      sleep "$delay"
+    done
+
+    rm -rf "$lock"
+  done
+}
+
+# Göndericiyi ayrı süreçte açar; Claude Code ağı beklemez.
+start_sender() {
+  [ -n "$(queue_files)" ] || return 0
+
+  if [ "${ATN_INLINE:-}" = "1" ]; then
+    send_queue ""
+  else
+    nohup bash "$0" --flush < /dev/null > /dev/null 2>&1 &
+  fi
 }
 
 # Çalışan bir Python bulur. Varlığı yetmez, sınanır: Windows'ta `python3` çoğu kez Microsoft
@@ -278,16 +335,28 @@ escape() {
 
 command -v curl >/dev/null 2>&1 || finish
 
+if [ "${1:-}" = "--flush" ]; then
+  load_config
+  send_queue "$ATN_RETRY_DELAYS"
+  exit 0
+fi
+
 PAYLOAD=$(cat)
 [ -n "$PAYLOAD" ] || finish
 
 load_config
+ATN_READY=1
+EVENT_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
 EVENT=$(field "$PAYLOAD" hook_event_name)
 SESSION=$(field "$PAYLOAD" session_id)
 WORKDIR=$(field "$PAYLOAD" cwd)
 TRANSCRIPT=$(field "$PAYLOAD" transcript_path)
 [ -n "$SESSION" ] || finish
+
+# Hook'lar eşzamansız çalışabilir: kısa bir turda Stop, hâlâ git bilgisi toplayan
+# UserPromptSubmit'i geçerse görevi bulamazdı. Olaylar sırayla işlenir.
+if take_lock "${ATN_HOME}/hook.lock" 15; then ATN_EVENT_LOCK="${ATN_HOME}/hook.lock"; fi
 
 PROJECT=""; BRANCH=""; COMMIT=""; CHANGED=""; REMOTE=""; PR_NUMBER=""
 
@@ -311,11 +380,10 @@ if [ -n "$WORKDIR" ] && [ -d "$WORKDIR" ] && command -v git >/dev/null 2>&1; the
   fi
 fi
 
-# Prompt kipinde açık görevin kimliği oturum başına bir dosyada tutulur; Notification ve
-# Stop olayları "hangi görev" sorusunu buradan yanıtlar.
-#
-# Dosya "<taskId>\t<externalId>" tutar: API kapalıyken görev oluşturulamadığı için kimlik
-# henüz yoktur, ama externalId zaten bellidir ve sonraki istekler ona işaretçiyle bağlanır.
+# Prompt kipinde açık görev oturum başına bir dosyada tutulur; Notification ve Stop olayları
+# "hangi görev" sorusunu buradan yanıtlar. Dosya "<taskId>\t<externalId>\t<usageLine>"
+# biçimindedir; taskId yalnızca eski sürümlerin yazdığı dosyalarda doludur, sonraki istekler
+# göreve externalId işaretçisiyle bağlanır.
 STATE_FILE="${ATN_HOME}/state/claude-$(printf '%s' "$SESSION" | tr -c 'A-Za-z0-9._-' '_').task"
 BACKGROUND_MARKER="${STATE_FILE%.task}.background"
 
@@ -323,7 +391,7 @@ BACKGROUND_MARKER="${STATE_FILE%.task}.background"
 # oradan devam eder, aynı tüketim iki göreve yazılmaz.
 write_state() {
   mkdir -p "${ATN_HOME}/state"
-  printf '%s\t%s\t%s' "$1" "$2" "${3:-0}" > "$STATE_FILE"
+  printf '\t%s\t%s' "$1" "${2:-0}" > "$STATE_FILE"
 }
 
 # Eski kurulumlarda üçüncü alan yoktur; o durumda baştan sayılır.
@@ -337,37 +405,17 @@ state_usage_line() {
   esac
 }
 
-# Görevi yol içinde nasıl adresleyeceğimiz: kimlik varsa kimlik, yoksa kuyrukta çözülecek
-# işaretçi. Eski kurulumlar dosyaya düz kimlik yazıyordu; o biçim de okunur.
-#
-# Kritik durum: görev API kapalıyken kuyruğa alındıysa dosyada kimlik yoktur. Kuyruk bu
-# arada boşalmış (görev gerçekten oluşmuş) olabilir; işaretçiyi düz metin olarak
-# göndermek 404 verir ve görev sonsuza dek açık kalır. O yüzden önce canlı arama yapılır
-# ve durum dosyası gerçek kimlikle tamir edilir.
+# Görevi yol içinde nasıl adresleyeceğimiz: kuyruk gönderilirken çözülecek işaretçi.
 state_task_ref() {
   [ -s "$STATE_FILE" ] || return 0
 
-  local raw id ext resolved
+  local raw id ext
   raw=$(cat "$STATE_FILE")
   id=$(printf '%s' "$raw" | cut -f1)
   ext=$(printf '%s' "$raw" | cut -f2 -s)
 
   if [ -n "$id" ]; then printf '%s' "$id"; return 0; fi
-  [ -n "$ext" ] || return 0
-
-  if resolved=$(find_task_id "$ext"); then
-    if [ -n "$resolved" ]; then
-      write_state "$resolved" "$ext" "$(state_usage_line)"
-      printf '%s' "$resolved"
-    else
-      # API yanıt verdi ama görev yok: adreslenecek bir şey kalmamış.
-      log "durum dosyasindaki gorev bulunamadi, birakildi: $ext"
-      rm -f "$STATE_FILE"
-    fi
-  else
-    # API'ye ulaşılamadı: istek kuyruğa düşsün, işaretçi orada çözülür.
-    printf '{{ext:%s}}' "$ext"
-  fi
+  if [ -n "$ext" ]; then printf '{{ext:%s}}' "$ext"; fi
 }
 
 # Claude Code oturum kaydından (transcript, JSONL) token tüketimini toplar.
@@ -555,28 +603,22 @@ context_fields() {
 # Oturum görevini açar ya da mevcut olanı geri alır (aynı externalId ikinci görev açmaz).
 # Oturum saatlerce sürebilir; yine de sınır var: çöken oturumun görevi açık kalmasın.
 TASK_TIMEOUT_MINUTES=720
-session_task_id() {
+open_session_task() {
   local body
   body=$(printf '{"title":%s,"externalId":%s,"agentName":"claude-code","kind":"CodeGeneration","timeoutMinutes":%s%s%s}' \
     "$(escape 'Claude Code oturumu')" "$(escape "claude-${SESSION}")" "$TASK_TIMEOUT_MINUTES" "$(context_fields)" "$(quota_fields)")
-  post_or_queue /api/tasks "$body"
-  field "$ATN_RESPONSE" id
+  enqueue /api/tasks "$body"
 }
 
-# Önce prompt kipinin açık görevi, yoksa oturum kipine düş. API kapalıysa kimlik yerine
-# kuyrukta çözülecek işaretçi döner.
+# Önce prompt kipinin açık görevi, yoksa oturum kipine düş.
 resolve_task_ref() {
-  local ref id
+  local ref
   ref=$(state_task_ref)
   if [ -n "$ref" ]; then printf '%s' "$ref"; return 0; fi
 
-  id=$(session_task_id)
-  if [ -n "$id" ]; then printf '%s' "$id"; else printf '{{ext:claude-%s}}' "$SESSION"; fi
+  open_session_task
+  printf '{{ext:claude-%s}}' "$SESSION"
 }
-
-# Önce birikmiş kuyruğu boşalt: API yeni ayağa kalkmışsa kaçan olaylar bu olayla birlikte
-# sisteme düşsün.
-sync_queue
 
 case "$EVENT" in
   UserPromptSubmit)
@@ -611,8 +653,8 @@ case "$EVENT" in
     # Görev elle silinmiş olabilir; hata yeni istemi engellemez.
     PREVIOUS=$(state_task_ref)
     if [ -n "$PREVIOUS" ]; then
-      post_or_queue "/api/tasks/${PREVIOUS}/complete" \
-        "$(printf '{"success":true,"summary":"Yeni istem geldi.","notify":false%s%s}' "$(usage_fields)" "$(quota_fields)")" > /dev/null
+      enqueue "/api/tasks/${PREVIOUS}/complete" \
+        "$(printf '{"success":true,"summary":"Yeni istem geldi.","notify":false%s%s}' "$(usage_fields)" "$(quota_fields)")"
     fi
 
     EXTERNAL_ID="claude-${SESSION}-$(date +%s%N)"
@@ -628,14 +670,12 @@ case "$EVENT" in
       "$(escape "$SHORT")" "$(escape "$PROMPT_DESC")" \
       "$(escape "$EXTERNAL_ID")" "$TASK_TIMEOUT_MINUTES" "$(context_fields)" "$MODEL_FIELD" "$(quota_fields)")
 
-    # API kapalıysa kimlik boş gelir ama istek kuyrukta durur: externalId'yi sakla,
-    # sonraki olaylar işaretçiyle bağlansın.
-    post_or_queue /api/tasks "$BODY"
-    write_state "$(field "$ATN_RESPONSE" id)" "$EXTERNAL_ID" "$USAGE_LINES"
+    enqueue /api/tasks "$BODY"
+    write_state "$EXTERNAL_ID" "$USAGE_LINES"
     ;;
 
   SessionStart)
-    session_task_id > /dev/null
+    open_session_task
     ;;
 
   Notification)
@@ -647,8 +687,8 @@ case "$EVENT" in
     [ -n "$TASK_REF" ] || finish
     MESSAGE=$(field "$PAYLOAD" message)
     [ -n "$MESSAGE" ] || MESSAGE="Claude girdi bekliyor."
-    post_or_queue "/api/tasks/${TASK_REF}/status" \
-      "$(printf '{"status":"Waiting","message":%s,"notify":true}' "$(escape "$MESSAGE")")" > /dev/null
+    enqueue "/api/tasks/${TASK_REF}/status" \
+      "$(printf '{"status":"Waiting","message":%s,"notify":true}' "$(escape "$MESSAGE")")"
     ;;
 
   StopFailure)
@@ -670,7 +710,7 @@ case "$EVENT" in
     COMPLETE+=$(usage_fields)
     COMPLETE+=$(quota_fields)
     COMPLETE+='}'
-    post_or_queue "/api/tasks/${TASK_REF}/complete" "$COMPLETE" > /dev/null
+    enqueue "/api/tasks/${TASK_REF}/complete" "$COMPLETE"
     rm -f "$STATE_FILE"
 
     # Claude Code kota açılınca tura kendiliğinden devam edebilir. O turun Stop'u sessiz
@@ -700,7 +740,7 @@ case "$EVENT" in
     COMPLETE+=$(usage_fields)
     COMPLETE+=$(quota_fields)
     COMPLETE+='}'
-    post_or_queue "/api/tasks/${TASK_REF}/complete" "$COMPLETE" > /dev/null
+    enqueue "/api/tasks/${TASK_REF}/complete" "$COMPLETE"
     rm -f "$STATE_FILE"
     ;;
 
@@ -720,12 +760,11 @@ case "$EVENT" in
       # transcript'i imleçsiz baştan sayar ve aynı tüketimi ikinci kez raporlar.
       # Oturum kipinde SessionStart'ın açtığı görev varsa o kapatılır.
       TASK_REF=$(state_task_ref)
-      [ -n "$TASK_REF" ] || TASK_REF=$(find_task_id "claude-${SESSION}" || true)
+      [ -n "$TASK_REF" ] || TASK_REF="{{ext:claude-${SESSION}}}"
     else
       TASK_REF=$(resolve_task_ref)
     fi
 
-    if [ -z "$TASK_REF" ]; then rm -f "$STATE_FILE"; finish; fi
     # Özet bilerek boş: "Madde bitti." bildirimde durum satırının altına ikinci kez
     # "tamamlandı" yazmaktan başka bir şey yapmıyordu.
     COMPLETE='{"success":true'
@@ -733,11 +772,9 @@ case "$EVENT" in
     COMPLETE+=$(usage_fields)
     COMPLETE+=$(quota_fields)
     COMPLETE+='}'
-    post_or_queue "/api/tasks/${TASK_REF}/complete" "$COMPLETE" > /dev/null
-    # İstek kuyruğa düşmüş olsa bile durum dosyası silinebilir: kuyruktaki kayıt görevi
-    # işaretçiyle kendi başına adresliyor.
+    enqueue "/api/tasks/${TASK_REF}/complete" "$COMPLETE"
     rm -f "$STATE_FILE"
     ;;
 esac
 
-exit 0
+finish

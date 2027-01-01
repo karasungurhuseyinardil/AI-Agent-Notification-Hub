@@ -15,6 +15,7 @@ import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -43,10 +44,12 @@ def check(name, passed, detail=""):
 
 
 class FakeApi:
-    """Gelen POST'ları kaydeder; externalId aramalarını `known` sözlüğünden yanıtlar."""
+    """Gelen POST'ları kaydeder; açılan görevleri externalId ile bulur."""
 
-    def __init__(self, known=None, lookup_status=200):
+    def __init__(self, known=None, lookup_status=200, post_status=200, delay=0):
         self.calls = []
+        self.post_status = post_status
+        known = dict(known or {})
         api = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -63,17 +66,23 @@ class FakeApi:
 
             def do_GET(self):
                 external_id = parse_qs(urlparse(self.path).query).get("externalId", [""])[0]
-                task_id = (known or {}).get(external_id)
+                task_id = known.get(external_id)
                 self.reply(lookup_status, {"items": [{"id": task_id}] if task_id else []})
 
             def do_POST(self):
                 raw = self.rfile.read(int(self.headers["Content-Length"]))
+                time.sleep(delay)
+                if api.post_status != 200:
+                    self.reply(api.post_status, {})
+                    return
                 try:
                     api.calls.append((self.path, json.loads(raw)))
                 except ValueError:
                     api.calls.append((self.path, None))
                     self.reply(400, {})
                     return
+                if self.path == CREATE:
+                    known[api.calls[-1][1]["externalId"]] = "new-id"
                 # İç içe id: hook üst düzeydekini okumalı, geçmiş kaydınınkini değil.
                 self.reply(200, {"id": "new-id", "statusHistory": [{"id": "wrong-id"}]})
 
@@ -88,8 +97,9 @@ class FakeApi:
 class Sandbox:
     """Kendi HOME klasörü ve kendi sahte API'si olan tek bir hook kurulumu."""
 
-    def __init__(self, kind=None, **api_options):
+    def __init__(self, kind=None, inline=True, **api_options):
         self.kind = kind
+        self.inline = inline
         self.api = FakeApi(**api_options)
         self.home = Path(tempfile.mkdtemp(prefix="atn-hook-"))
         self.state = self.home / ".atn" / "state"
@@ -111,6 +121,7 @@ class Sandbox:
             "PSModuleAnalysisCachePath": str(self.home / "module-cache"),
             "ATN_URL": f"http://127.0.0.1:{self.api.server.server_port}",
             "ATN_KEY": "test",
+            **({"ATN_INLINE": "1"} if self.inline else {}),
         }
 
     def fire(self, event, **fields):
@@ -166,9 +177,8 @@ def test_prompt_text(kind):
     body = box.api.calls[-1][1] if box.api.calls else None
     check(f"{kind} istem metni bozulmaz", bool(body) and body.get("description") == text, box.api.calls)
 
-    state = box.state / "claude-s.task"
-    content = state.read_text(encoding="utf-8") if state.exists() else ""
-    check(f"{kind} görevin kendi kimliği saklanır", "new-id" in content, content)
+    box.fire("Stop")
+    check(f"{kind} bitiş görevin kendi kimliğine gider", box.api.paths == [CREATE, COMPLETE], box.api.calls)
 
 
 def test_background_turns(kind):
@@ -221,6 +231,56 @@ def test_failures_and_interrupts(kind):
     check(f"{kind} kesinti görevi bir kez kapatır", passed, box.api.calls)
 
 
+def wait_for(condition, seconds=30):
+    deadline = time.time() + seconds
+    while time.time() < deadline and not condition():
+        time.sleep(0.1)
+    return condition()
+
+
+def test_outage(kind):
+    """Sunucu yokken olaylar birikir; dönünce sırayla ve gerçekleştikleri zamanla gider."""
+    box = Sandbox(kind, post_status=503)
+    box.prompt("istem")
+    box.fire("Notification", message="izin")
+    time.sleep(2)
+    box.fire("Stop")
+    check(f"{kind} sunucu yokken kayıt düşmez", len(box.queued()) == 3, box.queued())
+
+    box.api.post_status = 200
+    box.fire("Other")
+    moments = [datetime.fromisoformat(body["occurredAt"].replace("Z", "+00:00")) for _, body in box.api.calls]
+    passed = box.api.paths == [CREATE, STATUS, COMPLETE] and not box.queued()
+    passed = passed and moments == sorted(moments) and (moments[2] - moments[0]).total_seconds() >= 2
+    check(f"{kind} birikenler sırayla ve kendi zamanıyla gider", passed, box.api.calls)
+
+
+def test_background_sender(kind):
+    """Hook yavaş sunucuyu beklemez; aynı anda çalışan olaylar her kaydı bir kez yollar."""
+    box = Sandbox(kind, inline=False, delay=3)
+    box.prompt("istem")
+    check(f"{kind} hook ağı beklemez", not box.api.calls, box.api.calls)
+
+    box.fire("Notification", message="izin")
+    box.fire("Stop")
+    wait_for(lambda: len(box.api.calls) >= 3 and not box.queued())
+    time.sleep(1)  # ikinci gönderici kopya yollayacaksa bu sürede görünür
+    check(f"{kind} tek gönderici sırayla yollar", box.api.paths == [CREATE, STATUS, COMPLETE], box.api.calls)
+
+
+def test_async_order(kind):
+    """Stop, istemin olayı bitmeden başlasa da aynı görevi kapatır."""
+    box = Sandbox(kind)
+    lock = box.home / ".atn" / "hook.lock"
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        prompt = pool.submit(box.prompt, "istem")
+        wait_for(lock.exists)
+        pool.submit(box.fire, "Stop").result()
+        prompt.result()
+    box.fire("Other")
+    check(f"{kind} eşzamanlı olaylar sırayı bozmaz", box.api.paths == [CREATE, COMPLETE], box.api.calls)
+
+
 def test_watcher(_):
     """Gözcü iki gerçek kesinti biçimini yakalar, metnin içinde geçen sahtesini yakalamaz."""
     box = Sandbox()
@@ -259,9 +319,20 @@ def test_watcher(_):
     check("gözcü yalnızca gerçek kesintileri bildirir", sorted(box.api.paths) == expected, box.api.calls)
 
 
+TESTS = (
+    test_queue,
+    test_prompt_text,
+    test_background_turns,
+    test_failures_and_interrupts,
+    test_outage,
+    test_background_sender,
+    test_async_order,
+)
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    jobs = [(test, kind) for test in (test_queue, test_prompt_text, test_background_turns, test_failures_and_interrupts) for kind in HOOKS]
+    jobs = [(test, kind) for test in TESTS for kind in HOOKS]
     jobs.append((test_watcher, None))
 
     with ThreadPoolExecutor(max_workers=4) as pool:
