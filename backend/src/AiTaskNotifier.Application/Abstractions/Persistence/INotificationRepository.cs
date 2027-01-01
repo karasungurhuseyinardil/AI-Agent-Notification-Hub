@@ -38,6 +38,7 @@ public interface INotificationRepository : IRepository<NotificationRecord>
         CancellationToken cancellationToken = default);
 
     /// <summary>Duruma göre bildirim sayılarını döner.</summary>
+    /// <param name="recentSince">"Yakın zamanda" sayılan pencerenin başlangıcı.</param>
     /// <param name="cancellationToken">İptal belirteci.</param>
-    Task<NotificationHealth> GetHealthAsync(CancellationToken cancellationToken = default);
+    Task<NotificationHealth> GetHealthAsync(DateTimeOffset recentSince, CancellationToken cancellationToken = default);
 }

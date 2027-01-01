@@ -150,7 +150,8 @@ istek yeni kayıt açmaz, mevcut görevi döner.
 **Zaman aşımı.** Görev `timeoutMinutes` boyunca (varsayılan:
 `Tasks:Monitoring:DefaultTimeoutMinutes`, 120 dk) durum güncellemesi veya log göndermezse
 arka plandaki gözcü onu `TimedOut` yapar ve bildirir. Çöken bir agent'ın görevi böylece
-sonsuza dek "çalışıyor" görünmez. Saatlerce sürebilen işlerde `0` verin.
+sonsuza dek "çalışıyor" görünmez. Saatlerce sürebilen işlerde `0` verin. `0` olsa bile
+`Tasks:Monitoring:AbandonAfterDays` (7) gün sessiz kalan görev bildirimsiz `Cancelled` olur.
 
 ### `POST /api/tasks/{id}/status` — durum değiştir
 Yetki: `TaskWrite` · Yanıt: `200` · Kural dışı geçişte `409`
@@ -292,7 +293,9 @@ Yetki: `TaskRead`
   "longestTask": { },        // en uzun süren görev
   "latestFailure": { },      // en son hata
   "recentTasks": [ ],        // son N görev
-  "notifications": { "pending": 0, "sent": 91, "failed": 0, "lastSentAt": "…", "lastError": null },
+  // "recentlyFailed" ve "recentError": son 24 saatte hiçbir denemede gönderilemeyenler
+  "notifications": { "pending": 0, "sent": 91, "failed": 0, "lastSentAt": "…", "lastError": null,
+                     "recentlyFailed": 0, "recentError": null },
   "tokenUsage": {
     // "today" = UTC takvim günü (todayCount ile aynı pencere)
     // "lastSevenDays" = son 7 günün kayan penceresi, takvim haftası değil

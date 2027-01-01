@@ -386,6 +386,10 @@ export interface NotificationHealth {
   lastSentAt?: string | null;
   /** Son hata mesajı. */
   lastError?: string | null;
+  /** Son 24 saatte gönderilemeyen kayıt sayısı. */
+  recentlyFailed: number;
+  /** Son 24 saatte gönderilemeyen son kaydın hatası. */
+  recentError?: string | null;
 }
 
 /** Kanal bağımsız bildirim önceliği. Sağlayıcılar bunu kendi ölçeklerine çevirir. */

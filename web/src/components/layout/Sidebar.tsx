@@ -54,7 +54,7 @@ export const Sidebar: React.FC = () => {
           <span>Claude Code Hook</span>
         </div>
         <p className="text-[11px] text-slate-400 leading-relaxed">
-          Claude Code izin isterken veya görev bittiğinde ntfy üzerinden anında telefonunuza uyarı düşer.
+          Claude Code izin isterken veya görev bittiğinde telefonunuza anında bildirim düşer.
         </p>
       </div>
     </aside>

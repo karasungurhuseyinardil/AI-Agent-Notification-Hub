@@ -289,7 +289,7 @@ export const NotificationChannels: React.FC = () => {
             {channels?.length === 0 && (
               <div className="col-span-2 p-8 glass-panel text-center text-slate-400 text-xs space-y-3">
                 <p>
-                  Henüz bildirim kanalınız yok. Telefonunuza bildirim düşmesi için bir ntfy konusu
+                  Henüz bildirim kanalınız yok. Telefonunuza bildirim düşmesi için Android uygulamasından giriş yapın ya da bir ntfy konusu
                   tanımlayın.
                 </p>
                 <button

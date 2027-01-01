@@ -2851,6 +2851,16 @@
             "type": "string",
             "description": "Son hata mesajı.",
             "nullable": true
+          },
+          "recentlyFailed": {
+            "type": "integer",
+            "description": "Son 24 saatte gönderilemeyen kayıt sayısı.",
+            "format": "int32"
+          },
+          "recentError": {
+            "type": "string",
+            "description": "Son 24 saatte gönderilemeyen son kaydın hatası.",
+            "nullable": true
           }
         },
         "additionalProperties": false,

@@ -103,6 +103,17 @@ void main() {
     'createdAt': DateTime.now().toUtc().toIso8601String(),
   };
 
+  testWidgets('özet gönderilemeyen bildirimleri nedeniyle söyler', (tester) async {
+    server.json('GET /api/dashboard/stats', {
+      ...statsJson(),
+      'notifications': {'recentlyFailed': 3, 'recentError': 'kota doldu'},
+    });
+    await pumpApp(tester, session: testSession);
+
+    expect(find.text('Son 24 saatte 3 bildirim gönderilemedi'), findsOneWidget);
+    expect(find.text('kota doldu'), findsOneWidget);
+  });
+
   testWidgets('sayfalar kaydırarak değişir', (tester) async {
     server
       ..json('GET /api/dashboard/stats', statsJson())

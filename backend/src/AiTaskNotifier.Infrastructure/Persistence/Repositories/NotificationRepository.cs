@@ -82,7 +82,9 @@ public sealed class NotificationRepository : Repository<NotificationRecord>, INo
     }
 
     /// <inheritdoc />
-    public async Task<NotificationHealth> GetHealthAsync(CancellationToken cancellationToken = default)
+    public async Task<NotificationHealth> GetHealthAsync(
+        DateTimeOffset recentSince,
+        CancellationToken cancellationToken = default)
     {
         var grouped = await Set.AsNoTracking()
             .GroupBy(record => record.Status)
@@ -104,6 +106,19 @@ public sealed class NotificationRepository : Repository<NotificationRecord>, INo
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
+        var recentlyFailed = Set.AsNoTracking()
+            .Where(record => record.Status == NotificationDeliveryStatus.Failed && record.CreatedAt >= recentSince);
+
+        var recentlyFailedCount = await recentlyFailed.CountAsync(cancellationToken).ConfigureAwait(false);
+
+        var recentError = recentlyFailedCount == 0
+            ? null
+            : await recentlyFailed
+                .OrderByDescending(record => record.CreatedAt)
+                .Select(record => record.LastError)
+                .FirstOrDefaultAsync(cancellationToken)
+                .ConfigureAwait(false);
+
         int Count(NotificationDeliveryStatus status) =>
             grouped.FirstOrDefault(item => item.Status == status)?.Count ?? 0;
 
@@ -112,6 +127,8 @@ public sealed class NotificationRepository : Repository<NotificationRecord>, INo
             Count(NotificationDeliveryStatus.Sent),
             Count(NotificationDeliveryStatus.Failed),
             lastSentAt,
-            lastError);
+            lastError,
+            recentlyFailedCount,
+            recentError);
     }
 }

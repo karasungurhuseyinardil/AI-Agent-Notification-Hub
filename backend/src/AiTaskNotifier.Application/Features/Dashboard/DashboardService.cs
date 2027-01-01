@@ -65,7 +65,9 @@ public sealed class DashboardService : IDashboardService
         var recent = await _tasks.GetRecentAsync(limit, cancellationToken).ConfigureAwait(false);
         var longest = await _tasks.GetLongestAsync(cancellationToken).ConfigureAwait(false);
         var latestFailure = await _tasks.GetLatestFailureAsync(cancellationToken).ConfigureAwait(false);
-        var notificationHealth = await _notifications.GetHealthAsync(cancellationToken).ConfigureAwait(false);
+        var notificationHealth = await _notifications
+            .GetHealthAsync(now.AddHours(-24), cancellationToken)
+            .ConfigureAwait(false);
         var tokenUsage = await _tokenUsage
             .GetSummaryAsync(cancellationToken: cancellationToken)
             .ConfigureAwait(false);

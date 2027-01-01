@@ -8,12 +8,16 @@ namespace AiTaskNotifier.Application.Contracts.Notifications;
 /// <param name="Failed">Tüm denemeleri tükenmiş kayıt sayısı.</param>
 /// <param name="LastSentAt">Son başarılı gönderim anı.</param>
 /// <param name="LastError">Son hata mesajı.</param>
+/// <param name="RecentlyFailed">Son 24 saatte gönderilemeyen kayıt sayısı.</param>
+/// <param name="RecentError">Son 24 saatte gönderilemeyen son kaydın hatası.</param>
 public sealed record NotificationHealth(
     int Pending,
     int Sent,
     int Failed,
     DateTimeOffset? LastSentAt,
-    string? LastError);
+    string? LastError,
+    int RecentlyFailed = 0,
+    string? RecentError = null);
 
 /// <summary>Bildirim geçmişi filtreleri.</summary>
 public sealed record NotificationQueryParameters

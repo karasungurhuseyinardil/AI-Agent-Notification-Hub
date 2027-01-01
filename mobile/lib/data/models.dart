@@ -164,6 +164,8 @@ class DashboardStats {
     required this.successRate,
     required this.tokensToday,
     required this.recentTasks,
+    this.undelivered = 0,
+    this.undeliveredReason,
   });
 
   factory DashboardStats.fromJson(Json json) => DashboardStats(
@@ -173,6 +175,8 @@ class DashboardStats {
     successRate: (json['successRate'] as num?)?.toDouble() ?? 0,
     tokensToday: _int(((json['tokenUsage'] as Json?)?['today'] as Json?)?['totalTokens']),
     recentTasks: [for (final item in json['recentTasks'] as List? ?? const []) TaskSummary.fromJson(item as Json)],
+    undelivered: _int((json['notifications'] as Json?)?['recentlyFailed']),
+    undeliveredReason: (json['notifications'] as Json?)?['recentError'] as String?,
   );
 
   final int activeCount;
@@ -183,6 +187,10 @@ class DashboardStats {
   final double successRate;
   final int tokensToday;
   final List<TaskSummary> recentTasks;
+
+  /// Son 24 saatte hiçbir denemede gönderilemeyen bildirimler.
+  final int undelivered;
+  final String? undeliveredReason;
 }
 
 class NotificationItem {

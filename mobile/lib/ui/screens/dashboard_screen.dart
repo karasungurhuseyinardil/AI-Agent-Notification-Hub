@@ -72,6 +72,7 @@ class _DashboardBody extends ConsumerWidget {
           const SizedBox(height: Gap.sm),
           OfflineNotice('Sunucuya ulaşılamıyor, ${formatAgo(loaded.at)} alınan bilgiler gösteriliyor.'),
         ],
+        if (stats.undelivered > 0) ...[const SizedBox(height: Gap.md), _UndeliveredNotice(stats)],
         const SizedBox(height: Gap.xl),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Gap.lg),
@@ -108,6 +109,44 @@ class _DashboardBody extends ConsumerWidget {
     if (stats.recentTasks.any((task) => task.isTerminal)) 'genel başarı %${(stats.successRate * 100).round()}',
     if (stats.tokensToday > 0) '${formatCount(stats.tokensToday)} token',
   ].join(' · ');
+}
+
+class _UndeliveredNotice extends StatelessWidget {
+  const _UndeliveredNotice(this.stats);
+
+  final DashboardStats stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final reason = stats.undeliveredReason;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Gap.lg),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.notification_important_outlined, size: 20, color: AtnColors.failed),
+          const SizedBox(width: Gap.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Son 24 saatte ${stats.undelivered} bildirim gönderilemedi', style: text.bodyMedium),
+                if (reason != null)
+                  Text(
+                    reason,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodySmall?.copyWith(color: AtnColors.textMuted),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _LiveIndicator extends ConsumerWidget {

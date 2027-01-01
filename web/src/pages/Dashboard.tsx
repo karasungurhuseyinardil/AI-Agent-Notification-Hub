@@ -59,6 +59,7 @@ const EMPTY_STATS: DashboardStats = {
     sent: 0,
     failed: 0,
     lastSentAt: null,
+    recentlyFailed: 0,
   },
   tokenUsage: {
     today: EMPTY_TOKEN_TOTALS,
@@ -89,9 +90,17 @@ export const Dashboard: React.FC = () => {
     setTestSending(true);
     setTestResult(null);
     try {
-      const res = await api.testNotificationChannel('Ntfy', 'Dashboard test uyarısı');
+      const channel = (await api.getNotificationChannels()).find((item) => item.isEnabled);
+      if (!channel) {
+        setTestResult('🔴 Etkin bildirim kanalı yok. Bildirimler sayfasından bir kanal açın.');
+        return;
+      }
+      const res =
+        channel.channel === 'MobileApp'
+          ? await api.testDevice(channel.id)
+          : await api.testNotificationChannel(channel.channel, 'Dashboard test uyarısı');
       if (res.isSuccess) {
-        setTestResult('🟢 Bildirim gönderildi!');
+        setTestResult(`🟢 Bildirim gönderildi: ${channel.name}`);
       } else {
         setTestResult(`🔴 Hata: ${res.error}`);
       }
@@ -171,6 +180,25 @@ export const Dashboard: React.FC = () => {
             </button>
           </div>
         </div>
+      )}
+
+      {stats.notifications.recentlyFailed > 0 && (
+        <Link
+          to="/notifications"
+          className="flex items-start gap-3 p-4 rounded-2xl glass-panel border border-red-500/25 hover:border-red-500/40 transition-colors"
+        >
+          <AlertOctagon className="w-4 h-4 mt-0.5 text-red-400 shrink-0" />
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-white">
+              Son 24 saatte {stats.notifications.recentlyFailed} bildirim telefona ulaşmadı
+            </p>
+            {stats.notifications.recentError && (
+              <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-2 break-words">
+                {stats.notifications.recentError}
+              </p>
+            )}
+          </div>
+        </Link>
       )}
 
       {/* Top Header & Actions */}
