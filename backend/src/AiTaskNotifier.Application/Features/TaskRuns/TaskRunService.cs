@@ -124,6 +124,14 @@ public sealed class TaskRunService : ITaskRunService
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        // Sırlar kaydedilmeden maskelenir: başlık bildirimle sunucunun dışına çıkıyor.
+        request = request with
+        {
+            Title = SecretRedactor.Redact(request.Title)!,
+            Description = SecretRedactor.Redact(request.Description),
+            Metadata = SecretRedactor.Redact(request.Metadata),
+        };
+
         var normalizedExternalId = string.IsNullOrWhiteSpace(request.ExternalId)
             ? null
             : request.ExternalId.Trim();
@@ -214,6 +222,13 @@ public sealed class TaskRunService : ITaskRunService
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        request = request with
+        {
+            Title = SecretRedactor.Redact(request.Title),
+            Description = SecretRedactor.Redact(request.Description),
+            Metadata = SecretRedactor.Redact(request.Metadata),
+        };
+
         var task = await LoadAsync(id, cancellationToken).ConfigureAwait(false);
 
         task.Title = request.Title?.Trim() ?? task.Title;
@@ -270,6 +285,12 @@ public sealed class TaskRunService : ITaskRunService
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        request = request with
+        {
+            Message = SecretRedactor.Redact(request.Message),
+            ErrorMessage = SecretRedactor.Redact(request.ErrorMessage),
+        };
+
         if (!EnumParser.TryParse<TaskRunStatus>(request.Status, out var next))
         {
             throw new BadRequestException(
@@ -325,6 +346,13 @@ public sealed class TaskRunService : ITaskRunService
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        request = request with
+        {
+            Summary = SecretRedactor.Redact(request.Summary),
+            ErrorMessage = SecretRedactor.Redact(request.ErrorMessage),
+            Metadata = SecretRedactor.Redact(request.Metadata),
+        };
 
         var task = await LoadAsync(id, cancellationToken).ConfigureAwait(false);
         var previous = task.Status;
@@ -394,6 +422,8 @@ public sealed class TaskRunService : ITaskRunService
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        request = request with { Reason = SecretRedactor.Redact(request.Reason) };
 
         var task = await LoadAsync(id, cancellationToken).ConfigureAwait(false);
         var previous = task.Status;
@@ -508,6 +538,8 @@ public sealed class TaskRunService : ITaskRunService
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        request = request with { Message = SecretRedactor.Redact(request.Message)! };
 
         var task = await LoadAsync(id, cancellationToken).ConfigureAwait(false);
         var now = _clock.UtcNow;

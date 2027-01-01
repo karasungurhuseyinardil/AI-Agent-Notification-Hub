@@ -96,8 +96,8 @@ PostgreSQL. SQLite'ta geçen bir sorgu Postgres'te patlayabiliyor; dağıtımdan
 en ucuz yolu bu.
 
 ```bash
-cp .env.example .env        # isteğe bağlı; verilmeyen değerler için varsayılan kullanılır
-docker compose up --build   # http://localhost:5130
+cp .env.example .env        # POSTGRES_PASSWORD'ü doldurun (openssl rand -hex 16)
+docker compose up --build   # http://localhost:5130 · üretilen parola ve anahtar günlükte
 docker compose down         # durdur (veri kalır) · -v ile veri de silinir
 ```
 
@@ -116,7 +116,7 @@ Telefonunuz titremeli.
 ```bash
 cd web
 npm install
-cp .env.example .env.local     # geliştirme anahtarı; atlanırsa panel anahtarı sorar
+cp .env.example .env.local     # backend'in ürettiği anahtarı yazın; atlanırsa panel sorar
 npm run dev
 ```
 
@@ -465,6 +465,10 @@ Ortam değişkeni olarak da verilebilir: `Notifications__Ntfy__Topic=...`
   giriş ekranındaki **Kayıt ol** sekmesinden ya da yönetici tarafından eklenir.
 - **API anahtarı** — `X-Api-Key` başlığı. Hook'lar ve `atn` CLI'ı bunu kullanır.
   Her anahtar bir kullanıcıya aittir; anahtarla açılan görev o kullanıcının panelinde çıkar.
+
+İsteme yanlışlıkla yapıştırılan anahtar, parola ve özel anahtarlar **kaydedilmeden
+`[gizlendi]` ile maskelenir**; böylece ne veritabanına ne telefondaki bildirime düşer.
+En iyi çabadır: biçimi tanınmayan kısa bir parola yakalanmayabilir.
 
 `Security:BootstrapUserEmail` boşsa hiç kullanıcı oluşturulmaz ve panel eski davranışına
 döner: tarayıcıda saklanan API anahtarıyla çalışır. Yerel ve taşınabilir kurulum bu kipte

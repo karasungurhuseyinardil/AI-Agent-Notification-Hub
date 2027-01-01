@@ -32,6 +32,32 @@ public sealed class TaskLifecycleTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Yapistirilan_sir_hicbir_alanda_saklanmaz()
+    {
+        const string Secret = "gh" + "p_" + "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY";
+
+        var task = await CreateTaskAsync(new
+        {
+            title = $"{Secret} ile gir",
+            description = $"belirteç {Secret}",
+            metadata = new { repositoryUrl = $"https://u:{Secret}@github.com/acme/store" },
+        });
+        await _client.PostJsonAsync($"/api/tasks/{task.Id}/logs", new { message = $"günlük {Secret}" });
+        await _client.PostJsonAsync($"/api/tasks/{task.Id}/status", new { status = "Waiting", message = Secret });
+        await _client.PostJsonAsync(
+            $"/api/tasks/{task.Id}/complete",
+            new { success = false, summary = Secret, errorMessage = $"hata {Secret}" });
+
+        var detail = await _client.GetStringAsync($"/api/tasks/{task.Id}");
+        var logs = await _client.GetStringAsync($"/api/tasks/{task.Id}/logs");
+
+        detail.ShouldContain("[gizlendi] ile gir");
+        detail.ShouldNotContain(Secret);
+        logs.ShouldContain("günlük [gizlendi]");
+        logs.ShouldNotContain(Secret);
+    }
+
+    [Fact]
     public async Task Gorev_olusturulur_ve_varsayilan_olarak_calisiyor_durumunda_baslar()
     {
         var task = await CreateTaskAsync();
