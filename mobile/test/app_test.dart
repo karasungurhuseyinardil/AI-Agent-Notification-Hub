@@ -1,4 +1,5 @@
 import 'package:atn_mobile/app.dart';
+import 'package:atn_mobile/data/models.dart';
 import 'package:atn_mobile/data/session.dart';
 import 'package:atn_mobile/state/live_controller.dart';
 import 'package:flutter/material.dart';
@@ -91,6 +92,72 @@ void main() {
     }
     expect(push.cleared, 3);
     await settle(tester);
+  });
+
+  Json notice(String id, String title) => {
+    'id': id,
+    'channel': 'MobileApp',
+    'title': title,
+    'body': 'Görev tamamlandı',
+    'status': 'Sent',
+    'createdAt': DateTime.now().toUtc().toIso8601String(),
+  };
+
+  testWidgets('sayfalar kaydırarak değişir', (tester) async {
+    server
+      ..json('GET /api/dashboard/stats', statsJson())
+      ..json('GET /api/tasks', pageJson([]))
+      ..json('GET /api/notifications', pageJson([notice('n1', 'Birinci')]));
+    await pumpApp(tester, session: testSession);
+    int selected() => tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
+
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1200);
+    await settle(tester);
+    expect(selected(), 1);
+
+    await tester.tap(find.text('Bildirimler'));
+    await settle(tester);
+    expect(selected(), 2);
+
+    // Kapalı satırda sola çekiş sayfayı değiştirir.
+    await tester.fling(find.text('Birinci'), const Offset(-300, 0), 1200);
+    await settle(tester);
+    expect(selected(), 3);
+  });
+
+  testWidgets('bildirim sağa kaydırılıp silinir, silinemezse geri gelir', (tester) async {
+    server
+      ..json('GET /api/dashboard/stats', statsJson())
+      ..json('GET /api/notifications', pageJson([notice('n1', 'Birinci'), notice('n2', 'İkinci')]))
+      ..json('DELETE /api/notifications/n1', null, status: 204)
+      ..json('DELETE /api/notifications/n2', {'title': 'Sunucu hatası'}, status: 500);
+    await pumpApp(tester, session: testSession);
+    await tester.tap(find.text('Bildirimler'));
+    await settle(tester);
+    final trash = find.byIcon(Icons.delete_outline);
+    expect(trash, findsNothing);
+
+    await tester.drag(find.text('Birinci'), const Offset(120, 0));
+    await settle(tester);
+    expect(trash, findsOneWidget);
+    expect(server.calls.where((call) => call.startsWith('DELETE')), isEmpty);
+
+    // İkinci satır açılınca ilki kapanır.
+    await tester.drag(find.text('İkinci'), const Offset(120, 0));
+    await settle(tester);
+    expect(trash, findsOneWidget);
+
+    await tester.tap(trash);
+    await settle(tester);
+    expect(find.text('İkinci'), findsOneWidget);
+    expect(find.textContaining('Bildirim silinemedi'), findsOneWidget);
+
+    await tester.drag(find.text('Birinci'), const Offset(120, 0));
+    await settle(tester);
+    await tester.tap(trash);
+    await settle(tester);
+    expect(find.text('Birinci'), findsNothing);
+    expect(server.calls, contains('DELETE /api/notifications/n1'));
   });
 
   testWidgets('görev listesinde süzgeç ve arama sunucuya gider', (tester) async {

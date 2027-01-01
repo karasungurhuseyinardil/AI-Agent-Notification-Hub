@@ -23,6 +23,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   late final AppLifecycleListener _lifecycle;
   late final LiveController _live = ref.read(liveProvider.notifier);
   late final PushMessaging _messaging = ref.read(pushMessagingProvider);
+  final _pages = PageController();
   int _index = 0;
 
   @override
@@ -40,6 +41,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    _pages.dispose();
     // Oturum kapandı; ağaç çözülürken sağlayıcı değiştirilemediği için sonraya bırakılır.
     unawaited(Future.microtask(_live.pause));
     super.dispose();
@@ -57,20 +59,31 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     unawaited(_messaging.clearNotifications());
   }
 
+  void _goTo(int index) {
+    // Komşu olmayan sayfaya atlanır; kayarak geçmek aradaki ekranları da yüklerdi.
+    if ((index - _index).abs() == 1) {
+      unawaited(_pages.animateToPage(index, duration: const Duration(milliseconds: 250), curve: Curves.easeOutCubic));
+    } else {
+      _pages.jumpToPage(index);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
       bottom: false,
-      child: switch (_index) {
-        0 => const DashboardScreen(),
-        1 => const TasksScreen(),
-        2 => const NotificationsScreen(),
-        _ => const SettingsScreen(),
-      },
+      child: PageView(
+        controller: _pages,
+        onPageChanged: (index) {
+          FocusManager.instance.primaryFocus?.unfocus();
+          setState(() => _index = index);
+        },
+        children: const [DashboardScreen(), TasksScreen(), NotificationsScreen(), SettingsScreen()],
+      ),
     ),
     bottomNavigationBar: NavigationBar(
       selectedIndex: _index,
-      onDestinationSelected: (index) => setState(() => _index = index),
+      onDestinationSelected: _goTo,
       destinations: const [
         NavigationDestination(icon: Icon(Icons.timeline), label: 'Özet'),
         NavigationDestination(icon: Icon(Icons.checklist), label: 'Görevler'),

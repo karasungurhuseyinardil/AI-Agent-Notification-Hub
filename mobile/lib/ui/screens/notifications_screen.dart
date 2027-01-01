@@ -7,13 +7,36 @@ import '../../data/models.dart';
 import '../../state/data_providers.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/states.dart';
+import '../widgets/swipe_to_delete.dart';
 import 'task_detail_screen.dart';
 
-class NotificationsScreen extends ConsumerWidget {
+class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Column(
+  ConsumerState<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
+  final _openId = ValueNotifier<String?>(null);
+
+  @override
+  void dispose() {
+    _openId.dispose();
+    super.dispose();
+  }
+
+  Future<void> _delete(NotificationItem item) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(notificationsProvider.notifier).delete(item);
+    } on Exception catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text('Bildirim silinemedi. ${messageOf(error)}')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Padding(
@@ -31,7 +54,13 @@ class NotificationsScreen extends ConsumerWidget {
                 child: PagedDayList(
                   state: state,
                   dateOf: (item) => item.createdAt,
-                  itemBuilder: _NotificationRow.new,
+                  itemBuilder: (item) => SwipeToDelete(
+                    key: ValueKey(item.id),
+                    id: item.id,
+                    openId: _openId,
+                    onDelete: () => _delete(item),
+                    child: _NotificationRow(item),
+                  ),
                   onRefresh: ref.read(notificationsProvider.notifier).refresh,
                   onLoadMore: ref.read(notificationsProvider.notifier).loadMore,
                   empty: const MessageView(

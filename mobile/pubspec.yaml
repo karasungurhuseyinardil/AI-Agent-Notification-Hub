@@ -1,7 +1,7 @@
 name: atn_mobile
 description: "AI Task Notifier'ın telefon uygulaması: agent görevlerini izler, bitince haber verir."
 publish_to: 'none'
-version: 0.1.1+2
+version: 0.1.2+3
 
 environment:
   sdk: ^3.12.0

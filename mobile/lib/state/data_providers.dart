@@ -93,6 +93,9 @@ class PagedState<T> {
 abstract class PagedController<T> extends AsyncNotifier<PagedState<T>> {
   bool _loadingMore = false;
 
+  /// Son yüklemeden sonra kayıt silindi; sunucudaki sayfalar bir kayıt yukarı kaydı.
+  bool _shifted = false;
+
   String? get cacheKey;
   Future<Json> fetch(int page);
   T parse(Json json);
@@ -149,8 +152,11 @@ abstract class PagedController<T> extends AsyncNotifier<PagedState<T>> {
     }
 
     _loadingMore = true;
+    // Kayma varsa aynı sayfa yeniden istenir; yoksa araya düşen kayıt hiç görünmezdi.
+    final page = _shifted ? current.page : current.page + 1;
+    _shifted = false;
     try {
-      final next = Paged.fromJson(await fetch(current.page + 1), parse);
+      final next = Paged.fromJson(await fetch(page), parse);
       if (!ref.mounted) {
         return;
       }
@@ -174,6 +180,50 @@ abstract class PagedController<T> extends AsyncNotifier<PagedState<T>> {
     } finally {
       _loadingMore = false;
     }
+  }
+
+  /// Kaydı listeden hemen kaldırır; sunucu silmezse geri koyar.
+  Future<void> remove(T item, Future<void> Function() delete) async {
+    final index = state.value?.items.indexWhere((other) => idOf(other) == idOf(item)) ?? -1;
+    if (index < 0) {
+      return;
+    }
+    _setItems((items) => items.where((other) => idOf(other) != idOf(item)).toList());
+
+    try {
+      await delete();
+      _shifted = true;
+    } on ApiException catch (error) {
+      // 404: kayıt başka yerden zaten silinmiş.
+      if (error.status == 404) {
+        _shifted = true;
+        return;
+      }
+      if (ref.mounted) {
+        _setItems(
+          (items) => items.any((other) => idOf(other) == idOf(item))
+              ? items
+              : ([...items]..insert(index.clamp(0, items.length), item)),
+        );
+      }
+      rethrow;
+    }
+  }
+
+  void _setItems(List<T> Function(List<T> items) change) {
+    final current = state.value;
+    if (current == null) {
+      return;
+    }
+    state = AsyncData(
+      PagedState(
+        items: change(current.items),
+        page: current.page,
+        hasNext: current.hasNext,
+        offline: current.offline,
+        loadMoreFailed: current.loadMoreFailed,
+      ),
+    );
   }
 }
 
@@ -222,4 +272,6 @@ class NotificationsController extends PagedController<NotificationItem> {
 
   @override
   String idOf(NotificationItem item) => item.id;
+
+  Future<void> delete(NotificationItem item) => remove(item, () => ref.read(apiProvider).deleteNotification(item.id));
 }

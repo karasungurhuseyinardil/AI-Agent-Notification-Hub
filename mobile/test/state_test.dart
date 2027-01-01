@@ -254,6 +254,38 @@ void main() {
     expect(state.hasNext, isFalse);
   });
 
+  test('silinen bildirimden sonra sayfa kayması kayıt atlatmaz', () async {
+    var stored = ['5', '4', '3', '2', '1'];
+    server
+      ..handlers['GET /api/notifications'] = ((request) {
+        final page = int.parse(request.uri.queryParameters['page'] ?? '1');
+        final rest = stored.skip((page - 1) * 2);
+        return FakeServer.reply(
+          pageJson(
+            [
+              for (final id in rest.take(2)) {'id': id},
+            ],
+            page: page,
+            hasNext: rest.length > 2,
+          ),
+        );
+      })
+      ..handlers['DELETE /api/notifications/5'] = ((_) {
+        stored = stored.sublist(1);
+        return FakeServer.reply(null, status: 204);
+      });
+    final ref = await container(session: testSession);
+    ref.listen(notificationsProvider, (_, _) {});
+    final first = await ref.read(notificationsProvider.future);
+    final list = ref.read(notificationsProvider.notifier);
+
+    await list.delete(first.items.first);
+    await list.loadMore();
+    await list.loadMore();
+
+    expect(ref.read(notificationsProvider).requireValue.items.map((item) => item.id), ['4', '3', '2', '1']);
+  });
+
   test('canlı akış kalp atışını atlar, olayı çözer', () async {
     server.handlers['GET /api/tasks/stream'] = (_) => ResponseBody.fromString(
       ': ping\n\ndata: {"type":"updated","taskRunId":"7"}\n\n',

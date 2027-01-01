@@ -71,6 +71,22 @@ public sealed class DeviceTests
     }
 
     [Fact]
+    public async Task Telefonun_anahtari_bildirim_kaydini_silebilir_ama_gonderemez()
+    {
+        using var factory = new ApiFactory();
+        using var admin = await factory.CreateSignedInClientAsync();
+        var key = await (await admin.PostJsonAsync("/api/api-keys", new { name = "Mobil", scopes = "TaskRead, TaskWrite" }))
+            .ReadAsync<CreatedApiKeyResponse>();
+        using var phone = factory.CreateClient();
+        phone.DefaultRequestHeaders.Add("X-Api-Key", key.Key);
+
+        // Kayıt yoksa 404 döner; yetki yetmeseydi 403 olurdu.
+        (await phone.DeleteAsync($"/api/notifications/{Guid.NewGuid()}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await phone.PostJsonAsync("/api/notifications/test", new { channel = "Ntfy" }))
+            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task Baskasinin_cihazi_silinemez_ve_denenemez()
     {
         using var factory = new ApiFactory();

@@ -39,7 +39,8 @@ public static class NotificationEndpoints
         group.MapDelete("/{id:guid}", DeleteAsync)
             .WithName("DeleteNotification")
             .WithSummary("Bildirim geçmişinden tek kaydı siler")
-            .RequireAuthorization(AuthorizationPolicies.NotificationSend)
+            // Görev silmekle aynı yetki: görevi silen anahtar bildirimlerini de zaten siliyor.
+            .RequireAuthorization(AuthorizationPolicies.TaskWrite)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapDelete("/", ClearHistoryAsync)

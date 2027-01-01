@@ -70,6 +70,8 @@ class ApiClient {
   Future<Json> notificationsJson({int page = 1}) async =>
       await _get('/api/notifications', {'page': page, 'pageSize': 30}) as Json;
 
+  Future<void> deleteNotification(String id) => _send('DELETE', '/api/notifications/$id');
+
   Future<PushConfig> pushConfig() async => PushConfig.fromJson(await _get('/api/devices/push-config') as Json);
 
   /// Telefonu kaydeder, sunucudaki kimliğini döner.
