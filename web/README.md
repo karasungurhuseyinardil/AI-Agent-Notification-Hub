@@ -4,7 +4,7 @@ React 19 + TypeScript + Vite + Tailwind 4 + Radix. Dark-only, bilinçli tercih.
 
 ```bash
 npm install
-cp .env.example .env.local     # geliştirme anahtarı; isteğe bağlı
+cp .env.example .env.local     # isteğe bağlı; backend'in ürettiği anahtarı yazın
 npm run dev
 ```
 

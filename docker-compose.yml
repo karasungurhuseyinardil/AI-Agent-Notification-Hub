@@ -8,9 +8,9 @@
 #   docker compose down                durdur (veri kalır)
 #   docker compose down -v             veriyi de sil
 #
-# Gizli değerler .env dosyasından okunur; yoksa aşağıdaki geliştirme varsayılanları
-# kullanılır. Bu varsayılanlar bilerek zayıf ve tahmin edilebilir — yığın localhost'a
-# bağlıdır, internete açılan kurulum için docs/DEPLOY.md izlenmeli.
+# Gizli değerler .env dosyasından okunur (.env.example'ı kopyalayın). Burada varsayılan
+# parola ya da anahtar yoktur: depo herkese açık, yazılan her varsayılan herkesçe bilinir.
+# Yığın localhost'a bağlıdır, internete açılan kurulum için docs/DEPLOY.md izlenmeli.
 
 name: ai-task-notifier
 
@@ -21,7 +21,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-atn}
       POSTGRES_USER: ${POSTGRES_USER:-atn}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-atn-local-dev}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env dosyasında POSTGRES_PASSWORD tanımlayın}
     # Port yalnızca 127.0.0.1'e bağlanır: veritabanı ağdaki başka makinelere açılmasın.
     ports:
       - "127.0.0.1:5432:5432"
@@ -48,14 +48,15 @@ services:
       PORT: 8080
       Persistence__Provider: Postgres
       Persistence__ConnectionString: >-
-        Host=db;Port=5432;Database=${POSTGRES_DB:-atn};Username=${POSTGRES_USER:-atn};Password=${POSTGRES_PASSWORD:-atn-local-dev}
+        Host=db;Port=5432;Database=${POSTGRES_DB:-atn};Username=${POSTGRES_USER:-atn};Password=${POSTGRES_PASSWORD}
       Persistence__AutoMigrate: "true"
 
-      # Panel hesabı ve hook anahtarı ilk açılışta oluşturulur. Parola 12 karakterden
+      # Panel hesabı ve hook anahtarı ilk açılışta oluşturulur. Boş bırakılan parola ve
+      # anahtar rastgele üretilip günlüğe bir kez yazılır. Verilen parola 12 karakterden
       # kısaysa kullanıcı oluşturulmaz ve panel giriş ekranını hiç göstermez.
       Security__BootstrapUserEmail: ${ATN_ADMIN_EMAIL:-admin@localhost}
-      Security__BootstrapUserPassword: ${ATN_ADMIN_PASSWORD:-atn-local-dev-1234}
-      Security__BootstrapApiKey: ${ATN_API_KEY:-atn_local_dev_key_change_me}
+      Security__BootstrapUserPassword: ${ATN_ADMIN_PASSWORD:-}
+      Security__BootstrapApiKey: ${ATN_API_KEY:-}
       Security__UseSecureCookies: "false"   # yığın düz HTTP; güvenli çerez saklanmazdı
 
       # Kapsayıcıda ntfy konusu tanımlı değilse bildirim kanalı kapalı başlar; panelden
@@ -63,7 +64,7 @@ services:
       Notifications__Ntfy__Topic: ${ATN_NTFY_TOPIC:-}
 
       Swagger__AlwaysOn: "true"
-    # Yukarıdaki varsayılan parola ve anahtar herkesçe biliniyor: port ağa açılmaz.
+    # Trafik şifresiz: port ağa açılmaz.
     ports:
       - "127.0.0.1:5130:8080"
     volumes:

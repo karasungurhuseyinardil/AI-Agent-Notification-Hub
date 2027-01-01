@@ -76,12 +76,14 @@ You need Docker.
 ```bash
 git clone https://github.com/karasungurhuseyinardil/AI-Agent-Notification-Hub.git
 cd AI-Agent-Notification-Hub
-docker compose up --build
+echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" > .env
+docker compose up --build -d
+docker compose logs api | grep KOPYALAYIN
 ```
 
-Open <http://localhost:5130> and sign in as `admin@localhost` with the password
-`atn-local-dev-1234`. These defaults are public, so the stack only listens on your own machine. To
-change them, copy `.env.example` to `.env` first. Then:
+On Windows, run these commands in Git Bash. The last command prints the admin password and an API key. They are
+generated on the first start and logged only once. Open <http://localhost:5130> and sign in as
+`admin@localhost`. To choose your own values, start from `.env.example`. Then:
 
 1. On the **Bildirimler** (Notifications) page, add an ntfy channel with a topic name that is hard to
    guess, and subscribe to that topic in the ntfy app on your phone.
@@ -99,6 +101,7 @@ To build the Android app, see [mobile/README.md](mobile/README.md).
 cd backend && dotnet test
 cd web && npm run lint && npm run build
 cd mobile && flutter analyze && flutter test
+python scripts/tests/hooks_test.py   # Claude Code hooks, Windows with Git Bash
 ```
 
 The integration tests run the real API against a real SQLite file. CI runs all of the above and

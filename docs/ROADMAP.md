@@ -67,7 +67,7 @@ bozulan UTF-8 gövdeler.
 - [x] Responsive, glass/rounded tasarım dili
 - [x] Panel anahtarsız açılırsa kapatılamaz kutuyla anahtar ister
 
-**Kapatılan güvenlik maddesi:** `DEFAULT_DEV_KEY = 'atn_dev_key_12345'` sabiti istemci
+**Kapatılan güvenlik maddesi:** `DEFAULT_DEV_KEY` sabiti istemci
 paketinden kaldırıldı. Geliştirme anahtarı artık `web/.env.local` içindeki
 `VITE_ATN_DEV_API_KEY`'den okunur ve `import.meta.env.DEV` dalında durduğu için üretim
 derlemesinde tamamen elenir. Doğrulandı: `dist/assets/*.js` içinde `atn_` geçmiyor.
@@ -156,7 +156,7 @@ iki farklı dosya adına çözülür ve görev bir daha bulunamazdı. `-creplace
 - [x] Uygulama açıkken canlı akış (SSE), çek-yenile, sunucuya ulaşılamayınca son veri
 - [x] Backend: `MobileApp` kanalı, `/api/devices`, FCM HTTP v1 sağlayıcısı
 - [x] Firebase ayarı uygulamaya gömülmez, sunucudan gelir: herkes kendi projesini kullanır
-- [ ] Gerçek bir Firebase projesiyle uçtan uca bildirim denemesi
+- [x] Gerçek bir Firebase projesi ve gerçek telefonla uçtan uca bildirim denemesi
 - [ ] iOS
 
 **ntfy yerine neden FCM:** ntfy'nin canlı aboneliği uygulamanın arka planda sürekli açık
