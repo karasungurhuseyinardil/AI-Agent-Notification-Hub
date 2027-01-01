@@ -87,7 +87,12 @@ public sealed class FcmProviderTests
         message.GetProperty("fid").GetString().ShouldBe("cihaz");
         message.GetProperty("notification").GetProperty("title").GetString().ShouldBe("🟢 AcmeStore · Build");
         message.GetProperty("data").GetProperty("taskRunId").GetString().ShouldBe(TaskId.ToString());
-        message.GetProperty("android").GetProperty("notification").GetProperty("channel_id").GetString().ShouldBe("atn_tasks");
+
+        // Görev başına tek bildirim: sonraki durum öncekinin yerine geçer.
+        var android = message.GetProperty("android");
+        android.GetProperty("collapse_key").GetString().ShouldBe(TaskId.ToString());
+        android.GetProperty("notification").GetProperty("tag").GetString().ShouldBe(TaskId.ToString());
+        android.GetProperty("notification").GetProperty("channel_id").GetString().ShouldBe("atn_tasks");
     }
 
     [Fact]

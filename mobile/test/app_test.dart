@@ -28,12 +28,12 @@ void main() {
       ..json('GET /api/notifications', pageJson([]));
   });
 
-  Future<void> pumpApp(WidgetTester tester, {Session? session}) async {
+  Future<void> pumpApp(WidgetTester tester, {Session? session, FakePushMessaging? push}) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
 
-    final overrides = await testOverrides(fake: server, session: session);
+    final overrides = await testOverrides(fake: server, session: session, push: push);
     await tester.pumpWidget(
       ProviderScope(
         retry: (_, _) => null,
@@ -72,6 +72,25 @@ void main() {
 
     expect(find.text('Program.cs:42'), findsOneWidget);
     expect(find.text('Takibi iptal et'), findsNothing);
+  });
+
+  testWidgets('uygulamaya her bakışta çekmecedeki bildirimler temizlenir', (tester) async {
+    server.json('GET /api/dashboard/stats', statsJson());
+    final push = FakePushMessaging();
+
+    await pumpApp(tester, session: testSession, push: push);
+    expect(push.cleared, 1);
+
+    for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    expect(push.cleared, 2);
+
+    for (final state in [AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    expect(push.cleared, 3);
+    await settle(tester);
   });
 
   testWidgets('görev listesinde süzgeç ve arama sunucuya gider', (tester) async {

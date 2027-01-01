@@ -92,6 +92,7 @@ class FakePushMessaging implements PushMessaging {
   PushConfig? config;
   bool hangs = false;
   bool unregistered = false;
+  int cleared = 0;
   late void Function(String) onOpenTask;
   late void Function(String) onRegistered;
 
@@ -119,6 +120,9 @@ class FakePushMessaging implements PushMessaging {
       onRegistered(id);
     }
   }
+
+  @override
+  Future<void> clearNotifications() async => cleared++;
 
   @override
   Future<void> unregister() async => unregistered = true;

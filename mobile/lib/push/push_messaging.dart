@@ -20,6 +20,9 @@ abstract interface class PushMessaging {
   /// Telefonu Firebase'e kaydeder; kimlik `onRegistered` ile gelir ve sonradan değişebilir.
   Future<void> register();
 
+  /// Çekmecedeki bildirimleri kaldırır; simgedeki sayı da böylece sıfırlanır.
+  Future<void> clearNotifications();
+
   /// Firebase kaydını siler; kendi sunucumuza ulaşılamasa da bildirim kesilir.
   Future<void> unregister();
 }
@@ -103,6 +106,9 @@ class FirebasePushMessaging implements PushMessaging {
   Future<void> register() => FirebaseMessaging.instance.register();
 
   @override
+  Future<void> clearNotifications() async => _android?.cancelAll();
+
+  @override
   Future<void> unregister() async {
     if (Firebase.apps.isNotEmpty) {
       await FirebaseMessaging.instance.unregister();
@@ -118,7 +124,8 @@ class FirebasePushMessaging implements PushMessaging {
     final channel = notification.android?.channelId == _quiet.id ? _quiet : _tasks;
 
     await _local.show(
-      id: (message.messageId ?? message.data['notificationId'] ?? '').hashCode & 0x7fffffff,
+      // Firebase'in gösterdikleriyle aynı kimlik (0 + etiket): aynı görevin bildirimi tek kalır.
+      id: 0,
       title: notification.title,
       body: notification.body,
       notificationDetails: NotificationDetails(
@@ -126,6 +133,7 @@ class FirebasePushMessaging implements PushMessaging {
           channel.id,
           channel.name,
           channelDescription: channel.description,
+          tag: notification.android?.tag ?? message.messageId,
           importance: channel.importance,
           priority: channel == _tasks ? Priority.high : Priority.low,
           styleInformation: BigTextStyleInformation(notification.body ?? ''),

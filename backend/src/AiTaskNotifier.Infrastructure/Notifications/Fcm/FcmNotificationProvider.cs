@@ -143,6 +143,11 @@ public sealed class FcmNotificationProvider : INotificationProvider, IDisposable
             data["taskRunId"] = taskRunId.ToString();
         }
 
+        // Aynı görevin yeni bildirimi eskisinin yerine geçer: "başladı" ile "tamamlandı" çekmecede
+        // yan yana birikmez. collapse_key aynı kuralı telefon çevrimdışıyken Google tarafında
+        // uygular; yoksa geciken "başladı", sonradan gelip "tamamlandı"yı ezerdi.
+        var slot = (message.TaskRunId ?? message.NotificationId).ToString();
+
         return new
         {
             message = new
@@ -154,8 +159,10 @@ public sealed class FcmNotificationProvider : INotificationProvider, IDisposable
                 android = new
                 {
                     priority = important ? "high" : "normal",
+                    collapse_key = slot,
                     notification = new
                     {
+                        tag = slot,
                         // Uygulama açılışta bu iki kanalı oluşturuyor (mobile/lib/push/push_messaging.dart).
                         channel_id = important ? "atn_tasks" : "atn_quiet",
                     },

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../push/push_controller.dart';
+import '../../push/push_messaging.dart';
 import '../../state/live_controller.dart';
 import 'dashboard_screen.dart';
 import 'notifications_screen.dart';
@@ -21,12 +22,13 @@ class HomeShell extends ConsumerStatefulWidget {
 class _HomeShellState extends ConsumerState<HomeShell> {
   late final AppLifecycleListener _lifecycle;
   late final LiveController _live = ref.read(liveProvider.notifier);
+  late final PushMessaging _messaging = ref.read(pushMessagingProvider);
   int _index = 0;
 
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: _resume, onHide: _live.pause);
+    _lifecycle = AppLifecycleListener(onResume: _resume, onHide: _hide);
     // Sağlayıcılar ilk çizim sürerken değiştirilemez.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -45,7 +47,14 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   void _resume() {
     _live.resume();
+    unawaited(_messaging.clearNotifications());
     unawaited(ref.read(pushProvider.notifier).start());
+  }
+
+  void _hide() {
+    _live.pause();
+    // Uygulama açıkken gelenler zaten listede görüldü.
+    unawaited(_messaging.clearNotifications());
   }
 
   @override
