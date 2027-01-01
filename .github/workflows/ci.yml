@@ -60,6 +60,30 @@ jobs:
         working-directory: web
         run: npm run build
 
+  mobile:
+    name: Mobil — analiz ve testler
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+          cache: true
+
+      - name: Bağımlılıkları kur
+        working-directory: mobile
+        run: flutter pub get --enforce-lockfile
+
+      - name: Analiz
+        working-directory: mobile
+        run: flutter analyze
+
+      - name: Testleri çalıştır
+        working-directory: mobile
+        run: flutter test
+
   docker:
     name: Docker imajı
     runs-on: ubuntu-latest

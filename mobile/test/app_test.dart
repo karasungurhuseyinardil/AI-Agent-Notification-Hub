@@ -1,0 +1,143 @@
+import 'package:atn_mobile/app.dart';
+import 'package:atn_mobile/data/session.dart';
+import 'package:atn_mobile/state/live_controller.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+
+import 'support.dart';
+
+/// Arayüz testlerinde ağ döngüsü çalışmaz.
+class _QuietLive extends LiveController {
+  @override
+  void resume() {}
+
+  @override
+  void pause() {}
+}
+
+void main() {
+  late FakeServer server;
+
+  setUpAll(() => initializeDateFormatting('tr'));
+
+  setUp(() {
+    server = FakeServer()
+      ..json('GET /api/devices/push-config', {'enabled': false})
+      ..json('GET /api/notifications', pageJson([]));
+  });
+
+  Future<void> pumpApp(WidgetTester tester, {Session? session}) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+
+    final overrides = await testOverrides(fake: server, session: session);
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [...overrides, liveProvider.overrideWith(_QuietLive.new)],
+        child: const AtnApp(),
+      ),
+    );
+    await settle(tester);
+  }
+
+  testWidgets('özet önce bekleyen görevi söyler, şeritten göreve gidilir', (tester) async {
+    final running = taskJson('1', title: 'Testleri yaz', status: 'Running');
+    final waiting = taskJson('2', title: 'Migration onayı', status: 'Waiting');
+    final failed = taskJson(
+      '3',
+      title: 'Derleme',
+      status: 'Failed',
+      startedAt: DateTime.now().subtract(const Duration(hours: 5)),
+      extra: {'errorMessage': 'CS0103'},
+    );
+    server
+      ..json('GET /api/dashboard/stats', statsJson(active: 2, waiting: 1, tasks: [running, waiting, failed]))
+      ..json('GET /api/tasks/3', {...failed, 'errorFile': 'Program.cs', 'errorLine': 42, 'statusHistory': <Object>[]})
+      ..json('GET /api/tasks/3/logs', <Object>[]);
+
+    await pumpApp(tester, session: testSession);
+
+    expect(find.text('1 görev seni bekliyor'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Migration onayı')).dy,
+      lessThan(tester.getTopLeft(find.text('Testleri yaz')).dy),
+    );
+
+    await tester.tap(find.text('Derleme'));
+    await settle(tester);
+
+    expect(find.text('Program.cs:42'), findsOneWidget);
+    expect(find.text('Takibi iptal et'), findsNothing);
+  });
+
+  testWidgets('görev listesinde süzgeç ve arama sunucuya gider', (tester) async {
+    server
+      ..json('GET /api/dashboard/stats', statsJson())
+      ..json('GET /api/tasks', pageJson([]));
+    await pumpApp(tester, session: testSession);
+
+    await tester.tap(find.text('Görevler'));
+    await settle(tester);
+    await tester.tap(find.text('Seni bekliyor'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'auth');
+    await tester.pump(const Duration(milliseconds: 400));
+    await settle(tester);
+
+    final last = server.requests.lastWhere((request) => request.key == 'GET /api/tasks');
+    expect(last.uri.queryParameters, containsPair('status', 'Waiting'));
+    expect(last.uri.queryParameters, containsPair('search', 'auth'));
+    expect(find.text('Uyan görev yok'), findsOneWidget);
+  });
+
+  testWidgets('sunucuda Firebase yoksa ayarlar bunu söyler', (tester) async {
+    server.json('GET /api/dashboard/stats', statsJson());
+    await pumpApp(tester, session: testSession);
+
+    await tester.tap(find.text('Ayarlar'));
+    await settle(tester);
+
+    expect(find.text('Sunucuda kurulu değil'), findsOneWidget);
+    expect(find.text('Deneme bildirimi gönder'), findsNothing);
+  });
+
+  testWidgets('giriş ekranı şifresiz internet adresini reddeder', (tester) async {
+    await pumpApp(tester);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Sunucu adresi'), 'http://atn.ornek.com');
+    await tester.enterText(find.widgetWithText(TextField, 'E-posta'), 'a@b.c');
+    await tester.enterText(find.widgetWithText(TextField, 'Parola'), 'x');
+    await tester.tap(find.text('Bağlan'));
+    await settle(tester);
+
+    expect(find.textContaining('https:// kullanın'), findsOneWidget);
+    expect(server.requests, isEmpty);
+  });
+
+  testWidgets('büyük yazı boyutunda ekranlar taşmaz', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final task = taskJson('1', title: 'Çok uzun bir görev başlığı ' * 4, status: 'Running');
+    server
+      ..json('GET /api/dashboard/stats', statsJson(active: 1, tasks: [task]))
+      ..json('GET /api/tasks', pageJson([task]));
+    await pumpApp(tester, session: testSession);
+
+    for (final tab in ['Görevler', 'Bildirimler', 'Ayarlar']) {
+      await tester.tap(find.text(tab).last);
+      await settle(tester);
+      expect(tester.takeException(), isNull, reason: tab);
+    }
+  });
+}
+
+/// `pumpAndSettle` kullanılmaz: süren görevin sayacı hiç durulmaz.
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 12; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
