@@ -87,7 +87,12 @@ export const NotificationChannels: React.FC = () => {
     setTestingChannelId(channel.id);
     setTestResponse(null);
     try {
-      const res = await api.testNotificationChannel(channel.channel, 'Kanal testi uyarısı');
+      // Telefonlar tek tek denenir: genel uç nokta türün ilk kanalını seçer, birden fazla
+      // telefon varsa yanlış cihazı titretirdi.
+      const res =
+        channel.channel === 'MobileApp'
+          ? await api.testDevice(channel.id)
+          : await api.testNotificationChannel(channel.channel, 'Kanal testi uyarısı');
       setTestResponse({
         channel: channel.name,
         isSuccess: res.isSuccess,
@@ -175,7 +180,7 @@ export const NotificationChannels: React.FC = () => {
                       </div>
                       <div>
                         <h4 className="text-sm font-bold text-white">{ch.name}</h4>
-                        <span className="text-[11px] text-slate-400 font-mono">{ch.channel} Provider</span>
+                        <span className="text-[11px] text-slate-400 font-mono">{ch.channel === 'MobileApp' ? 'Mobil uygulama' : `${ch.channel} Provider`}</span>
                       </div>
                     </div>
                     <button
@@ -198,7 +203,14 @@ export const NotificationChannels: React.FC = () => {
                   </div>
 
                   <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1.5 text-xs">
-                    {ch.channel === 'GitHub' || ch.channel === 'GitLab' ? (
+                    {ch.channel === 'MobileApp' ? (
+                      <div className="flex justify-between text-slate-400 gap-2">
+                        <span>Platform:</span>
+                        <span className="text-slate-200">
+                          {readSetting(ch.settings, 'platform') === 'ios' ? 'iOS' : 'Android'}
+                        </span>
+                      </div>
+                    ) : ch.channel === 'GitHub' || ch.channel === 'GitLab' ? (
                       <>
                         <div className="flex justify-between text-slate-400 gap-2">
                           <span>Depo:</span>

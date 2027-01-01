@@ -36,7 +36,7 @@ export const SettingsPage: React.FC = () => {
     setTimeout(() => setCopiedKey(false), 2000);
   };
 
-  const cliSnippet = `atn start "Refactor auth" --kind Refactor --project Cosmalyze
+  const cliSnippet = `atn start "Refactor auth" --kind Refactor --project AcmeStore
 dotnet test
 if [ $? -eq 0 ]; then atn done; else atn fail "Testler başarısız"; fi`;
 

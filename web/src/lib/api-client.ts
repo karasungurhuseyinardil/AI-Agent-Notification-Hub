@@ -467,6 +467,9 @@ export const api = {
       body: JSON.stringify({ channel, message }),
     }),
 
+  testDevice: (id: string) =>
+    request<TestNotificationResponse>(`/api/devices/${id}/test`, { method: 'POST' }),
+
   sendNotification: (data: SendNotificationRequest) =>
     request<NotificationRecord[]>('/api/notifications', {
       method: 'POST',

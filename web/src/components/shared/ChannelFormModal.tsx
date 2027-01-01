@@ -10,7 +10,7 @@ import type {
 } from '@/lib/types';
 
 /** Sağlayıcısı yazılmış kanallar. Diğerleri seçilebilir ama bildirim üretmez. */
-const ImplementedChannels: NotificationChannelType[] = ['Ntfy', 'GitHub', 'GitLab'];
+const ImplementedChannels: NotificationChannelType[] = ['Ntfy', 'GitHub', 'GitLab', 'MobileApp'];
 
 /** Görev sonucunu PR/MR yorumu olarak yazan kanallar; ayar alanları ntfy'den farklı. */
 const CommentChannels: NotificationChannelType[] = ['GitHub', 'GitLab'];
@@ -114,6 +114,9 @@ export const ChannelFormModal: React.FC<ChannelFormModalProps> = ({ channel, onC
   const hasStoredToken = Object.keys(channel?.settings ?? {}).some(isSecretKey);
   const isCommentChannel = CommentChannels.includes(type);
 
+  // Telefon kaydını uygulama kendisi açar; panelden yalnızca adı ve kuralları değişir.
+  const isMobileApp = type === 'MobileApp';
+
   /**
    * Tür değişince ad da önerilen değere geçer — ama yalnızca kullanıcı adı kendi yazmadıysa.
    * Elle yazılmış bir adı ezmek, kaydettiği etiketi habersizce değiştirmek olurdu.
@@ -135,7 +138,9 @@ export const ChannelFormModal: React.FC<ChannelFormModalProps> = ({ channel, onC
 
     // Kanal türüne göre ayar seti değişiyor: ntfy sunucu+konu, yorum kanalları depo+jeton
     // istiyor. Karışık göndermek sunucuda "eksik ayar" hatası üretirdi.
-    const settings: Record<string, string> = isCommentChannel
+    const settings: Record<string, string> = isMobileApp
+      ? {}
+      : isCommentChannel
       ? { repository: repository.trim() }
       : {
           server: server.trim() || 'https://ntfy.sh',
@@ -197,9 +202,9 @@ export const ChannelFormModal: React.FC<ChannelFormModalProps> = ({ channel, onC
                 onChange={(event) => changeType(event.target.value as NotificationChannelType)}
                 className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-blue-500"
               >
-                {Channels.map((item) => (
+                {(isMobileApp ? ([type] as NotificationChannelType[]) : Channels).map((item) => (
                   <option key={item} value={item}>
-                    {item}
+                    {item === 'MobileApp' ? 'Mobil uygulama' : item}
                   </option>
                 ))}
               </select>
@@ -227,7 +232,12 @@ export const ChannelFormModal: React.FC<ChannelFormModalProps> = ({ channel, onC
             </p>
           )}
 
-          {isCommentChannel ? (
+          {isMobileApp ? (
+            <p className="text-[11px] text-slate-500">
+              Bu kayıt telefondaki uygulamadan geldi. Kaldırmak için uygulamadan çıkış yapın ya da
+              kanalı silin.
+            </p>
+          ) : isCommentChannel ? (
             <>
               <div>
                 <label className="block text-slate-300 mb-1">Depo</label>
@@ -332,7 +342,7 @@ export const ChannelFormModal: React.FC<ChannelFormModalProps> = ({ channel, onC
             </>
           )}
 
-          <div>
+          {!isMobileApp && <div>
             <label className="block text-slate-300 mb-1">
               {isCommentChannel ? (
                 'Erişim jetonu'
@@ -359,7 +369,7 @@ export const ChannelFormModal: React.FC<ChannelFormModalProps> = ({ channel, onC
               autoComplete="off"
               required={isCommentChannel && !hasStoredToken}
             />
-          </div>
+          </div>}
 
           <div>
             <label className="block text-slate-300 mb-1">En düşük öncelik</label>
