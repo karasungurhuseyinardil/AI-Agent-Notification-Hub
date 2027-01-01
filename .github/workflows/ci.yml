@@ -84,6 +84,16 @@ jobs:
         working-directory: mobile
         run: flutter test
 
+  hooks:
+    name: Hook'lar — uçtan uca testler
+    runs-on: windows-latest   # PowerShell 5.1 ve Git Bash birlikte yalnızca burada var
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Testleri çalıştır
+        run: python scripts/tests/hooks_test.py
+
   docker:
     name: Docker imajı
     runs-on: ubuntu-latest
