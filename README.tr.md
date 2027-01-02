@@ -150,7 +150,7 @@ Hook'ları kurun, bir daha hiçbir şey yazmayın:
 - **Her istem bir görev açar** ve "Görev başladı" bildirimi düşer (prompt kipi).
 - **Claude izin isterken** telefonunuz titrer — başka odadayken en çok işe yarayan bu.
 - **İş bittiğinde** "Görev tamamlandı" gelir (değişen dosya sayısı dâhil).
-- **Yanıtı siz durdurursanız** mor renkli "Görev tamamlandı · Kullanıcı durdurdu" gelir.
+- **Yanıtı siz durdurursanız** mor renkli "Kullanıcı durdurdu" gelir.
   Yeni Claude Code sürümleri bunun için `Interrupt` olayı yollar; eskilerinde gözcü gerekir:
   `.\scripts\service\install-watcher.ps1 -StartNow` · [ayrıntı](scripts/README.md#kesintiler)
 - **Claude API hatasıyla biten tur** (kota, sunucu hatası) kırmızı "hata" bildirimi üretir.

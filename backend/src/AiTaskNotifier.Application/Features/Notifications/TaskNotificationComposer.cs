@@ -131,18 +131,13 @@ public sealed class TaskNotificationComposer : ITaskNotificationComposer
     }
 
     /// <summary>
-    /// İlk satır. Kullanıcı durdurduysa neden bittiği durum metninin yanına eklenir:
-    /// alt satıra koymak, telefonda kısa gösterilen bildirimlerde kırpılıp kaybolmasına
-    /// yol açıyordu.
+    /// İlk satır. Kullanıcı durdurduysa durum metninin yerine bu yazılır: yarıda kesilen iş
+    /// için "tamamlandı" demek yanıltıcıydı.
     /// </summary>
-    private static string Headline(TaskRun task, TaskRunStatus? previousStatus)
-    {
-        var headline = StatusHeadline(task, previousStatus);
-
-        return task.InterruptedByUser && TaskStatusRules.IsTerminal(task.Status)
-            ? $"{headline} · Kullanıcı durdurdu"
-            : headline;
-    }
+    private static string Headline(TaskRun task, TaskRunStatus? previousStatus) =>
+        task.InterruptedByUser && TaskStatusRules.IsTerminal(task.Status)
+            ? "Kullanıcı durdurdu"
+            : StatusHeadline(task, previousStatus);
 
     private static string StatusHeadline(TaskRun task, TaskRunStatus? previousStatus) => task.Status switch
     {

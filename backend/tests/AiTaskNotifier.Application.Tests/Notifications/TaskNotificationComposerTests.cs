@@ -15,7 +15,7 @@ public sealed class TaskNotificationComposerTests
     private readonly TaskNotificationComposer _composer = new();
 
     [Fact]
-    public void Compose_kullanici_durdurdugunda_ayri_renk_ve_baslik_yani_kullanir()
+    public void Compose_kullanici_durdurdugunda_ayri_renk_ve_ilk_satir_kullanir()
     {
         var task = new TaskRun
         {
@@ -35,8 +35,9 @@ public sealed class TaskNotificationComposerTests
         // Renk yeşilden ayrışmalı: telefonda metni okumadan hangisi olduğu anlaşılsın.
         draft.Title.ShouldBe("🟣 AcmeStore · Refactor auth");
 
-        // Gerekçe ilk satırda, durum metninin yanında.
-        draft.Body.ShouldStartWith("Görev tamamlandı · Kullanıcı durdurdu");
+        // Yarıda kesilen iş "tamamlandı" diye bildirilmez.
+        draft.Body.ShouldStartWith("Kullanıcı durdurdu");
+        draft.Body.ShouldNotContain("tamamlandı");
 
         // O ana kadarki iş yine raporlanır.
         draft.Body.ShouldContain("7 dosya");

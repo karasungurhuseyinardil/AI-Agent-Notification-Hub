@@ -130,7 +130,7 @@ bildirim düşmüyordu. `scripts/claude/atn-watch.ps1` oturum kayıtlarını izl
 kapatıyor; ölçülen gecikme ~1 saniye.
 
 Kesinti normal bitişten görsel olarak ayrılıyor: bildirim mor (`🟣`), ilk satır
-`Görev tamamlandı · Kullanıcı durdurdu`, panelde mor **Durduruldu** rozeti. Durum yine
+`Kullanıcı durdurdu`, panelde mor **Durduruldu** rozeti. Durum yine
 `Succeeded` — iş yarıda kesilse de o ana kadar yapılanlar geçerli, başarısız işaretlemek
 istatistikleri yanıltırdı. Ayrım `TaskRun.InterruptedByUser` alanında tutuluyor; özet
 metnine bakarak karar vermek kırılgan olurdu.

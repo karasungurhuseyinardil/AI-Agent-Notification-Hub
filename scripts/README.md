@@ -301,14 +301,13 @@ Telefona düşen bildirim normal bitişten ayrılır:
 
 ```
 🟣 AcmeStore · Refactor auth
-Görev tamamlandı · Kullanıcı durdurdu
+Kullanıcı durdurdu
 Süre: 4 dk 12 sn · 7 dosya
 main@abc1234 · DEV-PC
 ```
 
-Mor renk "yarıda kesildi" demek (yeşil "işini bitirdi", kırmızı "patladı"). Gerekçe alt
-satıra değil durum metninin yanına yazılır: telefonlar bildirimi kısa gösterirken alt
-satırları kırpıyor. Panelde de aynı ayrım var — görev listesinde mor **Durduruldu** rozeti
+Mor renk "yarıda kesildi" demek (yeşil "işini bitirdi", kırmızı "patladı"). Gerekçe
+ilk satırda durur: telefonlar bildirimi kısa gösterirken alt satırları kırpıyor. Panelde de aynı ayrım var — görev listesinde mor **Durduruldu** rozeti
 çıkar.
 
 Durum yine `Succeeded` kalır. İş yarıda kesilse de o ana kadar yapılanlar geçerlidir;

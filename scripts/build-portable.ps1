@@ -163,7 +163,7 @@ Nelere dokunulur
 Görev Zamanlayıcı                   "AI Task Notifier" ve "AI Task Notifier Watcher"
 
 Kesinti gözcüsü, durdurma düğmesine bastığınızda görevi kapatıp mor renkli
-"Görev tamamlandı - Kullanıcı durdurdu" bildirimini gönderir; Claude Code kesintide
+"Kullanıcı durdurdu" bildirimini gönderir; Claude Code kesintide
 hiçbir hook çalıştırmadığı için bu boşluğu o kapatır.
 
 Kaldırmak icin
