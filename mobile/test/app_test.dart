@@ -171,6 +171,34 @@ void main() {
     expect(server.calls, contains('DELETE /api/notifications/n1'));
   });
 
+  testWidgets('bildirime basılı tutunca onay ile silinir', (tester) async {
+    server
+      ..json('GET /api/dashboard/stats', statsJson())
+      ..json('GET /api/notifications', pageJson([notice('n1', 'Birinci'), notice('n2', 'İkinci')]))
+      ..json('DELETE /api/notifications/n1', null, status: 204);
+    await pumpApp(tester, session: testSession);
+    await tester.tap(find.text('Bildirimler'));
+    await settle(tester);
+
+    // Vazgeçilirse silinmez.
+    await tester.longPress(find.text('Birinci'));
+    await settle(tester);
+    expect(find.text('Bildirim silinsin mi?'), findsOneWidget);
+    await tester.tap(find.text('Vazgeç'));
+    await settle(tester);
+    expect(find.text('Birinci'), findsOneWidget);
+    expect(server.calls.where((call) => call.startsWith('DELETE')), isEmpty);
+
+    // Onaylanınca silinir.
+    await tester.longPress(find.text('Birinci'));
+    await settle(tester);
+    await tester.tap(find.text('Sil'));
+    await settle(tester);
+    expect(find.text('Birinci'), findsNothing);
+    expect(find.text('İkinci'), findsOneWidget);
+    expect(server.calls, contains('DELETE /api/notifications/n1'));
+  });
+
   testWidgets('görev listesinde süzgeç ve arama sunucuya gider', (tester) async {
     server
       ..json('GET /api/dashboard/stats', statsJson())

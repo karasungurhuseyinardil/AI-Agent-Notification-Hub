@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
@@ -35,6 +38,35 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     }
   }
 
+  Future<void> _confirmDelete(NotificationItem item) async {
+    _openId.value = null;
+    unawaited(HapticFeedback.mediumImpact());
+
+    final confirmed =
+        await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Bildirim silinsin mi?'),
+            content: Text(item.title, maxLines: 3, overflow: TextOverflow.ellipsis),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Vazgeç')),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                style: TextButton.styleFrom(foregroundColor: AtnColors.failed),
+                child: const Text('Sil'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+
+    if (!confirmed || !mounted) {
+      return;
+    }
+
+    await _delete(item);
+  }
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -59,7 +91,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                     id: item.id,
                     openId: _openId,
                     onDelete: () => _delete(item),
-                    child: _NotificationRow(item),
+                    child: _NotificationRow(item, onLongPress: () => _confirmDelete(item)),
                   ),
                   onRefresh: ref.read(notificationsProvider.notifier).refresh,
                   onLoadMore: ref.read(notificationsProvider.notifier).loadMore,
@@ -79,9 +111,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 }
 
 class _NotificationRow extends StatelessWidget {
-  const _NotificationRow(this.item);
+  const _NotificationRow(this.item, {required this.onLongPress});
 
   final NotificationItem item;
+  final VoidCallback onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -91,6 +124,7 @@ class _NotificationRow extends StatelessWidget {
 
     return InkWell(
       onTap: taskRunId == null ? null : () => openTaskDetail(Navigator.of(context), taskRunId),
+      onLongPress: onLongPress,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Gap.lg, vertical: Gap.md),
         child: Row(
