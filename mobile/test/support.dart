@@ -93,6 +93,7 @@ class FakePushMessaging implements PushMessaging {
   bool hangs = false;
   bool unregistered = false;
   int cleared = 0;
+  final cancelledTags = <String>[];
   late void Function(String) onOpenTask;
   late void Function(String) onRegistered;
 
@@ -120,6 +121,9 @@ class FakePushMessaging implements PushMessaging {
       onRegistered(id);
     }
   }
+
+  @override
+  Future<void> cancelNotification(String tag) async => cancelledTags.add(tag);
 
   @override
   Future<void> clearNotifications() async => cleared++;

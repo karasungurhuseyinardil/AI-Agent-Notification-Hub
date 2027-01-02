@@ -94,8 +94,9 @@ void main() {
     await settle(tester);
   });
 
-  Json notice(String id, String title) => {
+  Json notice(String id, String title, {String? taskRunId}) => {
     'id': id,
+    'taskRunId': ?taskRunId,
     'channel': 'MobileApp',
     'title': title,
     'body': 'Görev tamamlandı',
@@ -137,12 +138,13 @@ void main() {
   });
 
   testWidgets('bildirim sola kaydırılıp silinir, silinemezse geri gelir', (tester) async {
+    final push = FakePushMessaging();
     server
       ..json('GET /api/dashboard/stats', statsJson())
-      ..json('GET /api/notifications', pageJson([notice('n1', 'Birinci'), notice('n2', 'İkinci')]))
+      ..json('GET /api/notifications', pageJson([notice('n1', 'Birinci', taskRunId: 't1'), notice('n2', 'İkinci')]))
       ..json('DELETE /api/notifications/n1', null, status: 204)
       ..json('DELETE /api/notifications/n2', {'title': 'Sunucu hatası'}, status: 500);
-    await pumpApp(tester, session: testSession);
+    await pumpApp(tester, session: testSession, push: push);
     await tester.tap(find.text('Bildirimler'));
     await settle(tester);
     final trash = find.byIcon(Icons.delete_outline);
@@ -162,6 +164,7 @@ void main() {
     await settle(tester);
     expect(find.text('İkinci'), findsOneWidget);
     expect(find.textContaining('Bildirim silinemedi'), findsOneWidget);
+    expect(push.cancelledTags, isEmpty);
 
     await tester.drag(find.text('Birinci'), const Offset(-120, 0));
     await settle(tester);
@@ -169,14 +172,16 @@ void main() {
     await settle(tester);
     expect(find.text('Birinci'), findsNothing);
     expect(server.calls, contains('DELETE /api/notifications/n1'));
+    expect(push.cancelledTags, ['t1']);
   });
 
   testWidgets('bildirime basılı tutunca onay ile silinir', (tester) async {
+    final push = FakePushMessaging();
     server
       ..json('GET /api/dashboard/stats', statsJson())
       ..json('GET /api/notifications', pageJson([notice('n1', 'Birinci'), notice('n2', 'İkinci')]))
       ..json('DELETE /api/notifications/n1', null, status: 204);
-    await pumpApp(tester, session: testSession);
+    await pumpApp(tester, session: testSession, push: push);
     await tester.tap(find.text('Bildirimler'));
     await settle(tester);
 
@@ -188,8 +193,9 @@ void main() {
     await settle(tester);
     expect(find.text('Birinci'), findsOneWidget);
     expect(server.calls.where((call) => call.startsWith('DELETE')), isEmpty);
+    expect(push.cancelledTags, isEmpty);
 
-    // Onaylanınca silinir.
+    // Onaylanınca silinir ve çekmeceden kaldırılır.
     await tester.longPress(find.text('Birinci'));
     await settle(tester);
     await tester.tap(find.text('Sil'));
@@ -197,6 +203,28 @@ void main() {
     expect(find.text('Birinci'), findsNothing);
     expect(find.text('İkinci'), findsOneWidget);
     expect(server.calls, contains('DELETE /api/notifications/n1'));
+    expect(push.cancelledTags, ['n1']);
+  });
+
+  testWidgets('görev silinince çekmecedeki bildirimi de kaldırılır', (tester) async {
+    final push = FakePushMessaging();
+    final task = taskJson('t9', title: 'Silinecek görev', status: 'Succeeded');
+    server
+      ..json('GET /api/dashboard/stats', statsJson(tasks: [task]))
+      ..json('GET /api/tasks/t9', {...task, 'statusHistory': <Object>[]})
+      ..json('GET /api/tasks/t9/logs', <Object>[])
+      ..json('DELETE /api/tasks/t9', null, status: 204);
+    await pumpApp(tester, session: testSession, push: push);
+
+    await tester.tap(find.text('Silinecek görev'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Görevi sil'));
+    await settle(tester);
+    await tester.tap(find.text('Sil'));
+    await settle(tester);
+
+    expect(server.calls, contains('DELETE /api/tasks/t9'));
+    expect(push.cancelledTags, ['t9']);
   });
 
   testWidgets('görev listesinde süzgeç ve arama sunucuya gider', (tester) async {

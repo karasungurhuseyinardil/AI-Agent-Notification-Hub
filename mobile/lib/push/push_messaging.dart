@@ -20,6 +20,9 @@ abstract interface class PushMessaging {
   /// Telefonu Firebase'e kaydeder; kimlik `onRegistered` ile gelir ve sonradan değişebilir.
   Future<void> register();
 
+  /// Çekmecedeki tek bir bildirimi etiketiyle kaldırır.
+  Future<void> cancelNotification(String tag);
+
   /// Çekmecedeki bildirimleri kaldırır; simgedeki sayı da böylece sıfırlanır.
   Future<void> clearNotifications();
 
@@ -106,6 +109,14 @@ class FirebasePushMessaging implements PushMessaging {
   Future<void> register() => FirebaseMessaging.instance.register();
 
   @override
+  Future<void> cancelNotification(String tag) async {
+    if (tag.isEmpty) {
+      return;
+    }
+    await _android?.cancel(id: 0, tag: tag);
+  }
+
+  @override
   Future<void> clearNotifications() async => _android?.cancelAll();
 
   @override
@@ -122,6 +133,11 @@ class FirebasePushMessaging implements PushMessaging {
     }
 
     final channel = notification.android?.channelId == _quiet.id ? _quiet : _tasks;
+    final tag =
+        _nonEmpty(notification.android?.tag) ??
+        _nonEmpty(message.data['taskRunId']) ??
+        _nonEmpty(message.data['notificationId']) ??
+        message.messageId;
 
     await _local.show(
       // Firebase'in gösterdikleriyle aynı kimlik (0 + etiket): aynı görevin bildirimi tek kalır.
@@ -133,7 +149,7 @@ class FirebasePushMessaging implements PushMessaging {
           channel.id,
           channel.name,
           channelDescription: channel.description,
-          tag: notification.android?.tag ?? message.messageId,
+          tag: tag,
           importance: channel.importance,
           priority: channel == _tasks ? Priority.high : Priority.low,
           styleInformation: BigTextStyleInformation(notification.body ?? ''),
@@ -142,6 +158,8 @@ class FirebasePushMessaging implements PushMessaging {
       payload: message.data['taskRunId'] as String?,
     );
   }
+
+  static String? _nonEmpty(Object? value) => value is String && value.isNotEmpty ? value : null;
 
   static void _open(Object? taskRunId, void Function(String) onOpenTask) {
     if (taskRunId is String && taskRunId.isNotEmpty) {

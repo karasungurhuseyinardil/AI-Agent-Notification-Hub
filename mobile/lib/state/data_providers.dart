@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/api_client.dart';
 import '../data/models.dart';
+import '../push/push_controller.dart';
 import 'live_controller.dart';
 import 'session_controller.dart';
 
@@ -273,5 +276,9 @@ class NotificationsController extends PagedController<NotificationItem> {
   @override
   String idOf(NotificationItem item) => item.id;
 
-  Future<void> delete(NotificationItem item) => remove(item, () => ref.read(apiProvider).deleteNotification(item.id));
+  Future<void> delete(NotificationItem item) async {
+    await remove(item, () => ref.read(apiProvider).deleteNotification(item.id));
+    final tag = (item.taskRunId?.isNotEmpty ?? false) ? item.taskRunId! : item.id;
+    unawaited(ref.read(pushMessagingProvider).cancelNotification(tag));
+  }
 }

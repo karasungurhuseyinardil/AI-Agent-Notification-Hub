@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
+import '../../push/push_controller.dart';
 import '../../state/data_providers.dart';
 import '../../state/session_controller.dart';
 import '../widgets/live_duration.dart';
@@ -64,6 +67,7 @@ class TaskDetailScreen extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(apiProvider).deleteTask(id);
+      unawaited(ref.read(pushMessagingProvider).cancelNotification(id));
       navigator.pop();
       messenger.showSnackBar(const SnackBar(content: Text('Görev silindi.')));
     } on Exception catch (error) {
