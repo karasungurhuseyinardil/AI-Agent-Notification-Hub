@@ -130,13 +130,13 @@ void main() {
     await settle(tester);
     expect(selected(), 2);
 
-    // Kapalı satırda sola çekiş sayfayı değiştirir.
-    await tester.fling(find.text('Birinci'), const Offset(-300, 0), 1200);
+    // Kapalı satırda sağa çekiş sayfayı değiştirir.
+    await tester.fling(find.text('Birinci'), const Offset(300, 0), 1200);
     await settle(tester);
-    expect(selected(), 3);
+    expect(selected(), 1);
   });
 
-  testWidgets('bildirim sağa kaydırılıp silinir, silinemezse geri gelir', (tester) async {
+  testWidgets('bildirim sola kaydırılıp silinir, silinemezse geri gelir', (tester) async {
     server
       ..json('GET /api/dashboard/stats', statsJson())
       ..json('GET /api/notifications', pageJson([notice('n1', 'Birinci'), notice('n2', 'İkinci')]))
@@ -148,13 +148,13 @@ void main() {
     final trash = find.byIcon(Icons.delete_outline);
     expect(trash, findsNothing);
 
-    await tester.drag(find.text('Birinci'), const Offset(120, 0));
+    await tester.drag(find.text('Birinci'), const Offset(-120, 0));
     await settle(tester);
     expect(trash, findsOneWidget);
     expect(server.calls.where((call) => call.startsWith('DELETE')), isEmpty);
 
     // İkinci satır açılınca ilki kapanır.
-    await tester.drag(find.text('İkinci'), const Offset(120, 0));
+    await tester.drag(find.text('İkinci'), const Offset(-120, 0));
     await settle(tester);
     expect(trash, findsOneWidget);
 
@@ -163,7 +163,7 @@ void main() {
     expect(find.text('İkinci'), findsOneWidget);
     expect(find.textContaining('Bildirim silinemedi'), findsOneWidget);
 
-    await tester.drag(find.text('Birinci'), const Offset(120, 0));
+    await tester.drag(find.text('Birinci'), const Offset(-120, 0));
     await settle(tester);
     await tester.tap(trash);
     await settle(tester);

@@ -4,9 +4,9 @@ import 'package:flutter/semantics.dart';
 
 import '../../core/theme.dart';
 
-/// Sağa kaydırınca solunda silme düğmesi açılan satır.
+/// Sola kaydırınca sağında silme düğmesi açılan satır.
 ///
-/// Kapalıyken yalnızca sağa çekişi alır; sola çekiş üstteki sayfa geçişine kalır.
+/// Kapalıyken yalnızca sola çekişi alır; sağa çekiş üstteki sayfa geçişine kalır.
 class SwipeToDelete extends StatefulWidget {
   const SwipeToDelete({required this.id, required this.openId, required this.onDelete, required this.child, super.key});
 
@@ -50,7 +50,7 @@ class _SwipeToDeleteState extends State<SwipeToDelete> with SingleTickerProvider
 
   void _settle(DragEndDetails details) {
     final velocity = details.primaryVelocity ?? 0;
-    final open = velocity.abs() > 300 ? velocity > 0 : _reveal.value > 0.5;
+    final open = velocity.abs() > 300 ? velocity < 0 : _reveal.value > 0.5;
     if (open) {
       widget.openId.value = widget.id;
       _reveal.forward();
@@ -75,7 +75,7 @@ class _SwipeToDeleteState extends State<SwipeToDelete> with SingleTickerProvider
           () => _RevealDragRecognizer(isOpen: () => !_reveal.isDismissed),
           (recognizer) => recognizer
             ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
-            ..onUpdate = ((details) => _reveal.value += details.primaryDelta! / _width)
+            ..onUpdate = ((details) => _reveal.value -= details.primaryDelta! / _width)
             ..onEnd = _settle
             ..onCancel = (() => _reveal.value > 0.5 ? _reveal.forward() : _reveal.reverse()),
         ),
@@ -87,7 +87,7 @@ class _SwipeToDeleteState extends State<SwipeToDelete> with SingleTickerProvider
           children: [
             if (!_reveal.isDismissed)
               Positioned(
-                left: 0,
+                right: 0,
                 top: 0,
                 bottom: 0,
                 width: _width,
@@ -100,7 +100,7 @@ class _SwipeToDeleteState extends State<SwipeToDelete> with SingleTickerProvider
                 ),
               ),
             Transform.translate(
-              offset: Offset(_reveal.value * _width, 0),
+              offset: Offset(-_reveal.value * _width, 0),
               // Açık satıra dokunmak görevi açmaz, satırı kapatır.
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -122,6 +122,6 @@ class _RevealDragRecognizer extends HorizontalDragGestureRecognizer {
 
   @override
   bool hasSufficientGlobalDistanceToAccept(PointerDeviceKind pointerDeviceKind, double? deviceTouchSlop) =>
-      (isOpen() || globalDistanceMoved > 0) &&
+      (isOpen() || globalDistanceMoved < 0) &&
       super.hasSufficientGlobalDistanceToAccept(pointerDeviceKind, deviceTouchSlop);
 }
